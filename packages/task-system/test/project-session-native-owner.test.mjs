@@ -1804,9 +1804,11 @@ test("image reads use only authoritative declared content from the exact project
     { type: "user/message", data: { metadata: { content: content(foreign) }, content: content(ref) } },
   ];
   assert.equal(referencedProjectImage(ownEvents, foreign.attachmentId), undefined, "Unknown payloads and nested metadata do not grant image access");
+  assert.deepEqual(referencedProjectImage([{ type: "assistant/attempt", data: { stream: [{ type: "chunk", chunk: { type: "block-end", block: { type: "image", attachment: ref } } }] } }], ref.attachmentId), ref, "Completed first-party assistant image blocks remain reachable");
   const observed = [], reads = [], released = [];
   const owner = new ProjectNativeOwner({
     ctx: {
+      get(name) { return this[name]; },
       sessionQuery: { async observeSession(sessionId) { observed.push(sessionId); return {
         events: sessionId === "session-a" ? ownEvents : [],
         [Symbol.dispose]() { released.push(sessionId); },
@@ -1822,7 +1824,7 @@ test("image reads use only authoritative declared content from the exact project
     const result = await owner.invoke(binding, { kind: "attachment-read", attachmentId: ref.attachmentId, attachment: { ...ref, width: 99 } }, "own");
     assert.deepEqual(result.attachment, ref, "The server selects the canonical Session reference, ignoring caller dimensions");
     await assert.rejects(owner.invoke({ ...binding, sessionId: "session-b" }, { kind: "attachment-read", attachmentId: ref.attachmentId, attachment: ref }, "other-session"), error => error.code === "INVALID_ATTACHMENT");
-    assert.equal(reads.length, 1, "A cached image authorization cannot cross project-session bindings");
+    assert.equal(reads.length, 1, "Image authorization cannot cross project-session bindings");
     assert.deepEqual(observed, ["session-a", "session-a", "session-b"]);
     assert.deepEqual(released, observed);
   } finally { owner.dispose(); }
