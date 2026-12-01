@@ -258,13 +258,24 @@ try {
   assert.equal(bridge.status, 200);
   assert.equal((await bridge.json()).value.value.enabled, true);
   check('authenticated JEV settings bridge is served by the actual web host');
+  const beforeReload = ctx.taskSystem;
+  await [...ctx.loader.entries()].find(entry => entry.options.id === 'task-system').fiber.restart();
+  await beforeReload.close();
+  assert.ok(ctx.taskSystem.native);
+  check('official task plugin reload drains its owned sessions and reactivates');
+  model.script.push('HOST_LIFECYCLE_DONE');
+  await ctx.taskSystem.steward.send({ conversationId: 'main', commandId: 'smoke-reloaded-personal', text: 'Verify the reloaded owned conversation.', target: { kind: 'personal' }, selection: { provider: 'test-offline', model: 'script' } });
+  await assertEventually(async () => (await ctx.taskSystem.steward.reconcile({ conversationId: 'main', commandId: 'smoke-reloaded-personal' })).commandMessage?.state.kind === 'completed');
   assert.equal(model.script.length, 0, 'all scripted offline operations must be consumed');
   receipt.modelRequests = model.requests.length;
+  const beforeShutdown = ctx.taskSystem;
+  await ctx.fiber.dispose();
+  await beforeShutdown.close();
+  ctx = undefined;
+  check('official web host shutdown finishes its owned session drains');
   let missingCodex = false;
   try { requireRuntime.resolve('@deepseek-ai/dsh-subagent-codex'); } catch (error) { if (error.code !== 'MODULE_NOT_FOUND') throw error; missingCodex = true; }
   if (missingCodex) {
-    await ctx.fiber.dispose();
-    ctx = undefined;
     const backend = { backend: 'smoke-unavailable-codex', codexHome: join(scratch, 'codex'), provider: 'test-offline', model: 'script', reasoningEffort: 'high', permissionContract: 'codex-native' };
     mkdirSync(backend.codexHome);
     const official = await import(new URL('./official-execution.js', pathToFileURL(requireInstalled.resolve('@dsh-task/task-system/plugin'))));
