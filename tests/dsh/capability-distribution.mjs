@@ -12,7 +12,6 @@ import { preserveTestedPackage } from '../../scripts/ci/tested-package.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const resultsDirectory = resolve(process.env.DSH_CI_RESULTS_DIR ?? join(root, '.runtime/ci-results'));
 const scratch = mkdtempSync(join(tmpdir(), 'dsh-capability-distribution-'));
-const includeFeishu = process.argv.includes('--include-feishu') || process.env.DSH_CI_INCLUDE_FEISHU === '1';
 const receipt = { ok: false, dshVersion: DSH_VERSION, scratch, packages: [], stages: [] };
 const env = { ...process.env, DSH_HOME: join(scratch, 'home'), DSH_AGENTS_HOME: join(scratch, 'agents'), DSH_TELEMETRY_DISABLED: '1', XDG_DATA_HOME: join(scratch, 'data'), XDG_CACHE_HOME: join(scratch, 'cache'), XDG_STATE_HOME: join(scratch, 'state'), npm_config_cache: join(scratch, 'npm-cache'), npm_config_store_dir: process.env.DSH_TEST_STORE_DIR ?? join(scratch, 'pnpm-store'), npm_config_update_notifier: 'false' };
 for (const key of Object.keys(env)) if (/^(DEEPSEEK|OPENAI|ANTHROPIC|GEMINI|GOOGLE_API|DSH_API)/.test(key)) delete env[key];
@@ -57,7 +56,6 @@ try {
   const runtime = ensureOfficialRuntime();
   bin = runtime.bin;
   receipt.runtime = runtime.root;
-  receipt.includeFeishu = includeFeishu;
   stage('official-pinned-runtime');
   const jev = 'dsh-jev-plugin';
   const jevProfile = 'jev-only-acceptance';
@@ -95,19 +93,6 @@ try {
   } finally { recovery.close(); }
   stage('remote-actual-plugin-remove-retains-recovery');
   await boot(remoteProfile, 'remote', '', true);
-  if (includeFeishu) {
-    const feishu = '@dsh-task/feishu-channel';
-    const feishuProfile = 'feishu-standalone-acceptance';
-    dsh(['plugin', '--profile', feishuProfile, 'add', '--allow-build=protobufjs', pack('feishu-channel')]);
-    stage('feishu-actual-plugin-add');
-    assert.match(dsh(['--profile', feishuProfile, '--dump-config']), /@dsh-task\/feishu-channel\/plugin/);
-    JSON.parse(dsh(['--profile', feishuProfile, '--dump-config-schema']));
-    await boot(feishuProfile, 'feishu', `- insert:\n    - id: installed-feishu-native-chat\n      name: '@dsh-task/feishu-channel/dsh-chat'\n      config:\n        enabled: false\n`);
-    dsh(['plugin', '--profile', feishuProfile, 'remove', feishu]);
-    assert.doesNotMatch(dsh(['--profile', feishuProfile, '--dump-config']), /@dsh-task\/feishu-channel\/plugin/);
-    stage('feishu-actual-plugin-remove');
-    await boot(feishuProfile, 'feishu', '', true);
-  }
   receipt.ok = true;
 } catch (error) { receipt.error = error.stack ?? String(error); process.exitCode = 1; }
 finally {

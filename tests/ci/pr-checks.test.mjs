@@ -21,7 +21,6 @@ test('changed tests select their registered suite', () => {
 test('independent consumers select only their own checks', () => {
   assert.deepEqual(selectChecks(['packages/jev/lib/index.js']), { build: true, suites: ['browser', 'jev'] });
   assert.deepEqual(selectChecks(['dashboard/src/index.js']), { build: true, suites: ['browser', 'dashboard'] });
-  assert.deepEqual(selectChecks(['packages/feishu-channel/src/index.ts']), { build: true, suites: ['feishu'] });
 });
 test('shared dependencies and unmapped executable paths cannot skip checks', () => {
   for (const path of ['package-lock.json', 'packages/task-system/dsh.bundle.yml']) {

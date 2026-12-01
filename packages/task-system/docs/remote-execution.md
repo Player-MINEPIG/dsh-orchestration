@@ -4,7 +4,7 @@
 
 ## Installation and composition
 
-The package includes built ESM and declarations, a `dsh.bundle.patch`, and native named `apply`, `Config`, and `inject` exports. The bundle inserts one host-owned plugin. Its required `taskSystem` service supplies a structural `{ ledger: LedgerPort }` contract; a replacement provider can supply that seam without installing a planner, model-decision, or Feishu plugin. The task-system package in this repository supplies a matching ledger. No dependency on that package is imported by this package.
+The package includes built ESM and declarations, a `dsh.bundle.patch`, and native named `apply`, `Config`, and `inject` exports. The bundle inserts one host-owned plugin. Its required `taskSystem` service supplies a structural `{ ledger: LedgerPort }` contract; a replacement provider can supply that seam without installing a planner, model-decision, or channel plugin. The task-system package in this repository supplies a matching ledger. No dependency on that package is imported by this package.
 
 - `planner`: exposes `remoteExecution.gateway`; does not create local workers
 - `executor`: exposes `remoteExecution.createWorker(provider)`; cannot mount the coordinator HTTP route

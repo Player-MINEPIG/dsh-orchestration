@@ -614,14 +614,6 @@ test('maintained legacy task-pack mounts through real Loader and missing validat
     const { createLegacyTemplates } = await import('../../examples/legacy-task-pack/index.mjs');
     await h.ctx.loader.create({ id: 'legacy-task-pack', name: pathToFileURL(resolve('examples/legacy-task-pack/plugin.mjs')).href, config: {} });
     await h.ctx.loader.await();
-    assert.equal(h.ctx.get('feishuChannel'), undefined, 'semantic validators do not require a live channel');
-    const includeFeishu=process.env.DSH_CI_INCLUDE_FEISHU==='1';
-    if(includeFeishu) {
-      await h.ctx.loader.create({ id: 'offline-pack-channel', name: pathToFileURL(resolve('packages/feishu-channel/dist/dsh-plugin.js')).href, config: { enabled: false } });
-      await h.ctx.loader.await();
-      assert.equal(h.ctx.feishuChannel.inspect().enabled, false);
-      assert.ok(h.ctx.feishuChannel.inspect().rendererSchemaIds.includes('agent_daily_report.v1'), 'optional renderer registration activates through the actual service dependency');
-    }
     const template = createLegacyTemplates().find(item => item.templateId === 'legacy-agent-daily-node');
     assert.ok(template);
     h.ledger.registerNode('legacy-pack-node', { nodeId: 'local', roles: ['both'], capabilities: [], models: [{ provider: 'test-offline', model: 'script', reasoningEfforts: [] }], workspaceIds: [], enabled: true, lastSeenAt: new Date().toISOString() });
@@ -637,7 +629,6 @@ test('maintained legacy task-pack mounts through real Loader and missing validat
     assert.equal(h.ledger.history(mounted.task.taskId).reports[0].schemaId, 'legacy_task_pack_error.v1');
     await h.ctx.loader.resolve('legacy-task-pack').fiber.dispose();
     await h.ctx.loader.await();
-    if(includeFeishu) assert.deepEqual(h.ctx.feishuChannel.inspect().rendererSchemaIds, [], 'unloading task pack removes cross-plugin renderer registrations');
     const unmounted = invoke('unmounted');
     await assert.rejects(h.ctx.taskSystem.native.execute(unmounted), { code: 'VALIDATOR_UNAVAILABLE' });
     assert.equal(h.ledger.getRun(unmounted.run.runId).state, 'uncertain');
