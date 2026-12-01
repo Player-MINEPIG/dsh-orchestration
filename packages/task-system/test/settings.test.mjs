@@ -222,6 +222,7 @@ test("browser companion registers the shared persistent task settings surface an
       },
     },
     get(name) {
+      if (name === "config") return undefined;
       assert.equal(name, "remote.taskPluginSettings");
       return {
         describe: async () => ({
