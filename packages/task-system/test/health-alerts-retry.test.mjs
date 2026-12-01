@@ -73,7 +73,7 @@ const witness = {
 };
 
 test("alert dedupe, acknowledgment, recovery and reopen are durable distinct cycles", () => {
-  const f = fixture({ alertDestinations: ["feishu:chat:fixture"] });
+  const f = fixture({ alertDestinations: ["fixture:chat:destination"] });
   try {
     const input = {
       dedupeKey: "health-worker",
@@ -130,7 +130,7 @@ test("alert dedupe, acknowledgment, recovery and reopen are durable distinct cyc
 });
 
 test("bulk alert controls roll back entirely on stale revisions and never rewrite unknown delivery", () => {
-  const f = fixture({ alertDestinations: ["feishu:chat:fixture"] });
+  const f = fixture({ alertDestinations: ["fixture:chat:destination"] });
   try {
     const a = f.ledger.raiseAlert("a", {
       dedupeKey: "a",
@@ -238,7 +238,7 @@ test("heartbeats are observations, never grants; stale and recovery have alert e
 test("same-session safe retry uses a new fenced attempt and preserves runtime origin", () => {
   const f = fixture({
     safeRetry: { maxRetries: 1, baseDelayMs: 100, maxDelayMs: 200 },
-    reportDestinations: ["feishu:chat:fixture"],
+    reportDestinations: ["fixture:chat:destination"],
   });
   try {
     const { run, ref } = active(f, {
@@ -407,7 +407,7 @@ test("safe retry and exhaustion preserve another live run's task projection", ()
 });
 
 test("observed admission has a lifecycle anchor while explicit historical imports stay silent", () => {
-  const f = fixture({ lifecycleDestinations: ["feishu:chat:fixture"] });
+  const f = fixture({ lifecycleDestinations: ["fixture:chat:destination"] });
   try {
     const task = f.ledger.createTask("observed-admission", {
       title: "Observed task",

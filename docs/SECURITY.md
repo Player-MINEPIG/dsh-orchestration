@@ -1,6 +1,6 @@
 # Security boundaries
 
-Task intent, model advice, execution authority, observed evidence and delivery are separate facts. Models never issue credentials, add peers or grant workspace access. The default host configuration has no workload tools, no automatic execution and no live Feishu connection.
+Task intent, model advice, execution authority, observed evidence and delivery are separate facts. Models never issue credentials, add peers or grant workspace access. The default host configuration has no workload tools, no automatic execution and no live channel connection.
 
 ## Trust and identity
 
@@ -28,7 +28,7 @@ Legacy import reads a selected source database without executing its code. It im
 
 ## Channels and decisions
 
-Feishu uses the official SDK and explicit allowed users/chats. Incoming records persist before ACK. Task controls additionally require configured operators and correlated current task/run/message identities. Repeated callbacks cannot repeat a control effect. An unknown send result is held; an operator must reconcile actual provider evidence before any further action. A sent notification does not change a failed task to success.
+Channel transports are supplied by host adapters. The core retains public channel contracts, task authorization and independent delivery evidence. Host adapters must authenticate their callers and bind controls to the current task/run/message identities. An unknown send result must be reconciled against provider evidence before retrying. A sent notification does not change a failed task to success.
 
 Typed decisions validate finite candidates and versioned schemas. Ordinary structured output does not imply calibrated probabilities; compatible logits/hidden-state providers declare their actual evidence and calibration. Receipts distinguish configured model pins from provider-reported versions where supported. Decisions persist before task effects and must pass current catalog and deterministic policy checks.
 
@@ -38,7 +38,7 @@ The WebUI is read-only by default, with explicit host authorization when mounted
 
 ## Validation limits
 
-Disposable keys and fixture directories are used only for isolated tests. Live Feishu/Jev/model quality, arbitrary hardware networks, Windows GUI/session behavior and production installation require separate authorized acceptance. Browser rendering checks and GitHub CI may be blocked independently of local tests; see validation receipts rather than inferring those stages passed.
+Disposable keys and fixture directories are used only for isolated tests. Live channel/Jev/model quality, arbitrary hardware networks, Windows GUI/session behavior and production installation require separate authorized acceptance. Browser rendering checks and GitHub CI may be blocked independently of local tests; see validation receipts rather than inferring those stages passed.
 
 ## Finite payloads and extension trust
 

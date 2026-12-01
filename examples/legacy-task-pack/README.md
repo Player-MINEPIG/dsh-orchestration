@@ -13,7 +13,7 @@ All executable algorithms and distributed fixtures are newly written. The unlice
 - Root evidence gate re-reads current accepted child reports and refuses omitted successful candidates or invented source completeness
 - Optional disabled-by-default provider quota snapshots and host midnight lifecycle; exact-decimal persisted balance-boundary movement with first-day/tolerance uncertainty, never gross/per-task spend
 - Trusted native semantic gates, explicit failure receipts, root finalized artifact identity/hash/byte checks, immutable replay and bounded/symlink-safe delivery reads
-- Optional Feishu schema-keyed renderer registration validates authoritative stored data and artifact provenance; arbitrary model notification cards are not trusted
+- Explicit host schema-keyed renderer registration validates authoritative stored data and artifact provenance; arbitrary model notification cards are not trusted
 
 Original root and node/game result contracts differ: only Agent Daily root requires a finalized artifact-set equivalent. Node/game validated structured payloads can cross the signed executor/authority boundary without remote artifact upload. The full legacy payload lives under `report.data.payload` inside an explicit `legacy_task_pack_result.v1` envelope; execution identity and root bounded builder inputs are separate metadata. `report.schemaId` selects the domain validator. The payload's original schema is not silently expanded with binding fields.
 
@@ -33,7 +33,7 @@ The native sequence is:
 
 Preparation does not settle execution. Task System owns quiescent finalization and the transactional result/outbox commit. `settleLegacyReport` is an external already-quiescent helper, not a model preparation tool. Root preparation occurs on the authority host so its artifacts are local to that ledger; remote node/game preparation needs no local coordinator task row.
 
-Feishu is optional. When present, the pack mounts renderer callbacks with lifecycle effects; `legacy-report` and `legacy-report-error` deliveries wait for their renderer rather than silently using a generic card. Delivery acceptance, execution outcome, domain business status, source completeness and artifact integrity remain separate. A successful game inspection can correctly report failed automation.
+The default task-pack plugin mounts no channel transport or renderer service. A host integration can call the exported `registerLegacyRenderers(channel, ledger, config)` helper and own its returned disposer. This compatibility helper validates stored schema data and artifacts before rendering; transport delivery belongs to the host adapter. Delivery acceptance, execution outcome, domain business status, source completeness and artifact integrity remain separate. A successful game inspection can correctly report failed automation.
 
 ## Run without credentials
 
@@ -56,7 +56,7 @@ Without that environment variable the three reference tests are skipped. They we
 
 ## Remaining proof
 
-See `REMAINING-PARITY.md`, `readers/README.md` and root `docs/PARITY.md` for the finite source-backed checklist. Passing fixture/native tests is not live cross-hardware/Feishu/provider/Windows acceptance. The old post-August-fix automatic root report remains a historical unknown. Provider quota snapshot scheduling, transport health/alerts and historical mixed-output compatibility now have executable owners and fixture acceptance. Active tool approval, lifecycle replies, delayed diagnostics and durable native result recovery now have implementation/fixture acceptance. Reviewed completed-tool continuation and native prepared-source proof also passed their joined actual-DSH/signed fixtures. Live deployment retains separate gates; do not infer full parity from generic schemas or test counts.
+See `REMAINING-PARITY.md`, `readers/README.md` and root `docs/PARITY.md` for the finite source-backed checklist. Passing fixture/native tests is not live cross-hardware/channel/provider/Windows acceptance. The old post-August-fix automatic root report remains a historical unknown. Provider quota snapshot scheduling, transport health/alerts and historical mixed-output compatibility now have executable owners and fixture acceptance. Active tool approval, lifecycle replies, delayed diagnostics and durable native result recovery now have implementation/fixture acceptance. Reviewed completed-tool continuation and native prepared-source proof also passed their joined actual-DSH/signed fixtures. Live deployment retains separate gates; do not infer full parity from generic schemas or test counts.
 
 ## Ad-hoc human work review (FR-C10)
 

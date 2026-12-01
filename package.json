@@ -3,10 +3,9 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "DSH decisions and durable task/remote execution suite with optional channel adapters",
+  "description": "DSH decisions and durable task/remote execution suite with public channel contracts",
   "workspaces": [
     "packages/task-system",
-    "packages/feishu-channel",
     "packages/jev",
     "dashboard"
   ],
@@ -25,7 +24,6 @@
     "test:legacy-reference": "node --test tests/legacy/differential-reference.test.mjs",
     "test:management": "node --test tests/management/*.test.mjs",
     "test:settings:official": "npm run test:official",
-    "build:feishu": "npm run build && npm run build -w @dsh-task/feishu-channel",
     "build:fixtures": "tsc -p tests/fixtures/decision-engine/tsconfig.json",
     "test:core": "node scripts/ci/task-tests.mjs core",
     "test:ui": "node scripts/ci/task-tests.mjs ui",
@@ -34,9 +32,7 @@
     "test:dashboard": "npm run test -w @dsh-orchestration/dashboard",
     "test:task-pack": "node --test tests/legacy/readers.test.mjs tests/legacy/reporting.test.mjs tests/legacy/quota.test.mjs tests/legacy/compatibility.test.mjs tests/legacy/configured-sources.test.mjs tests/legacy/ad-hoc.test.mjs tests/legacy/diagnostics.test.mjs tests/legacy/context-contract.test.mjs tests/legacy/activity.test.mjs tests/legacy/sra.test.mjs",
     "test:browser": "node tests/ci/browser.mjs",
-    "setup:runtime": "node scripts/ci/runtime-install.mjs",
-    "test:feishu": "npm run build:feishu && npm run test -w @dsh-task/feishu-channel",
-    "test:distribution:feishu": "npm run build:feishu && node tests/dsh/capability-distribution.mjs --include-feishu"
+    "setup:runtime": "node scripts/ci/runtime-install.mjs"
   },
   "devDependencies": {
     "@deepseek-ai/cordis-plugin-loader": "1.0.6",

@@ -52,7 +52,7 @@ implementation gaps in the reviewed required scope. This offline/native acceptan
 is separate from real-account/device/model-quality gates. Configuration alone never removes a source outcome.
 
 Live gates remain real stable exports/Windows logs, full configured multi-node
-root report artifact closure, live provider credentials and real Feishu receipts.
+root report artifact closure, live provider credentials and real channel receipts.
 The old post-August-fix automatic root run remains a historical unknown. Offline
 native tests use real DSH services but scripted model/network boundaries.
 

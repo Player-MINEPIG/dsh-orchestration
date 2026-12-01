@@ -279,7 +279,7 @@ test("result validation rollback preserves attempt; valid result plus notificati
       notifications: [
         {
           destination: "allowed-chat",
-          kind: "feishu.text",
+          kind: "fixture.text",
           payload: { text: "Ready" },
         },
       ],
@@ -320,7 +320,7 @@ test("delivery crash becomes uncertain without changing task result; exact claim
       notifications: [
         {
           destination: "chat",
-          kind: "feishu.text",
+          kind: "fixture.text",
           payload: { text: "Failure" },
         },
       ],
@@ -1428,7 +1428,7 @@ test("required resource policy cannot be omitted by automatic or remote claims",
 });
 
 test("configured narrative reporting creates authoritative outbox intents and none suppresses only delivery", () => {
-  const f = fixture({ reportDestinations: ["feishu:chat:fixture"] });
+  const f = fixture({ reportDestinations: ["fixture:chat:destination"] });
   try {
     const { task, run } = prepare(f.l);
     const a = f.l.claim("notify-claim", {
@@ -1442,7 +1442,7 @@ test("configured narrative reporting creates authoritative outbox intents and no
       summary: "Actual failure",
       report: { title: "Failure detail", body: "Authoritative stored report" },
       notifications: [
-        { destination: "feishu:chat:fixture", kind: "report", payload: {} },
+        { destination: "fixture:chat:destination", kind: "report", payload: {} },
       ],
     };
     f.l.submit("notify-result", result);
@@ -1475,7 +1475,7 @@ test("configured narrative reporting creates authoritative outbox intents and no
 });
 
 test("reversible non-task curation preserves lifecycle and later reports without re-admitting", () => {
-  const f = fixture({ reportDestinations: ["feishu:chat:fixture"] });
+  const f = fixture({ reportDestinations: ["fixture:chat:destination"] });
   try {
     const { task, run } = prepare(f.l);
     legacyAdmission(f.l, task);

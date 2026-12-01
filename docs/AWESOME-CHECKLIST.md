@@ -3,7 +3,7 @@
 The deliverable remains private. This checklist is preparation, not a promise of public-list acceptance.
 
 - Each listed candidate must contain runtime code, a shipped dsh.bundle patch and an independently useful DSH-host composition
-- Task System, Typed Decisions, Remote Execution and Feishu Channel have explicit interfaces and their own lifecycle/configuration/tests; templates, profiles, types and the dashboard are not represented as extra dependency-only plugins
+- Task System, Typed Decisions and Remote Execution have explicit interfaces and their own lifecycle/configuration/tests; templates, profiles, types and the dashboard are not represented as extra dependency-only plugins
 - Stateful DSH/Cordis packages are declared as peers with pinned tested development versions; built ESM and declarations are included in tarballs
 - Run actual pinned DSH install, boot and remove tests, not only config dumps or a fake SDK process
 - Review the final private repository and exact pushed commit’s CI; add the dsh-plugin topic and accurate distinct descriptions

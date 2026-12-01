@@ -766,7 +766,7 @@ Event 与内容/执行快照保持实际发生/生成时间及已有生产来源
 
 执行设施继续复用互联模块的 nodeId、NodeCapability 与 NodeStatus：注册身份/能力由执行与互联服务管理，在线状态由已认证 heartbeat 及过期判断产生；Run.route.nodeId、Attempt.nodeId、Workspace.nodeId 已可关联逻辑节点。节点不是人员，也未等同物理 Device。by 记录来源不允许客户端注册设备、宣告在线或扩大执行权限。
 
-**现有实现与讨论中方案的边界**：基线没有 createdBy 与 updatedBy，也没有人员登录/Actor 实体。远程网关用已验证的 peer.nodeId 写执行归属，拒绝 actor 覆盖；飞书适配从受信消息元数据记录 feishu:open_id:… 渠道账号。TaskLedger 的确认/整理 actor 仍是受信调用方传入的字符串，queueScopedNote 使用 nodeId，应按原证明范围保留，不能回填为已认证人。暂停中的管理 API WIP 只有可选 authorize/会话过期适配入口，实际未建立人员登录，也未把来源上下文传给 mutate 或保存这两个字段；来源归因是当前待审解释，不是已经实现或已获批准的新模型。
+**现有实现与讨论中方案的边界**：基线没有 createdBy 与 updatedBy，也没有人员登录/Actor 实体。远程网关用已验证的 peer.nodeId 写执行归属，拒绝 actor 覆盖；已移除的飞书适配曾从受信消息元数据记录 feishu:open_id:… 渠道账号。TaskLedger 的确认/整理 actor 仍是受信调用方传入的字符串，queueScopedNote 使用 nodeId，应按原证明范围保留，不能回填为已认证人。暂停中的管理 API WIP 只有可选 authorize/会话过期适配入口，实际未建立人员登录，也未把来源上下文传给 mutate 或保存这两个字段；来源归因是当前待审解释，不是已经实现或已获批准的新模型。
 
 <a id="fields-physical"></a>
 ### 7.18 后置物理实现方案与少量关键默认

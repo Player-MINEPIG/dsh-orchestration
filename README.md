@@ -4,16 +4,15 @@ Configurable task management mounted inside DeepSeek Harness. A stable task keep
 
 This monorepo targets **DeepSeek Harness 0.2.1-rc.2** and **Node 24+**. The TLS fixture test also uses the system OpenSSL executable. All plugins attach to a DSH host; an external supervisor may keep that host alive. The plugins do not install their own OS services or manage platform updates.
 
-## Core plugins and optional adapter
+## Core plugins
 
 | Package | Independent use inside DSH |
 |---|---|
 | [Task and Remote Execution Suite](packages/task-system/README.md) | Durable task configuration, history, execution, observation, scheduling and optional authenticated remote peers; useful without decisions or channels |
 | [JEV shared model service](packages/jev/README.md) | Provider/model management and typed calls for any consumer; System One APIs and ordinary models through DSH |
-| [Optional Feishu adapter](packages/feishu-channel/README.md) | Separate optional channel SDK and authorized chat/message delivery; replaceable through public consumer/delivery contracts |
 | [WebUI](dashboard/README.md) | Portable read-only consumer of the same TaskLedger, with timestamped private snapshot export |
 
-The active installation packages are `dsh-jev-plugin` and `@dsh-task/task-system`; the task suite is useful without a model service. Remote coordination ships inside the task suite and is explicitly mounted through its `/remote` export. Feishu is an optional adapter. See the [boundary and upstream reuse assessment](docs/PLUGIN-BOUNDARIES.zh-CN.md) and [JEV replacement migration](docs/JEV-MIGRATION.zh-CN.md).
+The active installation packages are `dsh-jev-plugin` and `@dsh-task/task-system`; the task suite is useful without a model service. Remote coordination ships inside the task suite and is explicitly mounted through its `/remote` export. Channel integrations use the public `/channels` contracts; this repository ships no channel transport adapter. See the [boundary and upstream reuse assessment](docs/PLUGIN-BOUNDARIES.zh-CN.md) and [JEV replacement migration](docs/JEV-MIGRATION.zh-CN.md).
 
 Role profiles, protocol types, task templates and the WebUI are not presented as extra dependency-only runtime plugins. Plugin independence means useful installation and lifecycle within a host, not a separate daemon.
 
@@ -33,14 +32,7 @@ npm run test:distribution
 
 `check` builds the task suite and runs the core ledger/protocol, native DSH integration, UI contracts, official runtime, JEV, read-only dashboard, shipped task packs and management tests. It prepares an isolated pinned DSH 0.2.1-rc.2 installation for the official tests. The mandatory browser checks exercise real React settings, executor reminders and polling text selection; distribution checks install, boot and remove the built core packages while verifying retained data. Daily PRs run lightweight CI safety contracts plus suites selected by changed paths. Non-documentation dev pushes produce ordinary deployment archives after build/package checks. Full release verification runs every suite, Linux/macOS core and native checks, and UTC browser coverage. See [CI coverage and commands](docs/CI.md).
 
-The default build and checks do not build, test, install or distribute Feishu. Its source and optional entries remain available:
-
-```sh
-npm run test:feishu
-npm run test:distribution:feishu
-```
-
-Tests use disposable local records, credentials and deterministic model fixtures. They do not require live Feishu/JEV/model calls or production machines. No CI job deploys to a device.
+Tests use disposable local records, credentials and deterministic model fixtures. They do not require live channel/JEV/model calls or production machines. No CI job deploys to a device.
 
 For a runnable offline native example, see [the DSH integration guide](docs/dsh-integration.md) and `tests/dsh/demo-local.mjs`. It uses a deterministic model fixture, visibly labeled as such.
 

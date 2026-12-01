@@ -1,7 +1,7 @@
 import z from '@deepseek-ai/schemastery';
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import { createHash } from 'node:crypto';
-import { canonicalJson, buildAgentDaily, buildNodeReport, createDailyWorkInput, buildDailyWorkSummary, prepareLegacyReport, registerLegacyTaskPack, registerLegacyRenderers } from './index.mjs';
+import { canonicalJson, buildAgentDaily, buildNodeReport, createDailyWorkInput, buildDailyWorkSummary, prepareLegacyReport, registerLegacyTaskPack } from './index.mjs';
 import { readConfiguredSources } from './configured-sources.mjs';
 export const name = 'configurable-legacy-task-pack';
 export const inject = ['taskSystem', 'tools'];
@@ -19,7 +19,6 @@ export function apply(ctx, config) {
   const cleanup = () => { for (const [key, value] of captures) if (!alive(value)) captures.delete(key); for (const [key, value] of preparedEnvelopes) if (!alive(value)) preparedEnvelopes.delete(key); };
   ctx.effect(() => async () => { controller.abort(new Error('Legacy source reader unloaded')); await Promise.allSettled([...jobs]); captures.clear(); preparedEnvelopes.clear(); });
   ctx.effect(() => registerLegacyTaskPack(ctx.taskSystem.ledger, policy));
-  ctx.inject(['feishuChannel'], channelCtx => { channelCtx.effect(() => registerLegacyRenderers(channelCtx.feishuChannel, ctx.taskSystem.ledger, policy)); });
   ctx.tools.register(defineTool({ name: 'legacy_report_prepare', description: 'Build and prepare a validated configured legacy report. Does not settle execution; pass the returned structured report to task_settle only after all work is quiescent.', parameters: { commandId: { type: 'string', required: true }, kind: { type: 'string', enum: ['agent_daily', 'game_daily', 'agent_daily_node', 'daily_work_summary', 'automation_diagnostics'], required: true }, input: { type: 'json', required: true } }, output: { schema: { type: 'json' }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }] }, execute: async (args, exec) => {
     exec.signal.throwIfAborted(); const scope = ctx.taskSystem.native?.scopeFor(exec.agent);
     if (!scope) throw new Error('legacy_report_prepare requires the exact owned native attempt');
