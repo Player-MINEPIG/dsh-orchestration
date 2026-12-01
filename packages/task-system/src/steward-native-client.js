@@ -209,7 +209,7 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
       const sidebarBindings=new Map();
       let sidebarCtx,sidebarUnmount,sidebarSetup,sidebarReady=false,sidebarCommitted=null;
       const sidebarCommitListeners=new Set();
-      let pendingReady = false, nativePending = [];
+      let pendingReady = false, nativePending = [], deferredAcceptance = false;
       const prepared = new Map(), controls = new Set(),fileCapabilities=new Map();
       const followTarget = { provider: 'steward-target', model: 'follow' };
       const modelKey = `dsh-steward-model:${identity}`;
@@ -340,8 +340,10 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
                 aborted(signal); assertAuthority();
                 const original = bridge.complete(captured.request, uploads);
                 aborted(signal); assertAuthority();
-                // The display carrier accepts the saved local handoff; the pending receipt tracks actual Host admission.
-                void bridge.submit(original).catch(error => bridge.notice(error.message ?? String(error)));
+                // Controllers that wait for acceptance need a local handoff receipt; actual Host admission remains pending.
+                const handoff = bridge.submit(original);
+                if (deferredAcceptance) void handoff.catch(error => bridge.notice(error.message ?? String(error)));
+                else await handoff;
                 sync(); const displayReceipt = { accepted: true }; value = displayReceipt; break;
               }
               default: return unsupported(endpoint);
@@ -465,7 +467,8 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
         };
         offSubmissions = binding.session.subscribe(capture);
         const uiPlugins = ["dsh-client-ui-renderer", "dsh-client-locale", "dsh-client-shortcuts", "dsh-client-ui-session", "dsh-client-ui-workspace", "dsh-client-ui-settings", "dsh-client-ui-conversation", "dsh-client-ui-chat", "dsh-client-ui-attachment", "dsh-client-ui-model-selection", "dsh-client-ui-tool", "dsh-client-ui-sidebar-right", "dsh-client-resources", "dsh-client-ui-input-trigger", "dsh-client-ui-commands", "dsh-client-ui-permission-presets"];
-        if ((await load("dsh-client-ui-conversation")).inject?.includes("uiResponsive")) uiPlugins.unshift(
+        deferredAcceptance = (await load("dsh-client-ui-conversation")).inject?.includes("uiResponsive") ?? false;
+        if (deferredAcceptance) uiPlugins.unshift(
           "dsh-client-ui-responsive", "dsh-client-ui-context-menu", "dsh-client-ui-file-drag", "dsh-client-ui-session-status",
         );
         for (const name of uiPlugins)
