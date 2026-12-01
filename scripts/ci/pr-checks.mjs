@@ -13,6 +13,8 @@ export function selectChecks(paths) {
   for (const path of paths) {
     // Package documentation is shipped, but does not change executable behavior.
     if (isDocumentation(path)) continue;
+    if (/^(packages\/(task-system|jev)\/(src\/|lib\/|package\.json|dsh\.bundle\.yml|cordis\.patch\.yml)|package(-lock)?\.json$|scripts\/ci\/runtime-install\.mjs$)/.test(path)) selected.add('host-smoke');
+    if (path === 'tests/dsh/core-host-smoke.mjs') { selected.add('host-smoke'); build = true; continue; }
     if (/^(scripts\/ci\/|tests\/ci\/|\.github\/)/.test(path) && !/browser|runtime-install|task-tests|suites\.json/.test(path)) continue;
     if (/^tests\/dsh\/(distribution-acceptance|capability-distribution|cli-.*probe)\.mjs$/.test(path)) { selected.add('distribution'); build = true; continue; }
     const testSuite = Object.keys(taskSuites).find(suite => taskSuites[suite].includes(path));

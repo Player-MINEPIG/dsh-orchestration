@@ -8,6 +8,7 @@ import type { ProjectSessionMove } from "./project-sessions.js";
 import { temporaryTaskDirectory,temporaryTaskMetadata } from "./remote/project-workspace.js";
 import type { TaskSystemService } from "./dsh-plugin.js";
 import type { Agent } from "@deepseek-ai/dsh-agent";
+import { hostHasProgramRoot } from "./host-tools.js";
 import { AttachmentId, type AdmittedPromptContentPart } from "@deepseek-ai/dsh-attachment";
 import { z } from "zod";
 import type {} from "@deepseek-ai/dsh-session-persistence-jsonl";
@@ -374,8 +375,9 @@ export class ProjectRuntime {
     const handle = await this.agents().resume({ resumeSessionId: SessionId(binding.sessionId),
       agentOptions: recorded ? { provider: recorded.config.provider, model: recorded.config.model, ...(recorded.config.reasoningEffort ? { reasoningEffort: recorded.config.reasoningEffort } : {}) } : this.options(project.id),
       setup: (agentCtx, agent) => {
-        agentCtx.tools.restrict({ allow: [...TOOLS, ...(agentCtx.tools.get("read", agent) ? ["read"] : [])] });
-        agentCtx.tools.guard(exec => exec.agent === agent && (TOOLS.includes(exec.name) || exec.name === "read" &&
+        const programRoot = hostHasProgramRoot(agentCtx.tools, agent);
+        if (!programRoot) agentCtx.tools.restrict({ allow: [...TOOLS, ...(agentCtx.tools.get("read", agent) ? ["read"] : [])] });
+        agentCtx.tools.guard(exec => exec.agent === agent && (programRoot && exec.name === "run_code" || TOOLS.includes(exec.name) || exec.name === "read" &&
           this.ctx.get("taskSystem")?.steward.canReadAttachmentFile(binding.sessionId, exec.arguments)) ? undefined : "Project dispatch tools only");
       },
     });
@@ -1553,9 +1555,10 @@ export class ProjectRuntime {
               throw new TaskError("LIMIT", "Project turn step limit");
             return await next();
           });
-          agentCtx.tools.restrict({ allow: [...tools, ...(agentCtx.tools.get("read", agent) ? ["read"] : [])] });
+          const programRoot = hostHasProgramRoot(agentCtx.tools, agent);
+          if (!programRoot) agentCtx.tools.restrict({ allow: [...tools, ...(agentCtx.tools.get("read", agent) ? ["read"] : [])] });
           agentCtx.tools.guard((exec) =>
-            exec.agent === agent && (tools.includes(exec.name) || exec.name === "read" && this.ctx.get("taskSystem")?.steward.canReadAttachmentFile(p.session, exec.arguments))
+            exec.agent === agent && (programRoot && exec.name === "run_code" || tools.includes(exec.name) || exec.name === "read" && this.ctx.get("taskSystem")?.steward.canReadAttachmentFile(p.session, exec.arguments))
               ? undefined
               : "Project dispatch tools only",
           );

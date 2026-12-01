@@ -234,6 +234,8 @@ jobs:
       - run: npm run setup:runtime
       - name: Install, boot and remove core packages with retained data
         run: npm run test:distribution 2>&1 | tee .runtime/ci-results/distribution.log
+      - name: Installed core plugins on the fixed alpha host with offline model fixtures
+        run: npm run test:host-smoke 2>&1 | tee .runtime/ci-results/host-smoke.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

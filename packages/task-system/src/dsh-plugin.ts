@@ -9,6 +9,7 @@ import { SessionCollaboration, collaborationAuthority } from "./project-collabor
 import { deploymentPolicy, ledgerRole, type DeploymentPolicy } from "./deployment.js";
 import { mountDispatcherTools } from "./dispatcher-tools.js";
 import { initializeTaskSessionTitle, taskSessionTitle } from "./session-titles.js";
+import { captureHostTools, hostHasProgramRoot, hostToolNames } from "./host-tools.js";
 import { ProjectSessionService } from "./project-session-service.js";
 import { StewardRuntime } from "./steward-runtime.js";
 import { ExpectedExecutionMs } from "./execution-expectation.js";
@@ -630,9 +631,7 @@ export class NativeExecutionProvider {
         this.restrictWorkloadTools(
           ctx,
           a,
-          ctx.tools
-            .schemas(a)
-            .map((t) => t.name)
+          hostToolNames(ctx.tools, a)
             .filter((name) => !name.startsWith("task_")),
         );
         ctx.tools.guard((exec) =>
@@ -837,45 +836,23 @@ export class NativeExecutionProvider {
     agentCtx?: Context,
     agent?: Agent,
   ): string[] {
-    const policyTools = claim.task.policy?.allowedTools;
     const configured = this.owner.config.executionTools;
     if (configured == null) {
       // A successfully mounted DSH preset owns its normal tools and permissions.
       // Without that composition, do not expose arbitrary host-global tools.
       const presets = agentCtx?.get("agentPresets");
       if (!agentCtx || !agent || !presets?.composedPreset(agent.ctx)) return [];
-      return agentCtx.tools
-        .schemas(agent)
-        .map((tool) => tool.name)
-        .filter(
-          (tool) =>
-            !tool.startsWith("task_") &&
-            tool !== "codex_delegate" &&
-            tool !== "workflow_input_read" &&
-            tool !== "steward_recall" &&
-            tool !== "steward_continuity" &&
-            tool !== "run_code" &&
-            (policyTools === undefined || policyTools.includes(tool)),
-        );
+      return hostToolNames(agentCtx.tools, agent).filter(tool => this.workloadToolAllowed(tool, claim, agentCtx, agent));
     }
-    return configured.filter(
-      (tool) =>
-        tool !== "workflow_input_read" &&
-        tool !== "steward_recall" &&
-            tool !== "steward_continuity" &&
-        tool !== "codex_delegate" &&
-        (policyTools === undefined || policyTools.includes(tool)) &&
-        (this.owner.config.trustedUnconfinedTools ||
-          [
-            "read",
-            "read_image",
-            "write",
-            "edit",
-            "task_create",
-            "task_dispatch",
-            "task_note",
-          ].includes(tool)),
-    );
+    return configured.filter(tool => this.workloadToolAllowed(tool, claim, agentCtx, agent));
+  }
+  private workloadToolAllowed(tool: string, claim: NativeClaim, ctx?: Context, agent?: Agent): boolean {
+    if (["workflow_input_read", "steward_recall", "steward_continuity", "codex_delegate", "run_code"].includes(tool)) return false;
+    const policyTools = claim.task.policy?.allowedTools;
+    if (policyTools !== undefined && !policyTools.includes(tool)) return false;
+    const configured = this.owner.config.executionTools;
+    if (configured == null) return !tool.startsWith("task_") && !!ctx && !!agent && !!ctx.get("agentPresets")?.composedPreset(agent.ctx);
+    return configured.includes(tool) && (this.owner.config.trustedUnconfinedTools || ["read", "read_image", "write", "edit", "task_create", "task_dispatch", "task_note"].includes(tool));
   }
   private transportTools(ctx: Context, agent: Agent): string[] {
     return ctx.tools.get("run_code", agent) ? ["run_code"] : [];
@@ -885,13 +862,17 @@ export class NativeExecutionProvider {
     return configuration && typeof configuration === "object" && !Array.isArray(configuration) && configuration.workflow && claim.task.policy?.allowedTools?.includes("workflow_input_read") ? ["workflow_input_read"] : [];
   }
   private restrictWorkloadTools(ctx: Context, agent: Agent, allow: string[]) {
+    if (hostHasProgramRoot(ctx.tools, agent)) {
+      // PTC roots list program entries, not inherited bindings. Preserve the
+      // preset's scope; execution guards apply the task's policy to each binding.
+      ctx.tools.restrict({ deny: PLANNING_TOOLS.filter(name => !allow.includes(name)) });
+      return;
+    }
     // DSH restrict() masks inherited capabilities, never tools registered on
     // the Agent itself (e.g. WebUI's per-agent subagent tool). The guard below
     // also checks those scope-local names against the complete allowlist.
     const inherited = new Set(
-      ctx.tools
-        .schemas(scopeParentOf(scopeOf(agent.ctx)!))
-        .map((tool) => tool.name),
+      hostToolNames(ctx.tools, scopeParentOf(scopeOf(agent.ctx)!)),
     );
     ctx.tools.restrict({ allow: allow.filter((name) => name !== "run_code" && inherited.has(name)) });
   }
@@ -1250,7 +1231,7 @@ export class NativeExecutionProvider {
             this.restrictWorkloadTools(agentCtx, agent, allow);
             agentCtx.tools.guard((exec) => {
               owned.retryObservation?.dispatchObserved(exec);
-              if (!allow.includes(exec.name))
+              if (!allow.includes(exec.name) && (exec.name.startsWith("task_") || !this.workloadToolAllowed(exec.name, claim, agentCtx, agent)))
                 return "tool outside remote native execution allowlist";
               if (exec.agent !== agent)
                 return "foreign agent cannot use this remote attempt";
@@ -1733,7 +1714,7 @@ export class NativeExecutionProvider {
       this.restrictWorkloadTools(agentCtx, agent, allow);
       agentCtx.tools.guard((exec) => {
         owned.retryObservation?.dispatchObserved(exec);
-        if (!allow.includes(exec.name))
+        if (!allow.includes(exec.name) && !this.workloadToolAllowed(exec.name, claim, agentCtx, agent))
           return "tool is outside the configured execution capability allowlist";
         if (owned.aborted) return "attempt is cancelled or its lease was lost";
         if (owned.pending && !READ_TOOLS.includes(exec.name))
@@ -2197,7 +2178,7 @@ export class TaskSystemService extends Service {
       ...(continuation?{continuation}:{}),
       kind:"session",nodeId:this.config.nodeId,sessionId:String(agent.id),
       ...(agent.session.header.cwd ? {cwd:agent.session.header.cwd} : {}),
-      ...(provider && model ? {composition:{provider,model,...(effort ? {reasoningEffort:String(effort)} : {}),tools:agent.ctx.tools.schemas(agent).map(tool=>tool.name),...(preset?{preset}:{})}} : {}),
+      ...(provider && model ? {composition:{provider,model,...(effort ? {reasoningEffort:String(effort)} : {}),...captureHostTools(agent.ctx.tools,agent),...(preset?{preset}:{})}} : {}),
     } : {kind:"system",nodeId:this.config.nodeId};
     return this.ledger.withDispatchOrigin(origin,operation);
   }
@@ -2680,10 +2661,17 @@ export async function apply(ctx: Context, input: Config): Promise<void> {
     legacyDatabasePath: resolve(config.databasePath),
   });
   if (config.officialBackends.length) {
-    for (const backend of config.officialBackends)
-      verifyOfficialProfile(backend);
-    const official = await import("@deepseek-ai/dsh-subagent-codex");
-    ctx.inject(["subagents", "subprocess"], async (backendCtx) => {
+    let official: typeof import("@deepseek-ai/dsh-subagent-codex") | undefined;
+    try {
+      official = await import("@deepseek-ai/dsh-subagent-codex");
+    } catch (error) {
+      if (!(error instanceof Error && "code" in error && error.code === "ERR_MODULE_NOT_FOUND" && error.message.includes("'@deepseek-ai/dsh-subagent-codex'"))) throw error;
+      ctx.logger.warn("Configured official Codex backends are unavailable: optional @deepseek-ai/dsh-subagent-codex is not installed. Install a compatible official provider package to use the existing bindings; ordinary tasks remain available.");
+    }
+    if (official) {
+      for (const backend of config.officialBackends) verifyOfficialProfile(backend);
+      const provider = official;
+      ctx.inject(["subagents", "subprocess"], async (backendCtx) => {
       backendCtx.effect(() =>
         installOfficialPermissionGuard(
           backendCtx.subprocess,
@@ -2696,14 +2684,15 @@ export async function apply(ctx: Context, input: Config): Promise<void> {
         ),
       );
       for (const backend of config.officialBackends) {
-        await backendCtx.plugin(official, {
+        await backendCtx.plugin(provider, {
           providerName: backend.backend,
           model: backend.model,
           permissionMode: "never",
           env: { CODEX_HOME: backend.codexHome },
         });
       }
-    });
+      });
+    }
   }
 
   ctx.inject(["settings"], (child) => {

@@ -2,6 +2,7 @@ import { applyCheckinSurface, checkinTools } from "./task-checkin-surface.js";
 import { sessionContinuation } from "./remote/ports.js";
 import { TaskError } from "./ledger.js";
 import type { Context } from "@deepseek-ai/cordis";
+import { hostHasProgramRoot } from "./host-tools.js";
 import type { Agent, AgentHandle } from "@deepseek-ai/dsh-agent";
 import { foldRequestHeader, SessionId } from "@deepseek-ai/dsh-session";
 import { createUserMessage, ReasoningEffortId } from "@deepseek-ai/dsh-llm";
@@ -219,7 +220,7 @@ export class TaskReturnDelivery {
         state.handle = handle;
         agent = handle.agent;
       }
-      if (originalTools) {
+      if (originalTools && !hostHasProgramRoot(agent.ctx.tools, agent)) {
         if ((message.checkIn ? checkinTools(message,originalTools) : originalTools).some(tool => !agent.ctx.tools.get(tool,agent))) throw new Error("Original session tools unavailable; retained for retry");
       }
       if (origin.cwd && agent.session.header.cwd !== origin.cwd) throw new Error("Original session workspace changed");

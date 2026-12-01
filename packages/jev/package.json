@@ -3,7 +3,7 @@
   "version": "0.3.4",
   "description": "Ask Jev (TypeSafe System One) typed questions from DeepSeek Harness: batch judgements with probabilities, configured per user in Settings.",
   "type": "module",
-  "author": "Ra\u00fal L\u00e1zaro S\u00e1nchez (https://github.com/RaulLazaro)",
+  "author": "Raúl Lázaro Sánchez (https://github.com/RaulLazaro)",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Player-MINEPIG/dsh-jev-plugin.git"
@@ -46,12 +46,11 @@
   },
   "engines": {
     "node": ">=20",
-    "dsh": ">=0.1.1-rc.1"
+    "dsh": "0.2.1-rc.2 || 0.2.3-alpha.3"
   },
-  "dependencies": {},
   "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.0.1",
-    "@deepseek-ai/schemastery": "^3.18.1"
+    "@deepseek-ai/cordis": "4.0.5 || 4.2.0-alpha.2",
+    "@deepseek-ai/schemastery": "3.18.5 || 3.20.0-alpha.2"
   },
   "dsh": {
     "bundle": {
