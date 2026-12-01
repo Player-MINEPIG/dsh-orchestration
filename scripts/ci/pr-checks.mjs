@@ -46,8 +46,8 @@ export function selectBrowserGroups(paths) {
     if (!selectChecks([path]).suites.includes('browser')) continue;
     if (/packages\/jev\/|dashboard\//.test(path)) groups.add('remaining active frontend');
     else if (/steward/.test(path)) groups.add('steward');
-    else if (/settings-client|browser-settings/.test(path)) groups.add('settings');
-    else if (/project-page|project-native-client/.test(path)) for (const group of ['project', 'executor', 'check-ins', 'task center', 'remaining active']) groups.add(group);
+    else if (/settings-client|browser-settings/.test(path)) {groups.add('settings');groups.add('task session timelines');}
+    else if (/project-page|project-native-client/.test(path)) for (const group of ['project', 'executor', 'check-ins', 'task center', 'task session timelines', 'remaining active']) groups.add(group);
     else return []; // Shared UI/build changes retain complete browser coverage.
   }
   return [...groups];

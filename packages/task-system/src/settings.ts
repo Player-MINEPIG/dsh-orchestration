@@ -567,6 +567,7 @@ export class TaskPluginSettings extends TypertRemoteService {
   async taskBoard(input:unknown) { return this.demandProduct("taskBoard",input); }
   async taskPage(input:unknown) { return this.demandProduct("taskPage",input); }
   async taskDetail(input:unknown) { return this.demandProduct("taskDetail",input); }
+  async taskSessionPage(input:unknown) { return this.demandProduct("taskSessionPage",input); }
   async taskHistoryPage(input:unknown) { return this.demandProduct("taskHistoryPage",input); }
   async taskRunDetail(input:unknown) { return this.demandProduct("taskRunDetail",input); }
   async taskReportDetail(input:unknown) { return this.demandProduct("taskReportDetail",input); }

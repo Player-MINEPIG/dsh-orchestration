@@ -170,7 +170,8 @@
     "tests/settings/workflow-editor-host.test.mjs",
     "packages/task-system/test/project-page-checkins.test.mjs",
     "packages/task-system/test/demand-read-lifecycle.test.mjs",
-    "packages/task-system/test/steward-progress-client.test.mjs"
+    "packages/task-system/test/steward-progress-client.test.mjs",
+    "packages/task-system/test/task-timeline-navigation.test.mjs"
   ],
   "official": [
     "packages/task-system/test/official-activation.test.mjs",

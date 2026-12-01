@@ -2110,6 +2110,34 @@ export class ProjectRuntime {
   private attentionSummary(run:{state:string;reviewStatus?:string|null}) {
     return run.reviewStatus==='rejected'?'审核未通过':run.state==='partial'?'部分完成 · 详见本次报告':run.state==='failed'?'执行失败':run.state==='uncertain'?'结果待核实':run.state==='blocked'?'执行受阻':'结果需核对';
   }
+  private taskSessionPage(input:DemandReadInputs['taskSessionPage'],scope:ReadScope) {
+    const card=this.demandViews.card(input.taskId,scope);
+    const bounds=pageBounds(input),db=this.db;
+    const cte=`WITH refs(nodeId,sessionId,firstSeenAt,lastSeenAt,source,native,runId,runState) AS (
+      SELECT json_extract(t.data,'$.dispatchOrigin.nodeId'),json_extract(t.data,'$.dispatchOrigin.sessionId'),json_extract(t.data,'$.createdAt'),json_extract(t.data,'$.createdAt'),1,1,NULL,NULL
+      FROM demand_entity_facts t WHERE t.kind='task' AND t.id=? AND json_extract(t.data,'$.dispatchOrigin.kind')='session'
+      UNION ALL
+      SELECT json_extract(r.data,'$.dispatchOrigin.nodeId'),json_extract(r.data,'$.dispatchOrigin.sessionId'),json_extract(r.data,'$.createdAt'),json_extract(r.data,'$.createdAt'),1,1,r.id,r.state
+      FROM demand_entity_facts r WHERE r.kind='run' AND r.task_id=? AND json_extract(r.data,'$.dispatchOrigin.kind')='session'
+      UNION ALL
+      SELECT json_extract(r.data,'$.coordinatorSession.nodeId'),json_extract(r.data,'$.coordinatorSession.sessionId'),json_extract(r.data,'$.createdAt'),json_extract(r.data,'$.updatedAt'),1,1,r.id,r.state
+      FROM demand_entity_facts r WHERE r.kind='run' AND r.task_id=? AND json_extract(r.data,'$.coordinatorSession.sessionId') IS NOT NULL
+      UNION ALL
+      SELECT a.node_id,json_extract(a.data,'$.sessionId'),json_extract(a.data,'$.createdAt'),json_extract(a.data,'$.updatedAt'),0,
+        COALESCE(json_extract(r.data,'$.observationOnly'),0)=0 AND COALESCE(json_extract(r.data,'$.historyOnly'),0)=0 AND COALESCE(json_extract(r.data,'$.workflowInvocation'),0)=0 AND json_extract(r.data,'$.route.backend') IS NULL AND json_extract(r.data,'$.route.execution') IS NULL,r.id,r.state
+      FROM demand_entity_facts a JOIN demand_entity_facts r ON r.kind='run' AND r.id=a.run_id WHERE a.kind='attempt' AND r.task_id=?
+    ), eligible_runs AS (SELECT id FROM demand_entity_facts WHERE kind='run' AND task_id=? ${scope.kind==='node'?"AND (node_id=? OR json_extract(data,'$.coordinatorSession.nodeId')=?)":''}), sessions AS (SELECT nodeId,sessionId,MIN(firstSeenAt) firstSeenAt,MAX(lastSeenAt) lastSeenAt,MAX(source) source,MAX(native) native,COUNT(DISTINCT CASE WHEN runId IN (SELECT id FROM eligible_runs) THEN runId END) runCount FROM refs WHERE nodeId IS NOT NULL AND sessionId IS NOT NULL AND sessionId<>'' ${scope.kind==='node'?'AND nodeId=?':''} GROUP BY nodeId,sessionId)`;
+    const args=[input.taskId,input.taskId,input.taskId,input.taskId,input.taskId,...(scope.kind==='node'?[scope.nodeId,scope.nodeId,scope.nodeId]:[])];
+    const total=Number(db.prepare(`${cte} SELECT COUNT(*) n FROM sessions`).get(...args)?.n??0);
+    bounds.page=Math.min(bounds.page,Math.max(0,Math.ceil(total/bounds.pageSize)-1));
+    const rows=db.prepare(`${cte} SELECT s.*,
+      (SELECT runId FROM refs x WHERE x.nodeId=s.nodeId AND x.sessionId=s.sessionId AND x.runId IN (SELECT id FROM eligible_runs) ORDER BY lastSeenAt DESC,runId DESC LIMIT 1) latestRunId,
+      (SELECT runState FROM refs x WHERE x.nodeId=s.nodeId AND x.sessionId=s.sessionId AND x.runId IN (SELECT id FROM eligible_runs) ORDER BY lastSeenAt DESC,runId DESC LIMIT 1) latestRunState,
+      (SELECT COUNT(*) FROM demand_entity_facts p WHERE p.kind='report' AND p.run_id IN (SELECT runId FROM refs x WHERE x.nodeId=s.nodeId AND x.sessionId=s.sessionId AND x.runId IN (SELECT id FROM eligible_runs))) reportCount
+      FROM sessions s ORDER BY firstSeenAt,nodeId,sessionId LIMIT ? OFFSET ?`).all(...args,bounds.pageSize,bounds.page*bounds.pageSize);
+    return this.demandViews.envelope(rows.map(row=>({nodeId:String(row.nodeId),sessionId:String(row.sessionId),firstSeenAt:row.firstSeenAt?String(row.firstSeenAt):null,lastSeenAt:row.lastSeenAt?String(row.lastSeenAt):null,source:!!row.source,native:!card.observationOnly&&!!row.native,runCount:Number(row.runCount),latestRunId:row.latestRunId?String(row.latestRunId):null,latestRunState:row.latestRunState?String(row.latestRunState):null,reportCount:Number(row.reportCount)})),total,bounds);
+  }
+
   demandRead<M extends DemandReadMethod>(method:M,input:DemandReadInputs[M],scope:ReadScope={kind:'planner'}):DemandReadOutputs[M] {
     const parsed=parseDemandRead(method,input);
     return this.demandViews.current(()=>this.readDemandProduct(method,parsed,scope)) as DemandReadOutputs[M];
@@ -2128,8 +2156,9 @@ export class ProjectRuntime {
       case 'taskDetail': {
         const {taskId}=input as DemandReadInputs['taskDetail'],card=views.card(taskId,scope),task=this.ledger.getTask(taskId);
         const dispatch=this.db.prepare('SELECT candidates,attempted FROM pr_dispatch WHERE task=?').get(taskId);
-        return {canCollapseInCoordinator:scope.kind==='planner'&&this.taskHasExecutionDetails(task,card.runId?this.ledger.demandReads.fact('run',card.runId):undefined),task:{...card,description:task.description,artifact:card.reportId?this.ledger.demandReads.fact('report',card.reportId)?.title??'等待执行报告':'等待执行报告',recommendation:scope.kind==='planner'&&dispatch?JSON.parse(String(dispatch.candidates)):[],candidateChecks:scope.kind==='planner'&&dispatch?JSON.parse(String(dispatch.attempted)):[]},runs:views.runPage({taskId,pageSize:5},scope),reports:views.reportPage({taskId},scope),childAttention:this.childAttentionRows(taskId,0,20,scope)};
+        return {sessions:this.taskSessionPage({taskId},scope),canCollapseInCoordinator:scope.kind==='planner'&&this.taskHasExecutionDetails(task,card.runId?this.ledger.demandReads.fact('run',card.runId):undefined),task:{...card,description:task.description,artifact:card.reportId?this.ledger.demandReads.fact('report',card.reportId)?.title??'等待执行报告':'等待执行报告',recommendation:scope.kind==='planner'&&dispatch?JSON.parse(String(dispatch.candidates)):[],candidateChecks:scope.kind==='planner'&&dispatch?JSON.parse(String(dispatch.attempted)):[]},runs:views.runPage({taskId,pageSize:5},scope),reports:views.reportPage({taskId},scope),childAttention:this.childAttentionRows(taskId,0,20,scope)};
       }
+      case 'taskSessionPage':return this.taskSessionPage(input as DemandReadInputs['taskSessionPage'],scope);
       case 'taskHistoryPage': {const q=input as DemandReadInputs['taskHistoryPage'];views.card(q.taskId,scope);return views.runPage(q,scope,5);}
       case 'executionPage':return views.runPage(input as DemandReadInputs['executionPage'],scope);
       case 'reportListPage':return views.reportPage(input as DemandReadInputs['reportListPage'],scope);
@@ -2210,9 +2239,9 @@ export class ProjectRuntime {
         const q=input as DemandReadInputs['taskSessionAccess'],card=views.card(q.taskId,scope);
         if(card.observationOnly||q.nodeId!==(scope.kind==='node'?scope.nodeId:this.nodeId))throw new TaskError('FORBIDDEN','Open the session on its own device');
         const origin=this.ledger.demandReads.fact('task',q.taskId)?.dispatchOrigin;
-        const source=origin?.kind==='session'&&origin.nodeId===q.nodeId&&origin.sessionId===q.sessionId;
-        const execution=!!db.prepare(`SELECT 1 FROM demand_entity_facts r WHERE r.kind='run' AND r.task_id=? AND COALESCE(json_extract(r.data,'$.workflowInvocation'),0)=0 AND COALESCE(json_extract(r.data,'$.observationOnly'),0)=0 AND json_extract(r.data,'$.route.backend') IS NULL AND (
-          EXISTS(SELECT 1 FROM demand_entity_facts a WHERE a.kind='attempt' AND a.run_id=r.id AND a.node_id=? AND json_extract(a.data,'$.sessionId')=?) OR (r.node_id=? AND EXISTS(SELECT 1 FROM run_context_sessions c WHERE c.run_id=r.id AND c.session_id=?))) LIMIT 1`).get(q.taskId,q.nodeId,q.sessionId,q.nodeId,q.sessionId);
+        const source=origin?.kind==='session'&&origin.nodeId===q.nodeId&&origin.sessionId===q.sessionId||!!db.prepare(`SELECT 1 FROM demand_entity_facts r WHERE r.kind='run' AND r.task_id=? AND ((json_extract(r.data,'$.dispatchOrigin.kind')='session' AND json_extract(r.data,'$.dispatchOrigin.nodeId')=? AND json_extract(r.data,'$.dispatchOrigin.sessionId')=?) OR (json_extract(r.data,'$.coordinatorSession.nodeId')=? AND json_extract(r.data,'$.coordinatorSession.sessionId')=?)) LIMIT 1`).get(q.taskId,q.nodeId,q.sessionId,q.nodeId,q.sessionId);
+        const execution=!!db.prepare(`SELECT 1 FROM demand_entity_facts r WHERE r.kind='run' AND r.task_id=? AND COALESCE(json_extract(r.data,'$.workflowInvocation'),0)=0 AND COALESCE(json_extract(r.data,'$.observationOnly'),0)=0 AND json_extract(r.data,'$.route.backend') IS NULL AND json_extract(r.data,'$.route.execution') IS NULL AND COALESCE(json_extract(r.data,'$.historyOnly'),0)=0 AND (
+          EXISTS(SELECT 1 FROM demand_entity_facts a WHERE a.kind='attempt' AND a.run_id=r.id AND a.node_id=? AND json_extract(a.data,'$.sessionId')=?)) LIMIT 1`).get(q.taskId,q.nodeId,q.sessionId);
         if(!source&&!execution)throw new TaskError('FORBIDDEN','Session is not part of this task');return {allowed:true};
       }
       case 'taskGraphPage': {

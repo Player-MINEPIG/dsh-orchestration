@@ -140,3 +140,49 @@ test('ordinary and unbound tasks cannot disappear into execution details and v1 
  assert.deepEqual(f.ledger.getTask(root.taskId),before);assert.deepEqual(f.ledger.getRun(parent.runId),runBefore);
  assert.equal(reopened.demandRead('taskPage',{presentation:'all'}).total,5);
 });
+
+function timelineAttempt(f,task,run,id,nodeId,sessionId,time='2026-01-03T00:00:00Z'){
+ const value={attemptId:id,taskId:task.taskId,runId:run.runId,nodeId,sessionId,state:'settled',fence:1,leaseExpiresAt:time,createdAt:time,updatedAt:time};
+ f.db.prepare("INSERT INTO entities(kind,id,parent,state,data) VALUES('attempt',?,?,?,?)").run(id,run.runId,value.state,JSON.stringify(value));
+}
+test('task session timelines count distinct node/session pairs across every execution and page bounded headers',t=>{
+ const f=fixture(t),task=f.task('timeline'),other=f.task('unrelated');
+ for(let i=0;i<27;i++){
+  const run=f.run(task,'timeline-run-'+i,'succeeded',{createdAt:`2026-01-${String(i+1).padStart(2,'0')}T00:00:00Z`});
+  timelineAttempt(f,task,run,'timeline-attempt-'+i,'worker','timeline-session-'+String(i).padStart(2,'0'),run.createdAt);f.report(task,run,'timeline-report-'+i);
+ }
+ const retry=f.run(task,'same-session-again');timelineAttempt(f,task,retry,'duplicate-session','worker','timeline-session-00');
+ const foreign=f.run(other,'unrelated-run');timelineAttempt(f,other,foreign,'unrelated-attempt','worker','unrelated-session');
+ const detail=f.read('taskDetail',{taskId:task.taskId});assert.equal(detail.runs.items.length,5);assert.equal(detail.sessions.total,27);assert.equal(detail.sessions.items.length,20);
+ assert.equal(detail.sessions.items[0].sessionId,'timeline-session-00');assert.equal(detail.sessions.items[0].runCount,2);assert.equal(detail.sessions.items[0].reportCount,1);
+ const rest=f.read('taskSessionPage',{taskId:task.taskId,page:1});assert.equal(rest.items.length,7);assert.equal(rest.total,27);assert.equal(new Set([...detail.sessions.items,...rest.items].map(row=>row.nodeId+':'+row.sessionId)).size,27);
+ assert.equal(f.read('taskSessionPage',{taskId:task.taskId,page:99}).page,1);assert.equal(rest.items.some(row=>row.sessionId==='unrelated-session'),false);
+});
+test('timeline context references retain their actual source device and never authorize an unrelated same-name session',t=>{
+ const f=fixture(t),task=f.task('context-timeline'),unrelated=f.task('different-task'),a=f.run(task,'node-a-run','succeeded',{route:{nodeId:'node-a',provider:'offline',model:'script',requiredCapabilities:[]}}),b=f.run(task,'node-b-run','queued',{route:{nodeId:'node-b',provider:'offline',model:'script',requiredCapabilities:[]}});
+ timelineAttempt(f,task,a,'attempt-a','node-a','same-session');
+ f.db.prepare('INSERT INTO run_context_sessions VALUES(?,?)').run(b.runId,'same-session');
+ const unrelatedRun=f.run(unrelated,'unrelated-b','succeeded',{route:{nodeId:'node-b',provider:'offline',model:'script',requiredCapabilities:[]}});timelineAttempt(f,unrelated,unrelatedRun,'unrelated-b-attempt','node-b','same-session');
+ let sessions=f.read('taskSessionPage',{taskId:task.taskId});assert.deepEqual(sessions.items.map(row=>[row.nodeId,row.sessionId]),[['node-a','same-session']]);
+ assert.throws(()=>f.read('taskSessionAccess',{taskId:task.taskId,nodeId:'node-b',sessionId:'same-session'},{kind:'node',nodeId:'node-b'}),error=>error.code==='FORBIDDEN');
+ assert.deepEqual(f.read('taskSessionAccess',{taskId:task.taskId,nodeId:'node-a',sessionId:'same-session'},{kind:'node',nodeId:'node-a'}),{allowed:true});
+ timelineAttempt(f,task,b,'actual-attempt-b','node-b','same-session');sessions=f.read('taskSessionPage',{taskId:task.taskId});assert.equal(sessions.total,2);
+ assert.deepEqual(f.read('taskSessionAccess',{taskId:task.taskId,nodeId:'node-b',sessionId:'same-session'},{kind:'node',nodeId:'node-b'}),{allowed:true});
+});
+test('later dispatch and coordinator sessions remain native task sources while external attempts cannot open official timelines',t=>{
+ const f=fixture(t),task=f.task('timeline-origins'),run=f.run(task,'source-run','succeeded',{dispatchOrigin:{kind:'session',nodeId:'central',sessionId:'later-source'},coordinatorSession:{nodeId:'central',sessionId:'coordinator'},route:{nodeId:'worker',provider:'offline',model:'script',backend:'codex',requiredCapabilities:[]}});
+ timelineAttempt(f,task,run,'external-attempt','worker','external-thread');
+ const sessions=f.read('taskSessionPage',{taskId:task.taskId});assert.equal(sessions.total,3);
+ assert.equal(sessions.items.find(row=>row.sessionId==='external-thread').native,false);
+ for(const sessionId of ['later-source','coordinator'])assert.deepEqual(f.read('taskSessionAccess',{taskId:task.taskId,nodeId:'central',sessionId}),{allowed:true});
+ assert.throws(()=>f.read('taskSessionAccess',{taskId:task.taskId,nodeId:'worker',sessionId:'external-thread'},{kind:'node',nodeId:'worker'}),error=>error.code==='FORBIDDEN');
+ const empty=f.task('empty-timeline');assert.equal(f.read('taskSessionPage',{taskId:empty.taskId}).total,0);
+});
+
+test('node timeline source rows do not reveal other-node execution state or reports',t=>{
+ const f=fixture(t),task=f.task('node-source-scope'),local=f.run(task,'local-timeline-run','succeeded',{route:{nodeId:'node-a',provider:'offline',model:'script',requiredCapabilities:[]}});
+ timelineAttempt(f,task,local,'local-timeline-attempt','node-a','native-a');
+ const remote=f.run(task,'remote-timeline-secret','failed',{dispatchOrigin:{kind:'session',nodeId:'node-a',sessionId:'later-source-a'},route:{nodeId:'node-b',provider:'offline',model:'script',requiredCapabilities:[]}});f.report(task,remote,'remote-secret-report');
+ const sessions=f.read('taskSessionPage',{taskId:task.taskId},{kind:'node',nodeId:'node-a'}),source=sessions.items.find(row=>row.sessionId==='later-source-a');
+ assert.ok(source);assert.equal(source.runCount,0);assert.equal(source.latestRunId,null);assert.equal(source.latestRunState,null);assert.equal(source.reportCount,0);assert.doesNotMatch(JSON.stringify(sessions),/remote-timeline-secret|remote-secret-report/);
+});

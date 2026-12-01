@@ -230,3 +230,17 @@ test('executor task details retain local reminder controls and history filters b
  pending=p.action('executor-alert-history');await p.drain(serve);await pending;
  const query=p.reads().filter(row=>row.method==='taskBoard').at(-1).input;assert.equal(query.excludeHandled,false);assert.ok(query.columns.some(column=>column.status==='handled'));p.dispose();
 });
+
+test('late single-session task details cannot navigate after the user selects another task or closes the detail',async()=>{
+ for(const next of ['task','close']){
+  const p=fixture(),empty={items:[],total:0,pages:0,page:0,pageSize:20},a={id:'timeline-a',title:'Task A',project:'unassigned',status:'draft'},b={id:'timeline-b',title:'Task B',project:'unassigned',status:'draft'},sessions={...empty,items:[{nodeId:'local',sessionId:'session-a',native:true,source:false,runCount:1}],total:1,pages:1};
+  p.active(true,1);await complete(p,undefined,[a,b]);
+  vm.runInContext(`taskDetailResults.set('timeline-a',${JSON.stringify({task:a,sessions,runs:empty,reports:empty,childAttention:empty})});`,p.context);
+  const original=p.action('task-timeline',a.id),requestA=p.reads().at(-1);assert.equal(requestA.method,'taskDetail');
+  const changed=p.action(next,b.id);
+  if(next==='task'){const requestB=p.reads().at(-1);await p.answer(requestB,{task:b,sessions:empty,runs:empty,reports:empty,childAttention:empty});}await changed;
+  await p.answer(requestA,{task:a,sessions,runs:empty,reports:empty,childAttention:empty});await original;
+  assert.equal(p.reads().some(row=>row.method==='projectOpenTaskTimeline'),false);
+  assert.equal(vm.runInContext('state.overlay?.id',p.context),next==='task'?b.id:undefined);p.dispose();
+ }
+});

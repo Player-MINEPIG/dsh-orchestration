@@ -1,3 +1,4 @@
+import {testTaskTimelines} from './browser-task-timelines.mjs';
 import {testStewardTopicControls} from "./browser-steward-topic-controls.mjs";
 import {testStewardProgress} from './browser-steward-progress.mjs';
 import { testActiveSurfaces } from './browser-active-surfaces.mjs';
@@ -26,7 +27,7 @@ const groups = JSON.parse(process.env.DSH_BROWSER_GROUPS || '[]');
 let selected = 0;
 console.log(`Browser evidence: ${output}`);
 try {
-  for (const [name, run] of [['settings', testSettings], ['executor alerts', testExecutorAlerts], ['responsible task check-ins', testTaskCheckins], ['task center polling selection', testTaskCenterSelection], ['production native project conversation', testNativeProject], ['steward delayed scope responses', testStewardScopeResponses], ['native steward conversation', testNativeSteward], ['native steward models and media',testNativeStewardMedia], ['steward project creation and request permissions',testStewardProjectPermissions], ['steward independent workbench',testStewardWorkbench], ['steward continuity and pending presentation',testStewardContinuity], ['steward semantic topic router and overview',testStewardTopicRouter], ['steward topic placement, recipients and correction',testStewardTopicControls], ['steward readable progress and native files',testStewardProgress], ['remaining active frontend surfaces', testActiveSurfaces]]) {
+  for (const [name, run] of [['task session timelines', testTaskTimelines], ['settings', testSettings], ['executor alerts', testExecutorAlerts], ['responsible task check-ins', testTaskCheckins], ['task center polling selection', testTaskCenterSelection], ['production native project conversation', testNativeProject], ['steward delayed scope responses', testStewardScopeResponses], ['native steward conversation', testNativeSteward], ['native steward models and media',testNativeStewardMedia], ['steward project creation and request permissions',testStewardProjectPermissions], ['steward independent workbench',testStewardWorkbench], ['steward continuity and pending presentation',testStewardContinuity], ['steward semantic topic router and overview',testStewardTopicRouter], ['steward topic placement, recipients and correction',testStewardTopicControls], ['steward readable progress and native files',testStewardProgress], ['remaining active frontend surfaces', testActiveSurfaces]]) {
     if (groups.length && !groups.some(group => name.includes(group))) continue;
     selected++;
     try {

@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { SessionId } from "@deepseek-ai/dsh-session/types";
-import { MessageId, ToolCallId } from "@deepseek-ai/dsh-llm/brand";
+import { MessageId, ToolCallId } from "@deepseek-ai/dsh-llm";
 import { createScope } from "@deepseek-ai/dsh-scope";
 import { AttachmentId } from "@deepseek-ai/dsh-attachment";
 import type { ImageAttachmentLimits } from "@deepseek-ai/dsh-attachment";

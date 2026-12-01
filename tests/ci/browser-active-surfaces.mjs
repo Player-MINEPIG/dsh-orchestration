@@ -74,7 +74,7 @@ export async function testActiveSurfaces(browser,{output}={}) {
         await frame.getByText('Review the retained execution evidence',{exact:true}).first().click();
         const detail=frame.getByRole('dialog');await detail.waitFor();
         assert.equal(await detail.getByText('主列表呈现',{exact:true}).count(),0);
-        const groups=detail.locator('[data-detail-group]');assert.equal(await groups.count(),4);
+        const groups=detail.locator('[data-detail-group]');assert.equal(await groups.count(),5);assert.equal(await groups.first().getAttribute('data-detail-group'),'timeline');assert.equal(await detail.locator('[data-detail-group="result"]').getByRole('heading',{name:'结果',exact:true}).count(),1);
         const hierarchy=await groups.evaluateAll(elements=>elements.map(element=>({title:element.querySelector('h2').textContent,border:getComputedStyle(element).borderTopWidth,background:getComputedStyle(element.querySelector('h2')).backgroundColor,padding:getComputedStyle(element).paddingTop})));
         assert.equal(hierarchy[0].border,'0px');assert.equal(hierarchy[1].border,'1px');assert.notEqual(hierarchy[0].background,'rgba(0, 0, 0, 0)');
         await noOverflow(detail);await capture(`official-task-detail-${width}-${mode}`);
