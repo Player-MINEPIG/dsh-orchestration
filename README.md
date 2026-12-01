@@ -2,7 +2,7 @@
 
 Configurable task management mounted inside DeepSeek Harness. A stable task keeps multiple runs, sessions, reports, revisions and artifacts. User-defined templates and schedules use the same ledger and lifecycle. Planner, executor and combined roles compose through explicit permissions and authenticated peer protocols.
 
-This monorepo targets **DeepSeek Harness 0.2.1-rc.2** and **Node 24+**. The TLS fixture test also uses the system OpenSSL executable. All plugins attach to a DSH host; an external supervisor may keep that host alive. The plugins do not install their own OS services or manage platform updates.
+The core plugins support **DeepSeek Harness 0.2.1-rc.2 and 0.2.3-alpha.3** with **Node 24+**. Other DSH versions are not verified. The TLS fixture test also uses the system OpenSSL executable. All plugins attach to a DSH host; an external supervisor may keep that host alive. The plugins do not install their own OS services or manage platform updates.
 
 ## Core plugins
 
@@ -28,11 +28,14 @@ npm run check
 npx playwright install --with-deps chromium
 npm run test:browser
 npm run test:distribution
+npm run test:host-smoke
 ```
 
 `check` builds the task suite and runs the core ledger/protocol, native DSH integration, UI contracts, official runtime, JEV, read-only dashboard, shipped task packs and management tests. It prepares an isolated pinned DSH 0.2.1-rc.2 installation for the official tests. The mandatory browser checks exercise real React settings, executor reminders and polling text selection; distribution checks install, boot and remove the built core packages while verifying retained data. Daily PRs run lightweight CI safety contracts plus suites selected by changed paths. Non-documentation dev pushes produce ordinary deployment archives after build/package checks. Full release verification runs every suite, Linux/macOS core and native checks, and UTC browser coverage. See [CI coverage and commands](docs/CI.md).
 
 Tests use disposable local records, credentials and deterministic model fixtures. They do not require live channel/JEV/model calls or production machines. No CI job deploys to a device.
+
+`test:host-smoke` installs the built task-system and JEV tarballs in a disposable official alpha.3 host. It verifies default plugin activation, offline native execution, finite tool permissions, result delivery, manual checks, session titles, live JEV settings and missing optional Codex handling. To reuse an installed runtime, run `DSH_SMOKE_RUNTIME_ROOT=/absolute/path/to/dsh-installation npm run test:host-smoke`. The directory must contain `package.json` and `node_modules`; personal profiles are not read. See [CI commands](docs/CI.md) for the rc.2 variant and compatibility limits.
 
 For a runnable offline native example, see [the DSH integration guide](docs/dsh-integration.md) and `tests/dsh/demo-local.mjs`. It uses a deterministic model fixture, visibly labeled as such.
 

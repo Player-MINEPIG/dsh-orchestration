@@ -77,7 +77,7 @@ export function applyCheckinSurface(
     disposers.push(
       agent.ctx.tools.guard((exec) => {
         if (!active) return;
-        if (exec.name === "run_code" && !exec.parent) return;
+        if (exec.name === "run_code") return exec.parent ? "Nested transport is outside this task check's capability scope" : undefined;
         if (!allowed.has(exec.name))
           return "Tool is outside this task check's capability scope";
         if (!scopes) return;

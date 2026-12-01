@@ -1,6 +1,7 @@
-import type { Context } from "@deepseek-ai/cordis";
+import type { Agent } from "@deepseek-ai/dsh-agent";
+import type { ScopeKey } from "@deepseek-ai/dsh-scope";
 
-type ToolScope = Parameters<Context["tools"]["schemas"]>[0];
+type ToolScope = ScopeKey;
 type NamedTools = readonly { name: string }[];
 type HostTools =
   | { schemas(scope?: ToolScope): NamedTools }
@@ -16,8 +17,8 @@ export function hostHasProgramRoot(tools: HostTools, scope?: ToolScope): boolean
   return "getAll" in tools && tools.getAll(scope).some(tool => tool.name === "run_code");
 }
 
-export function captureHostTools(tools: HostTools, scope?: ToolScope): { tools: string[]; toolScope?: "root" } {
-  return "getAll" in tools
-    ? { tools: hostToolNames(tools, scope), toolScope: "root" }
-    : { tools: hostToolNames(tools, scope) };
+export async function useScopedNativeTools(agent: Agent): Promise<void> {
+  if (!hostHasProgramRoot(agent.ctx.tools, agent)) return;
+  const moduleName = "@deepseek-ai/dsh-tool-registry-native";
+  await agent.ctx.plugin(await import(moduleName));
 }

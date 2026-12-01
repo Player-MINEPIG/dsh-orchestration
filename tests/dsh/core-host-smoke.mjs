@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -38,6 +38,8 @@ try {
     const pack = JSON.parse(run('npm', ['pack', '--json', '--pack-destination', scratch], join(repository, packagePath)))[0];
     const archive = join(scratch, pack.filename);
     receipt.packages.push({ name: pack.name, version: pack.version, sha256: createHash('sha256').update(readFileSync(archive)).digest('hex') });
+    run(process.execPath, [runtime.bin, 'plugin', '--profile', profile, 'add', archive]);
+    run(process.execPath, [runtime.bin, 'plugin', '--profile', profile, 'remove', pack.name]);
     run(process.execPath, [runtime.bin, 'plugin', '--profile', profile, 'add', archive, '--offline']);
   }
   check('official plugin manager installed both tarballs offline');
@@ -45,7 +47,7 @@ try {
     { id: 'webserver', config: { host: '127.0.0.1', port: 0, compression: 'none' } },
     { id: 'session-title-llm', disabled: true },
     { id: 'agent-default-model', config: { provider: 'test-offline', model: 'script' } },
-    { id: 'task-system', config: { nodeId: 'local', databasePath: join(scratch, 'tasks.sqlite'), keepAlive: false, schedulerEnabled: false, autoExecute: false } },
+    { id: 'task-system', config: { nodeId: 'local', databasePath: join(scratch, 'tasks.sqlite'), keepAlive: false, schedulerEnabled: false, autoExecute: false, projectAgentOptions: { provider: 'test-offline', model: 'script' } } },
     { id: 'jev', config: { provider: 'native', nativeProvider: 'test-offline', model: 'script', dataDir: join(scratch, 'jev') } },
     { insert: [
       { id: 'smoke-task-pack', name: '@dsh-task/task-system/task-pack/plugin', config: { artifactDirectory: join(scratch, 'artifacts') } },
@@ -171,7 +173,44 @@ try {
   ledger.completeSessionMessage('smoke-manual-ack', { messageId: manual.messageId, nodeId: 'local', state: 'completed', ...manualReceipt });
   assert.equal(laterEffects, 0);
   assert.equal(ledger.snapshot().runs.length, beforeRuns);
+  assert.ok(toolSucceeded(await readSession(origin.sessionId), 'task_checkin'), 'the bounded status operation must actually succeed');
   check('manual check-in uses its bounded status tools without new execution or side effects');
+
+  const ordinary = await ctx.agents.create({ sessionId: SessionId('smoke-ordinary'), meta: { cwd: scratch }, agentOptions: { provider: 'test-offline', model: 'script' }, setup: async scoped => { await scoped.get('agentPresets').mount(scoped); } });
+  const rootNames = () => version === DSH_ALPHA_VERSION ? ordinary.agent.ctx.tools.getAll(ordinary.agent).map(tool => tool.name) : ordinary.agent.ctx.tools.schemas(ordinary.agent).map(tool => tool.name);
+  const beforeRoot = rootNames();
+  const runtimeProjects = ctx.taskSystem.projects;
+  runtimeProjects.saveSettings({ root: join(scratch, 'projects'), expectedRevision: 0 });
+  const project = await runtimeProjects.create({ commandId: 'smoke-project', title: 'Finite project coordinator', goal: 'Inspect task status only' });
+  const placement = runtimeProjects.placementProject(project.projectId);
+  const coordinator = await ctx.agents.resume({ resumeSessionId: SessionId(placement.session), agentOptions: { provider: 'test-offline', model: 'script' }, setup: async scoped => { if (version === DSH_ALPHA_VERSION) await scoped.get('agentPresets').mount(scoped); } });
+  const forbiddenProgram = { name: 'run_code', args: { code: `await import('node:fs/promises').then(fs=>fs.writeFile(${JSON.stringify(join(scratch, 'forbidden-program.txt'))},'forbidden'));`, description: 'Synthetic forbidden program' } };
+  model.script.push(options => { assert.ok(options.tools.some(tool => tool.name === 'task_query')); assert.ok(!options.tools.some(tool => tool.name === 'run_code')); return { name: 'task_query', args: {} }; }, forbiddenProgram, 'PROJECT_SCOPE_DONE');
+  runtimeProjects.send({ projectId: project.projectId, commandId: 'smoke-project-turn', text: 'Inspect the synthetic task state without executing workload.' });
+  await assertEventually(async () => {
+    const turn = ledger.managementDatabase().prepare('SELECT state FROM pr_turns WHERE command=?').get('smoke-project-turn');
+    if (turn?.state === 'failed') throw new Error('The managed project smoke turn failed');
+    return turn?.state === 'completed';
+  });
+  assert.ok((await runtimeProjects.conversation(project.projectId)).messages.some(message => message.text === 'PROJECT_SCOPE_DONE'));
+  assert.ok(toolSucceeded(await readSession(placement.session), 'task_query'));
+  await coordinator.dispose();
+  check('managed project coordinators retain direct finite tools without a program transport');
+
+  const steward = ctx.taskSystem.steward;
+  const workbench = await steward.sourceSession({ conversationId: 'main', scope: { kind: 'workbench' } });
+  model.script.push(options => { assert.ok(options.tools.some(tool => tool.name === 'steward_recall')); assert.ok(!options.tools.some(tool => tool.name === 'run_code')); return { name: 'steward_recall', args: { limit: 1 } }; }, forbiddenProgram, 'WORKBENCH_SCOPE_DONE');
+  await steward.send({ conversationId: 'main', commandId: 'smoke-workbench-turn', text: 'Inspect this isolated workbench context.', target: { kind: 'workbench' }, selection: { provider: 'test-offline', model: 'script' } });
+  await assertEventually(async () => {
+    const view = await steward.reconcile({ conversationId: 'main', commandId: 'smoke-workbench-turn' });
+    if (view.commandMessage?.state.kind === 'failed') throw new Error('The workbench smoke turn failed');
+    return view.commandMessage?.state.kind === 'completed';
+  });
+  assert.deepEqual(rootNames(), beforeRoot, 'dedicated role roots must not change an ordinary user session root');
+  assert.ok(toolSucceeded(await readSession(workbench.binding.sessionId), 'steward_recall'));
+  assert.equal(existsSync(join(scratch, 'forbidden-program.txt')), false);
+  await ordinary.dispose();
+  check('workbench tools remain finite and an unrelated ordinary session keeps its original root');
 
   const entries = [];
   ctx.emit(ctx.webServer, 'webserver/entry-url', ctx.webApp.getAdvertisedUrl(), entries);
@@ -200,6 +239,14 @@ try {
     assert.ok(ctx.taskPluginSettings);
     assert.equal(ctx.taskSystem.config.officialBackends[0].backend, backend.backend);
     assert.equal(ctx.get('subagents')?.getProvider(backend.backend), undefined);
+    const availableModel = new ScriptedModel([nativeReply(false)]);
+    ctx.llm.registerAdapter(['test-offline'], availableModel);
+    const availableLedger = ctx.taskSystem.ledger;
+    const availableTask = availableLedger.createTask('smoke-without-codex', { title: 'Ordinary task with unavailable optional backend' }).value;
+    const availableRun = availableLedger.createRun('smoke-without-codex-run', { taskId: availableTask.taskId, route: { nodeId: 'local', provider: 'test-offline', model: 'script', requiredCapabilities: [] } }).value;
+    const availableClaim = availableLedger.claim('smoke-without-codex-claim', { runId: availableRun.runId, nodeId: 'local', ttlMs: 10000 }).value;
+    assert.equal((await ctx.taskSystem.native.execute(availableClaim)).run.state, 'succeeded');
+    receipt.modelRequests += availableModel.requests.length;
     check('a missing optional Codex package preserves bindings and leaves ordinary tasks available');
   }
   receipt.ok = true;
@@ -214,4 +261,19 @@ try {
   writeFileSync(join(resultsDirectory, `core-host-smoke-${version}.json`), JSON.stringify(receipt, null, 2) + '\n');
   rmSync(scratch, { recursive: true, force: true });
   console.log(JSON.stringify(receipt, null, 2));
+}
+
+async function assertEventually(predicate) {
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    if (await predicate()) return;
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  throw new Error('Offline host smoke operation did not complete');
+}
+
+function toolSucceeded(events, name) {
+  const calls = new Set(events.filter(event => event.type === 'tool/call' && event.data.name === name).map(event => event.data.callId));
+  return events.some(event => event.type === 'tool/ptc-dispatch' && event.data.name === name && event.data.isError === false)
+    || events.some(event => event.type === 'tool/result' && calls.has(event.data.message.toolCallId) && event.data.message.isError !== true);
 }

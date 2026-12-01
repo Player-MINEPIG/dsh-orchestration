@@ -9,7 +9,7 @@ import { SessionCollaboration, collaborationAuthority } from "./project-collabor
 import { deploymentPolicy, ledgerRole, type DeploymentPolicy } from "./deployment.js";
 import { mountDispatcherTools } from "./dispatcher-tools.js";
 import { initializeTaskSessionTitle, taskSessionTitle } from "./session-titles.js";
-import { captureHostTools, hostHasProgramRoot, hostToolNames } from "./host-tools.js";
+import { hostHasProgramRoot, hostToolNames } from "./host-tools.js";
 import { ProjectSessionService } from "./project-session-service.js";
 import { StewardRuntime } from "./steward-runtime.js";
 import { ExpectedExecutionMs } from "./execution-expectation.js";
@@ -1231,6 +1231,7 @@ export class NativeExecutionProvider {
             this.restrictWorkloadTools(agentCtx, agent, allow);
             agentCtx.tools.guard((exec) => {
               owned.retryObservation?.dispatchObserved(exec);
+              if (exec.name === "run_code" && exec.parent) return "Nested program transport is outside this task's capability scope";
               if (!allow.includes(exec.name) && (exec.name.startsWith("task_") || !this.workloadToolAllowed(exec.name, claim, agentCtx, agent)))
                 return "tool outside remote native execution allowlist";
               if (exec.agent !== agent)
@@ -1714,6 +1715,7 @@ export class NativeExecutionProvider {
       this.restrictWorkloadTools(agentCtx, agent, allow);
       agentCtx.tools.guard((exec) => {
         owned.retryObservation?.dispatchObserved(exec);
+        if (exec.name === "run_code" && exec.parent) return "Nested program transport is outside this task's capability scope";
         if (!allow.includes(exec.name) && !this.workloadToolAllowed(exec.name, claim, agentCtx, agent))
           return "tool is outside the configured execution capability allowlist";
         if (owned.aborted) return "attempt is cancelled or its lease was lost";
@@ -2178,7 +2180,7 @@ export class TaskSystemService extends Service {
       ...(continuation?{continuation}:{}),
       kind:"session",nodeId:this.config.nodeId,sessionId:String(agent.id),
       ...(agent.session.header.cwd ? {cwd:agent.session.header.cwd} : {}),
-      ...(provider && model ? {composition:{provider,model,...(effort ? {reasoningEffort:String(effort)} : {}),...captureHostTools(agent.ctx.tools,agent),...(preset?{preset}:{})}} : {}),
+      ...(provider && model ? {composition:{provider,model,...(effort ? {reasoningEffort:String(effort)} : {}),tools:hostToolNames(agent.ctx.tools,agent),...(preset?{preset}:{})}} : {}),
     } : {kind:"system",nodeId:this.config.nodeId};
     return this.ledger.withDispatchOrigin(origin,operation);
   }

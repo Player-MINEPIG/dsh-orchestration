@@ -6,7 +6,7 @@ import { StewardContinuity } from "./steward-continuity.js";
 import { StewardEvidence } from "./steward-evidence.js";
 import { StewardProgress } from "./steward-progress.js";
 import type { Context } from "@deepseek-ai/cordis";
-import { hostHasProgramRoot } from "./host-tools.js";
+import { useScopedNativeTools } from "./host-tools.js";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { createUserMessage, ReasoningEffortId, type GenerateOptions } from "@deepseek-ai/dsh-llm";
 import { Session, SessionId, SessionLogOffset, SESSION_FORMAT_VERSION } from "@deepseek-ai/dsh-session";
@@ -201,7 +201,6 @@ export class StewardRuntime {
       const source = this.store.sourcesForSession(exec.agent.id, this.task.config.nodeId).find(source => source.binding.kind === "workbench");
       if (!source || this.taskCoordinator(source.binding,source.conversationId)) return;
       if (exec.agent.session.header.cwd !== source.binding.cwd) return "Workbench source workspace changed";
-      if (exec.name === "run_code" && hostHasProgramRoot(scope.tools, exec.agent)) return;
       if (["steward_recall", "steward_evidence", "steward_continuity", "steward_create_project"].includes(exec.name)) return;
       if (["read", "write", "edit", "read_image"].includes(exec.name) && workbenchFileAllowed(source.binding.cwd, exec.arguments)) return;
       if (exec.name === "read" && this.canReadAttachmentFile(exec.agent.id, exec.arguments)) return;
@@ -483,15 +482,14 @@ export class StewardRuntime {
         return this.createProject(agent, args);
       },
     }));
-    const programRoot = hostHasProgramRoot(ctx.tools, agent);
     ctx.tools.guard(exec=>{
       if(exec.agent!==agent)return;
       const original=this.personalRequests.get(agent);
-      if(original?.workPlan&&!(programRoot&&exec.name==="run_code")&&!['steward_recall','steward_evidence','steward_continuity','read','read_image'].includes(exec.name))return "This independent part is read-only; dependent work still awaits clarification";
+      if(original?.workPlan&&!['steward_recall','steward_evidence','steward_continuity','read','read_image'].includes(exec.name))return "This independent part is read-only; dependent work still awaits clarification";
     });
     const files = kind === "workbench" ? ["read", "write", "edit", "read_image"] : ["read"];
-    if (!programRoot) ctx.tools.restrict({ allow: ["steward_recall","steward_evidence","steward_continuity", ...files.filter(name => ctx.tools.get(name, agent))] });
-    ctx.tools.guard(exec => exec.agent === agent && (programRoot && exec.name === "run_code" || ["steward_recall","steward_evidence","steward_continuity"].includes(exec.name) || kind === "workbench" && exec.name === "steward_create_project" ||
+    ctx.tools.restrict({ allow: ["steward_recall","steward_evidence","steward_continuity", ...files.filter(name => ctx.tools.get(name, agent))] });
+    ctx.tools.guard(exec => exec.agent === agent && (["steward_recall","steward_evidence","steward_continuity"].includes(exec.name) || kind === "workbench" && exec.name === "steward_create_project" ||
       kind === "workbench" && files.includes(exec.name) && workbenchFileAllowed(agent.session.header.cwd ?? "", exec.arguments) ||
       exec.name === "read" && this.canReadAttachmentFile(agent.session.header.id, exec.arguments))
       ? undefined : kind === "workbench" ? "Workbench tools may only access their own workspace or explicitly admitted attachments" : "Personal conversations may only read their admitted attachments");
@@ -1217,6 +1215,7 @@ ${canonical(message.contextEvidence)}`:"";
         await borrowed.runMaintenance(async () => {
           if (borrowed.status !== "idle" || borrowed.inbox.nextTurn.length || borrowed.inbox.nextStep.length)
             throw new TaskError("BUSY", "The original native session has pending work");
+          await useScopedNativeTools(borrowed);
           scope = borrowed.ctx.plugin({ name: "steward-personal-turn", inject: ["tools"],
             apply: ctx => { this.personalTools(ctx, borrowed, binding.kind); } });
           await scope;
@@ -1240,7 +1239,7 @@ ${canonical(message.contextEvidence)}`:"";
       if (!selected) throw new TaskError("CONFIGURATION", "Configure the conversation model first");
       const { reasoningEffort, ...selection } = selected;
       const agentOptions = { ...selection, ...(reasoningEffort ? { reasoningEffort: ReasoningEffortId(reasoningEffort) } : {}) };
-      const setup = (ctx: Context, agent: Agent) => { this.personalTools(ctx, agent, binding.kind); };
+      const setup = async (ctx: Context, agent: Agent) => { await useScopedNativeTools(agent); this.personalTools(ctx, agent, binding.kind); };
       handle = await this.ctx.agents.resume({ resumeSessionId: SessionId(binding.sessionId), agentOptions, setup });
       this.handles.set(binding.sessionId, handle);
     }

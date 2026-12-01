@@ -55,7 +55,7 @@ export interface Source {
 }
 export type DispatchOrigin = { kind: "system"; nodeId: string } | {
   kind: "session"; nodeId: string; sessionId: string; cwd?: string;
-  composition?: {provider: string; model: string; reasoningEffort?: string; tools?: string[]; toolScope?: "root"; preset?: string};
+  composition?: {provider: string; model: string; reasoningEffort?: string; tools?: string[]; preset?: string};
   /** Evidence only; delivery never reactivates this old lease. */
   continuation?: {id:string;data:Json};
   parentLease?: LeaseRef;
