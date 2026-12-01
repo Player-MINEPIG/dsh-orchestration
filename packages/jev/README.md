@@ -1,10 +1,12 @@
-# Shared decision model service (fork 0.3.1)
+# Shared decision model service (fork 0.3.4)
 
 This fork adds `ctx.decisionModels.ask` to RaulLazaro's JEV plugin. The JEV tool,
 Settings connection probe and external plugins share that implementation. It
 supports both System One APIs and ordinary models already configured in DSH.
 For ordinary models it calls `ctx.llm.prepareCall` directly; DSH owns adapters,
 credentials and model connectivity. No agent or session is created for a call.
+
+This fork supports DSH 0.2.1-rc.2 and 0.2.3-alpha.3. From the repository root, run `npm run build && npm run test:host-smoke` to install the fork tarball in an isolated official alpha.3 host and verify the shared service, tool, live settings and authenticated settings bridge with an offline model fixture. `DSH_SMOKE_RUNTIME_ROOT=/absolute/path/to/dsh-installation` reuses an installed runtime without reading personal profiles. [Verification commands](../../docs/CI.md) also cover rc.2.
 
 ```js
 export const inject = ['decisionModels']
@@ -45,7 +47,7 @@ upstream package):
 npm install --ignore-scripts
 npm test
 npm pack
-dsh plugin --profile web add /absolute/path/dsh-jev-plugin-0.3.1.tgz
+dsh plugin --profile web add /absolute/path/dsh-jev-plugin-0.3.4.tgz
 ```
 
 Task state, request timing, business validation, fallback, routing, sessions,

@@ -15,6 +15,7 @@ import { ScriptedModel } from "../../../tests/dsh/scripted-model.mjs";
 import {
   ProjectNativeOwner,
   ProjectNativeOperation,
+  referencedProjectImage,
 } from "../dist/project-session-native.js";
 import { ProjectSessionCarrier, ProjectSessionOwnerCarrier } from "../dist/project-session-carrier.js";
 import { RemoteClient, RemoteLedgerClient, RecoveryStore } from "../dist/remote/api.js";
@@ -1175,6 +1176,17 @@ test("user model choice calls the real owner selection and the next ordinary req
   }
 });
 
+test("an older owner advertises no staged prompt image receipts and refuses that upload mode", async () => {
+  const h = await createOwner();
+  try {
+    const capabilities = await invoke(h, { kind: "native-capabilities" });
+    assert.equal(capabilities.stagedImages, false);
+    await assert.rejects(invoke(h, {
+      kind: "file-upload-start", bytes: 1, promptImage: true, image: { mediaType: "image/png" },
+    }), error => error.code === "UNSUPPORTED");
+  } finally { await h.dispose(); }
+});
+
 test("chunked owner upload produces a real session receipt consumed by the native prompt", async () => {
   const h = await createOwner();
   try {
@@ -1781,4 +1793,39 @@ test("five actual SDK streams use single-fragment outcomes and replay an ACK car
   } finally {
     abort.abort(); await central.dispose(); await owner.dispose(); client.dispose(); store.close(); centralDb.close(); ownerDb.close(); await h.dispose();
   }
+});
+
+test("image reads use only authoritative declared content from the exact project session", async () => {
+  const ref = { attachmentId: "sha256:" + "a".repeat(64), mediaType: "image/png", bytes: 3, width: 1, height: 1 };
+  const foreign = { ...ref, attachmentId: "sha256:" + "b".repeat(64) };
+  const content = attachment => [{ type: "image", attachment }];
+  const ownEvents = [
+    { type: "plugin:opaque", data: { content: content(foreign) } },
+    { type: "user/message", data: { metadata: { content: content(foreign) }, content: content(ref) } },
+  ];
+  assert.equal(referencedProjectImage(ownEvents, foreign.attachmentId), undefined, "Unknown payloads and nested metadata do not grant image access");
+  assert.deepEqual(referencedProjectImage([{ type: "assistant/attempt", data: { stream: [{ type: "chunk", chunk: { type: "block-end", block: { type: "image", attachment: ref } } }] } }], ref.attachmentId), ref, "Completed first-party assistant image blocks remain reachable");
+  const observed = [], reads = [], released = [];
+  const owner = new ProjectNativeOwner({
+    ctx: {
+      get(name) { return this[name]; },
+      sessionQuery: { async observeSession(sessionId) { observed.push(sessionId); return {
+        events: sessionId === "session-a" ? ownEvents : [],
+        [Symbol.dispose]() { released.push(sessionId); },
+      }; } },
+      attachments: { async readImage(reference) { reads.push(reference); return { ref: reference, data: Uint8Array.of(1, 2, 3) }; } },
+    },
+    authorizeBinding: async () => {}, withAgent: async () => assert.fail("Image authorization needs no Agent execution"),
+  });
+  const binding = { kind: "native", projectId: "project", generation: 1, nodeId: "owner", sessionId: "session-a", workspaceId: "workspace", workspaceRevision: "1", cwd: "/fixture" };
+  try {
+    await assert.rejects(owner.invoke(binding, { kind: "attachment-read", attachmentId: foreign.attachmentId, attachment: foreign }, "foreign"), error => error.code === "INVALID_ATTACHMENT");
+    assert.equal(reads.length, 0, "A supplied valid-looking foreign reference never reaches storage");
+    const result = await owner.invoke(binding, { kind: "attachment-read", attachmentId: ref.attachmentId, attachment: { ...ref, width: 99 } }, "own");
+    assert.deepEqual(result.attachment, ref, "The server selects the canonical Session reference, ignoring caller dimensions");
+    await assert.rejects(owner.invoke({ ...binding, sessionId: "session-b" }, { kind: "attachment-read", attachmentId: ref.attachmentId, attachment: ref }, "other-session"), error => error.code === "INVALID_ATTACHMENT");
+    assert.equal(reads.length, 1, "Image authorization cannot cross project-session bindings");
+    assert.deepEqual(observed, ["session-a", "session-a", "session-b"]);
+    assert.deepEqual(released, observed);
+  } finally { owner.dispose(); }
 });

@@ -1,4 +1,5 @@
 import type { Agent } from "@deepseek-ai/dsh-agent";
+import { hostHasProgramRoot } from "./host-tools.js";
 import { z } from "zod";
 import {
   ManualCheckScopes,
@@ -67,7 +68,7 @@ export function applyCheckinSurface(
     for (const off of disposers.splice(0)) off();
   };
   try {
-    if (scopes) {
+    if (scopes && !hostHasProgramRoot(agent.ctx.tools, agent)) {
       const inherited = [...allowed].filter((name) =>
         agent.ctx.tools.get(name),
       );
@@ -76,7 +77,7 @@ export function applyCheckinSurface(
     disposers.push(
       agent.ctx.tools.guard((exec) => {
         if (!active) return;
-        if (exec.name === "run_code" && !exec.parent) return;
+        if (exec.name === "run_code") return exec.parent ? "Nested transport is outside this task check's capability scope" : undefined;
         if (!allowed.has(exec.name))
           return "Tool is outside this task check's capability scope";
         if (!scopes) return;
@@ -105,11 +106,13 @@ export function applyCheckinSurface(
         async (_assembly, context, next) => {
           const assembly = await next();
           if (!active || context.agent !== agent) return assembly;
+          if (!Array.isArray(assembly.tools)) return assembly;
           const tools = assembly.tools.filter(
             (tool) => tool.name === "run_code" || allowed.has(tool.name),
           );
           if (!tools.some((tool) => tool.name === "run_code"))
             return { ...assembly, tools };
+          if (hostHasProgramRoot(agent.ctx.tools, agent)) return { ...assembly, tools };
           const contracts = [...allowed].flatMap((name) => {
             const definition = agent.ctx.tools.get(name, agent);
             return definition

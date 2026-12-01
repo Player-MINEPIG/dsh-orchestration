@@ -3,6 +3,7 @@ import type { ProjectCollaborationInput } from "./types.js";
 import type { SessionCommand } from "../session-commands.js";
 import type { Json } from "../contracts.js";
 import type { Agent } from "@deepseek-ai/dsh-agent";
+import { hostToolNames } from "../host-tools.js";
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
@@ -154,7 +155,7 @@ export class SessionCollaboration {
     const provider = selected?.provider ?? agent!.options.provider, model = selected?.model ?? agent!.options.model;
     const effort = selected?.reasoningEffort ?? agent!.options.reasoningEffort;
     const preset = agent!.ctx.get("agentPresets")?.composedPreset(agent!.ctx) ?? agent!.session.header.agentPreset;
-    const composition = provider && model ? {provider,model,...(effort?{reasoningEffort:String(effort)}:{}),tools:agent!.ctx.tools.schemas(agent).map(tool=>tool.name),...(preset?{preset}:{})} : undefined;
+    const composition = provider && model ? {provider,model,...(effort?{reasoningEffort:String(effort)}:{}),tools:hostToolNames(agent!.ctx.tools,agent),...(preset?{preset}:{})} : undefined;
     const response = await this.send(`session-${hash(`${identity.sessionId}:${command.kind}:${requestId}`)}`, {action:"session", ...identity, command, ...(binding?.projectId?{projectId:binding.projectId}:{}), ...(composition && command.kind !== "sessionMessage" ? {composition} : {})});
     if (!response || response.confirmed !== true || !("result" in response)) throw new TaskError("COLLABORATION_PENDING", "Central session command has no confirmed receipt");
     return response.result;
@@ -182,7 +183,7 @@ export class SessionCollaboration {
     const provider=selected?.provider ?? agent!.options.provider,model=selected?.model ?? agent!.options.model;
     const effort=selected?.reasoningEffort ?? agent!.options.reasoningEffort;
     const preset=agent!.ctx.get("agentPresets")?.composedPreset(agent!.ctx) ?? agent!.session.header.agentPreset;
-    const composition=provider && model ? {provider,model,...(effort?{reasoningEffort:String(effort)}:{}),tools:agent!.ctx.tools.schemas(agent).map(tool=>tool.name),...(preset?{preset}:{})} : undefined;
+    const composition=provider && model ? {provider,model,...(effort?{reasoningEffort:String(effort)}:{}),tools:hostToolNames(agent!.ctx.tools,agent),...(preset?{preset}:{})} : undefined;
     return this.send(commandId, { ...args, action, ...identity, projectId: binding.projectId, ...(action==="dispatch" && composition ? {composition} : {}) });
   }
   prompt(agent?: Agent): string {

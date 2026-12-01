@@ -114,7 +114,7 @@ function createNativeReadPolls(execute, lifetime) {
   };
 }
 
-function createProjectNativeClient({ React, Context, modules }) {
+function createProjectNativeClient({ React, Context, modules, config }) {
   const h = React.createElement;
   const corePlugins = [
     "dsh-typert-registry", "dsh-api-gateway", "dsh-api-remotes", "dsh-api-remote-access",
@@ -203,6 +203,7 @@ function createProjectNativeClient({ React, Context, modules }) {
       const abortFromHost = () => lifetime.abort(signal.reason);
       if (signal?.aborted) abortFromHost(); else signal?.addEventListener('abort', abortFromHost, { once: true });
       const ctx = new Context();
+      ctx.reflect.provide("modules", modules);
       let reference, unmount;
       const preparedPrompts = new Map();
       let capabilities = { approval: false, userQuestions: false, timedQuestions: false, skills: false };
@@ -282,12 +283,12 @@ function createProjectNativeClient({ React, Context, modules }) {
           if (cursor !== undefined) void execute({ kind: "stream-close", stream, cursor }).catch(() => {});
         }
       }
-      async function stageBytes(bytes, name, signal, onProgress, image) {
+      async function stageBytes(bytes, name, signal, onProgress, image, promptImage = false) {
         if (bytes.byteLength > 8388608) throw new Error("附件不能超过 8 MiB。");
         let uploadId, finished = false;
         try {
           const started = await execute({ kind: "file-upload-start", bytes: bytes.byteLength,
-            ...(name === undefined ? {} : { name }), ...(image === undefined ? {} : { image }) }, signal);
+            ...(name === undefined ? {} : { name }), ...(image === undefined ? {} : { image }), ...(promptImage ? { promptImage: true } : {}) }, signal);
           if (!started || typeof started.uploadId !== "string" || started.chunkBytes !== 24576) throw new Error("所属设备未确认附件上传。");
           uploadId = started.uploadId;
           let index = 0;
@@ -370,11 +371,12 @@ function createProjectNativeClient({ React, Context, modules }) {
                 operation = { kind: "model-select", provider: request?.provider, model: request?.model,
                   ...(request?.reasoningEffort === undefined ? {} : { reasoningEffort: request.reasoningEffort }) }; break;
               case "session/attachment": {
-                if (!capabilities.files || typeof request?.attachmentId !== "string") return unsupported(endpoint);
+                const attachmentId = request?.attachmentId ?? request?.attachment?.attachmentId;
+                if (!capabilities.files || typeof attachmentId !== "string") return unsupported(endpoint);
                 let offset = 0, attachment;
                 const chunks = [];
                 while (true) {
-                  const chunk = await execute({ kind: "attachment-read", attachmentId: request.attachmentId, offset, maxBytes: 24576 }, signal);
+                  const chunk = await execute({ kind: "attachment-read", attachmentId, ...(request.attachment ? { attachment: request.attachment } : {}), offset, maxBytes: 24576 }, signal);
                   if (!chunk || chunk.offset !== offset || typeof chunk.data !== "string" || !Number.isSafeInteger(chunk.totalBytes) || chunk.totalBytes > 8388608) throw new Error("项目图片超出读取限制。");
                   const bytes = atob(chunk.data); attachment ??= chunk.attachment; chunks.push(bytes); offset += bytes.length;
                   if (offset > chunk.totalBytes || !chunk.eof && bytes.length === 0) throw new Error("项目图片读取进度无效。");
@@ -453,7 +455,7 @@ function createProjectNativeClient({ React, Context, modules }) {
         const panelInfo = { getSnapshot: () => panelSnapshot, subscribe: () => () => {} };
         ctx.reflect.provide("layout", { panelInfo, selectPanel() { throw new Error("请从项目页面选择导航。"); },
           beginNavigation: () => lifetime.signal, toggleSidebar() {}, openRightbar() {}, closeRightbar() {} });
-        ctx.reflect.provide("fileUpload", { async upload(sessionId, data, name, signal, onProgress) {
+        const fileUpload = { async upload(sessionId, data, name, signal, onProgress, image, promptImage = false) {
           if (!capabilities.files || sessionId !== binding.sessionId) return unsupported("fileUploads/upload");
           const uploadSignal = signal ? AbortSignal.any([signal, lifetime.signal]) : lifetime.signal;
           try {
@@ -469,25 +471,33 @@ function createProjectNativeClient({ React, Context, modules }) {
               } } finally { void reader.cancel().catch(() => {}); }
               bytes = new Uint8Array(size); let offset = 0; for (const part of parts) { bytes.set(part, offset); offset += part.byteLength; }
             }
-            const staged = await stageBytes(bytes, name, uploadSignal, onProgress);
+            const staged = await stageBytes(bytes, name, uploadSignal, onProgress, image, promptImage);
             return { ok: true, value: staged.value };
           } catch (error) { return { ok: false, error: failure(error) }; }
-        } });
-        for (const name of corePlugins) { aborted(lifetime.signal); ctx.plugin(await importPlugin(name)); }
+        }, uploadImage(sessionId, data, mediaType, name, signal, onProgress) {
+          if (!capabilities.stagedImages) return Promise.resolve(unsupported("fileUploads/uploadImage"));
+          return fileUpload.upload(sessionId, data, name, signal, onProgress, { mediaType }, true);
+        } };
+        ctx.reflect.provide("fileUpload", fileUpload);
+        for (const name of corePlugins) { aborted(lifetime.signal); ctx.plugin(await importPlugin(name), config?.resolveConfigByPackage(`@deepseek-ai/${name}`)); }
         await waitFor({ getSnapshot: () => !!ctx.get("sessions"), subscribe: (listener) => { const timer = setInterval(listener, 25); return () => clearInterval(timer); } }, Boolean, lifetime.signal);
         await waitFor(ctx.connection.generation, (value) => value !== undefined, lifetime.signal);
         await ctx.sessions.refresh();
         await waitFor(ctx.sessions.list, (state) => !!state.byId[binding.sessionId], lifetime.signal);
-        reference = ctx.sessions.retain(binding.sessionId, { source: "projectConversation", signal: lifetime.signal });
+        reference = ctx.sessions.retain(binding.sessionId, { source: "projectConversation", facets: { conversation: true }, signal: lifetime.signal });
         await cancellable(reference.ready, lifetime.signal);
+        const conversationModule = await importPlugin("dsh-client-ui-conversation");
         const plugins = [...basePlugins];
+        if (conversationModule.inject?.includes("uiResponsive")) plugins.unshift(
+          "dsh-client-ui-responsive", "dsh-client-ui-context-menu", "dsh-client-ui-file-drag", "dsh-client-ui-session-status",
+        );
         if (capabilities.files && capabilities.commands) plugins.push("dsh-client-ui-input-trigger", "dsh-client-ui-commands");
         if (capabilities.files && capabilities.commands && capabilities.modelSelect) plugins.push("dsh-client-ui-model-selection");
         if (capabilities.files && capabilities.commands && capabilities.permissions) plugins.push("dsh-client-ui-permission-presets");
         if (capabilities.approval) plugins.push("dsh-client-ui-approval");
         if (capabilities.userQuestions && capabilities.timedQuestions) plugins.push("dsh-client-ui-user-questions");
         if (capabilities.skills) plugins.push("dsh-client-ui-input-trigger", "dsh-client-ui-skill");
-        for (const name of new Set(plugins)) { aborted(lifetime.signal); ctx.plugin(await importPlugin(name)); }
+        for (const name of new Set(plugins)) { aborted(lifetime.signal); ctx.plugin(await importPlugin(name), config?.resolveConfigByPackage(`@deepseek-ai/${name}`)); }
         await waitFor({ getSnapshot: () => !!ctx.get("slots"), subscribe: (listener) => { const timer = setInterval(listener, 25); return () => clearInterval(timer); } }, Boolean, lifetime.signal);
         ctx.slots.provideRoot({ hooks: { panelInfo } });
         ctx.slots.register({ name: "root", children: { main: { kind: "keyed", scope: "root" },

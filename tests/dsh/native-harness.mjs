@@ -41,6 +41,10 @@ export async function createNativeHarness({ config = {}, script = [], dir, prese
   if (registerScriptedProvider) ctx.llm.registerAdapter(['test-offline'], adapter);
   return {
     ctx, dir, adapter, ledger: ctx.taskSystem.ledger,
-    async dispose() { await ctx.fiber.dispose(); if (ownedDirectory) rmSync(dir, { recursive: true, force: true }); },
+    async dispose() {
+      // Drain owned sessions while their host services are still active.
+      try { await ctx.get('taskSystem')?.close(); }
+      finally { await ctx.fiber.dispose(); if (ownedDirectory) rmSync(dir, { recursive: true, force: true }); }
+    },
   };
 }

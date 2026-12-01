@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -243,4 +245,13 @@ test('actual owned execution cannot use the shared recall/source binding even on
     assert.equal(service.native.scopeFor(agent), undefined, 'Owned role is released after completion');
     assert.throws(() => service.steward.recall.read(sid, {}), error => error.code === 'FORBIDDEN' && !/Owned task execution/.test(error.message));
   } finally { if (handle) await handle.dispose(); await h.dispose(); }
+});
+
+
+test('native recall fixture drains owned sessions and exits after restart and borrowed execution', () => {
+  const env = { ...process.env }; delete env.NODE_TEST_CONTEXT;
+  const result = spawnSync(process.execPath, ['--test', '--test-name-pattern=^(versioned message pointers|native scoped recall|actual owned execution)', fileURLToPath(import.meta.url)], { env, encoding: 'utf8', timeout: 15000 });
+  assert.equal(result.error, undefined, result.error?.message);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /pass 3/);
 });

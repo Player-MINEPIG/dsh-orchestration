@@ -8,6 +8,7 @@ import type { ProjectSessionMove } from "./project-sessions.js";
 import { temporaryTaskDirectory,temporaryTaskMetadata } from "./remote/project-workspace.js";
 import type { TaskSystemService } from "./dsh-plugin.js";
 import type { Agent } from "@deepseek-ai/dsh-agent";
+import { useScopedNativeTools } from "./host-tools.js";
 import { AttachmentId, type AdmittedPromptContentPart } from "@deepseek-ai/dsh-attachment";
 import { z } from "zod";
 import type {} from "@deepseek-ai/dsh-session-persistence-jsonl";
@@ -373,7 +374,8 @@ export class ProjectRuntime {
     finally { await read.close(); }
     const handle = await this.agents().resume({ resumeSessionId: SessionId(binding.sessionId),
       agentOptions: recorded ? { provider: recorded.config.provider, model: recorded.config.model, ...(recorded.config.reasoningEffort ? { reasoningEffort: recorded.config.reasoningEffort } : {}) } : this.options(project.id),
-      setup: (agentCtx, agent) => {
+      setup: async (agentCtx, agent) => {
+        await useScopedNativeTools(agent);
         agentCtx.tools.restrict({ allow: [...TOOLS, ...(agentCtx.tools.get("read", agent) ? ["read"] : [])] });
         agentCtx.tools.guard(exec => exec.agent === agent && (TOOLS.includes(exec.name) || exec.name === "read" &&
           this.ctx.get("taskSystem")?.steward.canReadAttachmentFile(binding.sessionId, exec.arguments)) ? undefined : "Project dispatch tools only");
@@ -1541,7 +1543,8 @@ export class ProjectRuntime {
       ).summary;
       const related = this.coordinatorCheckpoint(p);
       const tools = p.taskId ? TOOLS.filter(name => name !== "task_session_message") : TOOLS;
-      const setup = (agentCtx: Context, agent: Agent) => {
+      const setup = async (agentCtx: Context, agent: Agent) => {
+          await useScopedNativeTools(agent);
           if (this.ctx.get("taskSystem")?.steward.store.hasSession(p.session, this.nodeId))
             initializeTaskSessionTitle(agent.session, `管家 · ${p.title}`);
           agentCtx.on("agent/error", () => {

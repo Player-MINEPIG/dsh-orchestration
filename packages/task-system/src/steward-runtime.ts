@@ -6,6 +6,7 @@ import { StewardContinuity } from "./steward-continuity.js";
 import { StewardEvidence } from "./steward-evidence.js";
 import { StewardProgress } from "./steward-progress.js";
 import type { Context } from "@deepseek-ai/cordis";
+import { useScopedNativeTools } from "./host-tools.js";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { createUserMessage, ReasoningEffortId, type GenerateOptions } from "@deepseek-ai/dsh-llm";
 import { Session, SessionId, SessionLogOffset, SESSION_FORMAT_VERSION } from "@deepseek-ai/dsh-session";
@@ -1214,6 +1215,7 @@ ${canonical(message.contextEvidence)}`:"";
         await borrowed.runMaintenance(async () => {
           if (borrowed.status !== "idle" || borrowed.inbox.nextTurn.length || borrowed.inbox.nextStep.length)
             throw new TaskError("BUSY", "The original native session has pending work");
+          await useScopedNativeTools(borrowed);
           scope = borrowed.ctx.plugin({ name: "steward-personal-turn", inject: ["tools"],
             apply: ctx => { this.personalTools(ctx, borrowed, binding.kind); } });
           await scope;
@@ -1237,7 +1239,7 @@ ${canonical(message.contextEvidence)}`:"";
       if (!selected) throw new TaskError("CONFIGURATION", "Configure the conversation model first");
       const { reasoningEffort, ...selection } = selected;
       const agentOptions = { ...selection, ...(reasoningEffort ? { reasoningEffort: ReasoningEffortId(reasoningEffort) } : {}) };
-      const setup = (ctx: Context, agent: Agent) => { this.personalTools(ctx, agent, binding.kind); };
+      const setup = async (ctx: Context, agent: Agent) => { await useScopedNativeTools(agent); this.personalTools(ctx, agent, binding.kind); };
       handle = await this.ctx.agents.resume({ resumeSessionId: SessionId(binding.sessionId), agentOptions, setup });
       this.handles.set(binding.sessionId, handle);
     }

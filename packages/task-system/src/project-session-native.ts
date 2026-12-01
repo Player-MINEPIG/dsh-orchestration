@@ -48,6 +48,61 @@ const imageMetadata = z.strictObject({
     .regex(/^[a-f0-9]{64}$/)
     .optional(),
 });
+const imageUploadValue = z.object({
+  receiptId: key.transform(value => brandString<FileUploadReceiptId>(value)),
+  image: z.object({
+    attachmentId: key.transform(AttachmentId),
+    mediaType: imageMetadata.shape.mediaType,
+    bytes: z.number().int().nonnegative(), width: z.number().int().positive(), height: z.number().int().positive(),
+    name: z.string().optional(),
+    originalDimensions: z.object({ width: z.number().int().positive(), height: z.number().int().positive() }).optional(),
+  }),
+});
+type NativeUploadValue = FileUploadValue | z.infer<typeof imageUploadValue>;
+const imageContent = z.array(z.object({ type: z.string(), attachment: z.unknown().optional() }).passthrough());
+const imageEvent = z.object({ type: z.string(), data: z.record(z.string(), z.unknown()) });
+export function referencedProjectImage(events: readonly unknown[], attachmentId: string) {
+  const streamImages = (stream: unknown) => {
+    if (!Array.isArray(stream)) return [];
+    const ended = z.object({ type: z.literal("chunk"), chunk: z.object({ type: z.literal("block-end"), block: z.unknown() }) });
+    return stream.flatMap(record => { const parsed = ended.safeParse(record); return parsed.success ? [[parsed.data.chunk.block]] : []; });
+  };
+  const inContent = (content: unknown) => {
+    const parsed = imageContent.safeParse(content);
+    if (!parsed.success) return;
+    for (const block of parsed.data) {
+      if (block.type !== "image") continue;
+      const ref = imageUploadValue.shape.image.safeParse(block.attachment);
+      if (ref.success && ref.data.attachmentId === attachmentId) return ref.data;
+    }
+  };
+  for (const event of events) {
+    const parsed = imageEvent.safeParse(event);
+    if (!parsed.success) continue;
+    const { type, data } = parsed.data;
+    let contents: unknown[];
+    switch (type) {
+      case "user/message": case "tool/ptc-dispatch": contents = [data.content]; break;
+      case "system/message": case "developer/message": case "tool/result":
+      case "team/message/queued": case "assistant/message": {
+        const message = z.object({ content: z.unknown() }).safeParse(data.message);
+        contents = message.success ? [message.data.content] : [];
+        if (type === "assistant/message") contents.push(...streamImages(data.stream));
+        break;
+      }
+      case "assistant/attempt": contents = streamImages(data.stream); break;
+      case "agent/inbox/spliced": {
+        const messages = z.array(z.object({ content: z.unknown() })).safeParse(data.inserted);
+        contents = messages.success ? messages.data.map(message => message.content) : [];
+        break;
+      }
+      case "compaction/summary": contents = [data.summary, data.rawOutput]; break;
+      default: continue;
+    }
+    for (const content of contents) { const ref = inContent(content); if (ref) return ref; }
+  }
+}
+
 const sequence = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const textPart = z.strictObject({
   type: z.literal("text"),
@@ -259,6 +314,7 @@ export const ProjectNativeOperation = z.discriminatedUnion("kind", [
     kind: z.literal("file-upload-start"),
     name: z.string().min(1).max(255).optional(),
     image: imageMetadata.optional(),
+    promptImage: z.boolean().optional(),
     bytes: z.number().int().min(0).max(uploadMaxBytes),
   }),
   z.strictObject({
@@ -271,6 +327,7 @@ export const ProjectNativeOperation = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("file-upload-abort"), uploadId: key }),
   z.strictObject({
     kind: z.literal("attachment-read"),
+    attachment: imageUploadValue.shape.image.optional(),
     attachmentId: key,
     offset: sequence.optional(),
     maxBytes: z.number().int().positive().max(24576).optional(),
@@ -359,13 +416,14 @@ interface UploadState {
   readonly id: string;
   readonly name: string | undefined;
   readonly image: z.infer<typeof imageMetadata> | undefined;
+  readonly promptImage: boolean;
   readonly bytes: number;
   readonly abort: AbortController;
   readonly chunks: Uint8Array[];
   phase: "receiving" | "finishing" | "completed" | "failed";
   receivedBytes: number;
   expiry?: ReturnType<typeof setTimeout>;
-  result?: Promise<FileUploadValue>;
+  result?: Promise<NativeUploadValue>;
 }
 interface EventState {
   readonly binding: string;
@@ -546,8 +604,14 @@ export class ProjectNativeOwner {
         const images = request.content.filter(
           (part) => part.type === "image" || part.type === "image-upload",
         );
+        const stagedImageCount = request.content.some(part => part.type === "file")
+          ? await this.options.withAgent(binding, async agent => request.content.filter(part => part.type === "file").filter(part => {
+              const staged = ctx.get("fileUploads")?.resolve(agent, part.receiptId);
+              return staged && "type" in staged && staged.type === "image";
+            }).length)
+          : 0;
         if (
-          images.length > 1 ||
+          images.length + stagedImageCount > 1 ||
           images.some(
             (part) =>
               part.type === "image" &&
@@ -639,11 +703,18 @@ export class ProjectNativeOwner {
         break;
       }
       case "attachment-read": {
-        const value = await ctx.sessionController.attachment({
-          sessionId,
-          attachmentId: AttachmentId(operation.attachmentId),
-        });
-        const bytes = this.decode(value.data);
+        if (operation.attachment && operation.attachment.attachmentId !== operation.attachmentId)
+          error("INVALID_ATTACHMENT", "The image reference and requested attachment identity differ");
+        const query = ctx.get("sessionQuery");
+        if (!query) error("UNSUPPORTED", "Project image authorization needs the session query service");
+        const observation = await query.observeSession(sessionId, { signal, projectionMode: "none" });
+        let reference: ReturnType<typeof referencedProjectImage>;
+        try { reference = referencedProjectImage(observation.events, operation.attachmentId); }
+        finally { observation[Symbol.dispose](); }
+        if (!reference) error("INVALID_ATTACHMENT", "Image is not referenced by this project session");
+        const value = await ctx.attachments.readImage(reference, signal);
+        const bytes = value.data;
+        if (bytes.byteLength > uploadMaxBytes) error("IMAGE_LIMIT", "Project image exceeds its byte limit");
         const offset = operation.offset ?? 0;
         if (offset > bytes.byteLength)
           error(
@@ -655,7 +726,7 @@ export class ProjectNativeOwner {
           offset + (operation.maxBytes ?? 24576),
         );
         result = {
-          attachment: value.attachment,
+          attachment: value.ref,
           data: Buffer.from(bytes.subarray(offset, end)).toString("base64"),
           offset,
           totalBytes: bytes.byteLength,
@@ -861,11 +932,14 @@ export class ProjectNativeOwner {
       this.uploads.size >= 16
     )
       error("UPLOAD_LIMIT", "At most two project native uploads may be active");
+    if (operation.promptImage && (!operation.image || typeof Reflect.get(this.options.ctx.get("fileUploads") ?? {}, "uploadImageStream") !== "function"))
+      error("UNSUPPORTED", "The owner does not support staged prompt images");
     const upload: UploadState = {
       id: randomUUID(),
       binding: bindingKey(binding),
       name: operation.name,
       image: operation.image,
+      promptImage: operation.promptImage === true,
       bytes: operation.bytes,
       receivedBytes: 0,
       abort: new AbortController(),
@@ -949,7 +1023,7 @@ export class ProjectNativeOwner {
   private async finishUpload(
     binding: ProjectSessionNativeBinding,
     id: string,
-  ): Promise<FileUploadValue> {
+  ): Promise<NativeUploadValue> {
     const upload = this.uploadFor(binding, id);
     if (upload.result) return upload.result;
     if (upload.receivedBytes !== upload.bytes)
@@ -968,30 +1042,35 @@ export class ProjectNativeOwner {
     }
     upload.phase = "finishing";
     const chunks = upload.chunks.slice();
-    upload.result = files
-      .uploadStream({
-        sessionId: SessionId(binding.sessionId),
-        name: upload.name,
-        signal: upload.abort.signal,
-        data: (async function* () {
-          for (const chunk of chunks) {
-            upload.abort.signal.throwIfAborted();
-            yield chunk;
-          }
-        })(),
-      })
-      .then(
-        (value) => {
-          upload.phase = "completed";
-          upload.chunks.length = 0;
-          return value;
-        },
-        (failure) => {
-          upload.phase = "failed";
-          upload.chunks.length = 0;
-          throw failure;
-        },
-      );
+    const request = {
+      sessionId: SessionId(binding.sessionId),
+      name: upload.name,
+      signal: upload.abort.signal,
+      data: (async function* () {
+        for (const chunk of chunks) {
+          upload.abort.signal.throwIfAborted();
+          yield chunk;
+        }
+      })(),
+    };
+    const uploadImage: unknown = Reflect.get(files, "uploadImageStream");
+    if (upload.promptImage && (!upload.image || typeof uploadImage !== "function"))
+      error("UNSUPPORTED", "The owner does not support staged prompt images");
+    const store = upload.promptImage && typeof uploadImage === "function"
+      ? Promise.resolve(uploadImage.call(files, { ...request, mediaType: upload.image?.mediaType })).then(value => imageUploadValue.parse(value))
+      : files.uploadStream(request);
+    upload.result = store.then(
+      (value) => {
+        upload.phase = "completed";
+        upload.chunks.length = 0;
+        return value;
+      },
+      (failure) => {
+        upload.phase = "failed";
+        upload.chunks.length = 0;
+        throw failure;
+      },
+    );
     return upload.result;
   }
   private async uploadedImage(
@@ -1007,9 +1086,10 @@ export class ProjectNativeOwner {
     const receipt = await upload.result;
     return this.options.withAgent(binding, async (agent) => {
       const ctx = this.options.ctx;
-      const file = ctx.get("fileUploads")?.resolve(agent, receipt.receiptId);
+      const resolved = ctx.get("fileUploads")?.resolve(agent, receipt.receiptId);
+      const file = "file" in receipt ? receipt.file : undefined;
       if (
-        !file ||
+        !resolved || !file ||
         file.bytes !== upload.bytes ||
         (metadata.sha256 && file.attachmentId !== `sha256:${metadata.sha256}`)
       )
@@ -1531,6 +1611,7 @@ export class ProjectNativeOwner {
       modelCatalog: true,
       modelSelect: true,
       files: service("fileUploads") !== undefined,
+      stagedImages: typeof Reflect.get(service("fileUploads") ?? {}, "uploadImageStream") === "function",
       uploadMaxBytes,
       imageMaxBytes: uploadMaxBytes,
     }));
