@@ -827,3 +827,9 @@ test('a project task with one native session opens the official timeline directl
  const opened=p.action('task-timeline',task.id);await new Promise(resolve=>setImmediate(resolve));assert.equal(p.requests[0].method,'projectOpenTaskTimeline');assert.equal(p.requests[0].input.sessionId,ref.sessionId);assert.equal(p.requests[0].input.projectId,project.id);
  await p.answer({value:{opened:false,message:'官方 Timeline 未启用'}});await opened;assert.match(p.overlay(),/官方 Timeline 未启用/);assert.match(p.overlay(),/此任务只有一个会话/);assert.doesNotMatch(p.overlay(),/任务时间线 · 1|已创建执行请求/);
 });
+
+test('a single external session never promises an official DSH timeline',async()=>{
+ const p=page(),t={id:'external-only',project:'unassigned',title:'External task',status:'done'};
+ await p.answer({value:{...snapshot,tasks:[t],taskSessions:{[t.id]:[{nodeId:'local',sessionId:'external-thread',native:false,source:false,runCount:1}]}}});await p.action('task',t.id);
+ assert.match(p.overlay(),/此会话不提供官方时间线/);assert.doesNotMatch(p.overlay(),/直接使用该会话的官方 Timeline|data-action="task-session-timeline"/);
+});
