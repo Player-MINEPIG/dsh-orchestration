@@ -615,7 +615,7 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
               sidebarCtx.plugin(await load(name), pluginConfig(name));
               aborted(lifetime.signal);
             }
-            for (const name of [
+            const sidebarPlugins = [
               "dsh-client-ui-renderer",
               "dsh-client-locale",
               "dsh-client-shortcuts",
@@ -623,7 +623,11 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
               "dsh-client-ui-sidebar-right",
               "dsh-client-ui-sidebar-documentpreview",
               "dsh-client-ui-sidebar-files",
-            ]) {
+            ];
+            if ((await load("dsh-client-ui-sidebar-right")).inject?.includes("uiResponsive")) sidebarPlugins.unshift(
+              "dsh-client-ui-responsive", "dsh-client-ui-context-menu", "dsh-client-ui-file-drag",
+            );
+            for (const name of sidebarPlugins) {
               sidebarCtx.plugin(await load(name), pluginConfig(name));
               aborted(lifetime.signal);
             }
