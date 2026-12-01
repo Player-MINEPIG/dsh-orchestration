@@ -118,6 +118,10 @@ try {
   const runRecord = ledger.createRun('smoke-run', { taskId: task.taskId, route: { nodeId: 'local', provider: 'test-offline', model: 'script', requiredCapabilities: [] } }).value;
   const claim = ledger.claim('smoke-claim', { runId: runRecord.runId, nodeId: 'local', ttlMs: 10000 }).value;
   const result = await ctx.taskSystem.native.execute(claim);
+  if (result.run.state !== 'succeeded') {
+    const session = await ctx.sessionPersistence.open(result.sessionId, 'read');
+    try { receipt.nativeFailure = { result, modelRequests: model.requests.length, events: (await session.read()).events.filter(event => ['turn/end', 'tool/result', 'tool/ptc-dispatch'].includes(event.type)) }; } finally { await session.close(); }
+  }
   assert.equal(result.run.state, 'succeeded');
   assert.equal(ledger.getTask(task.taskId).state, 'completed');
   assert.equal(ledger.history(task.taskId).reports.length, 1);

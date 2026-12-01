@@ -82,5 +82,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (plan.build) { run('npm', ['run', 'build']); run('npm', ['run', 'build:fixtures']); }
   await prepareCheckRuntime(plan.suites);
   process.env.DSH_BROWSER_GROUPS = JSON.stringify(selectBrowserGroups(paths));
-  for (const suite of plan.suites) run('npm', ['run', `test:${suite}`]);
+  // Find host compatibility failures before the longer browser and distribution suites.
+  if (plan.suites.includes('host-smoke')) run('npm', ['run', 'test:host-smoke']);
+  for (const suite of plan.suites.filter(suite => suite !== 'host-smoke')) run('npm', ['run', `test:${suite}`]);
 }
