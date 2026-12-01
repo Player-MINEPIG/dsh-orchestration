@@ -1175,6 +1175,17 @@ test("user model choice calls the real owner selection and the next ordinary req
   }
 });
 
+test("an older owner advertises no staged prompt image receipts and refuses that upload mode", async () => {
+  const h = await createOwner();
+  try {
+    const capabilities = await invoke(h, { kind: "native-capabilities" });
+    assert.equal(capabilities.stagedImages, false);
+    await assert.rejects(invoke(h, {
+      kind: "file-upload-start", bytes: 1, promptImage: true, image: { mediaType: "image/png" },
+    }), error => error.code === "UNSUPPORTED");
+  } finally { await h.dispose(); }
+});
+
 test("chunked owner upload produces a real session receipt consumed by the native prompt", async () => {
   const h = await createOwner();
   try {

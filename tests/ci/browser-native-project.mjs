@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, realpathSync, statSync, rmSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
@@ -28,7 +29,11 @@ export async function startHost({ withJev = false, memoryManagerPath, viewProbe 
   initializeProfileFromDefault(profile, 'web', process.env.DSH_HOME);
   const packages = join(process.env.DSH_HOME, 'profiles', profile, 'node_modules', '@dsh-task');
   mkdirSync(packages, { recursive: true });
-  symlinkSync(join(repo, 'packages/task-system'), join(packages, 'task-system'), 'dir');
+  if (process.env.DSH_BROWSER_TARBALL) {
+    const installed = spawnSync(process.execPath, [join(runtimeRoot, 'node_modules/@deepseek-ai/dsh/lib/bin.js'),
+      'plugin', '--profile', profile, 'add', resolve(process.env.DSH_BROWSER_TARBALL), '--offline'], { encoding: 'utf8', env: process.env });
+    assert.equal(installed.status, 0, installed.stderr + installed.stdout);
+  } else symlinkSync(join(repo, 'packages/task-system'), join(packages, 'task-system'), 'dir');
   if(withJev)symlinkSync(join(repo,'packages/jev'),join(packages,'..','dsh-jev-plugin'),'dir');
   const plugins = [];
   if (memoryManagerPath) {
@@ -42,16 +47,17 @@ export async function startHost({ withJev = false, memoryManagerPath, viewProbe 
     writeFileSync(join(probe, 'client.js'), `window.__ModuleLoader__.load({id:'native-view-probe',factory:(require)=>({inject:['slots'],apply(ctx){const React=require('react');const register=()=>ctx.slots.inject('conversation.view',()=>ctx.slots.register({name:'conversation.view',id:'independent-probe',order:100,label:'独立插件探针'},({sessionId})=>React.createElement('output',{'data-independent-view-session':sessionId},sessionId)));window.addEventListener('native-view-probe-enable',register,{once:true});ctx.effect(()=>()=>window.removeEventListener('native-view-probe-enable',register));}})});`);
     plugins.push({id:'browser-view-probe',name:'native-view-probe'});
   }
+  const taskEntry = { id: 'task-system', name: '@dsh-task/task-system/plugin', config: { role: executionEnabled ? 'both' : 'planner', nodeId: 'local', databasePath: join(directory, 'tasks.sqlite'), executionEnabled, keepAlive: false, schedulerEnabled: false, autoExecute: false, projectAgentOptions: { provider: 'test-offline', model: 'script' } } };
   const patch = join(process.env.DSH_HOME, 'profiles', profile, 'cordis.patch.yml');
   writeFileSync(patch, JSON.stringify([
     { id: 'webserver', config: { host: '127.0.0.1', port: 0, compression: 'none' } },
     { id: 'session-title-llm', disabled: true },
     ...(permissionPresets ? [{id:'permission',config:{presets:permissionPresets}}] : []),
     { id: 'agent-default-model', config: { provider: 'test-offline', model: 'script' } },
+    ...(process.env.DSH_BROWSER_TARBALL ? [{ id: 'task-system', config: taskEntry.config }, { id: 'project-registration', disabled: true }] : []),
     { insert: [
       ...plugins,
-      { id: 'task-system', name: '@dsh-task/task-system/plugin', config: { role: executionEnabled ? 'both' : 'planner', nodeId: 'local', databasePath: join(directory, 'tasks.sqlite'), executionEnabled, keepAlive: false, schedulerEnabled: false, autoExecute: false, projectAgentOptions: { provider: 'test-offline', model: 'script' } } },
-      { id: 'browser-task-settings', name: '@dsh-task/task-system' },
+      ...(!process.env.DSH_BROWSER_TARBALL ? [taskEntry, { id: 'browser-task-settings', name: '@dsh-task/task-system' }] : []),
       ...(withJev ? [{id:'jev',name:'dsh-jev-plugin',config:{enabled:false,provider:'typesafe',dataDir:join(directory,'jev')}}] : []),
     ] },
   ]));
@@ -65,7 +71,11 @@ export async function startHost({ withJev = false, memoryManagerPath, viewProbe 
     const created = await runtime.create({ commandId: 'browser-create-legacy', title: 'Native browser project', goal: 'Verify the production project panel and ordinary owner conversation', selection: { provider: 'test-offline', model: 'script' } });
     const target = join(directory, 'registered-owner'); mkdirSync(target);
     const workspace = await ctx.workspaceRegistry.create(target, 'Registered native owner');
-    const url = ctx.connection.authenticatedUrl(ctx.webApp.getAdvertisedUrl());
+    const entries = [];
+    ctx.emit(ctx.webServer, 'webserver/entry-url', ctx.webApp.getAdvertisedUrl(), entries);
+    const url = typeof ctx.connection.authenticatedUrl === 'function'
+      ? ctx.connection.authenticatedUrl(ctx.webApp.getAdvertisedUrl()) : entries.find(entry => entry.open)?.url;
+    assert.ok(url, 'The official web profile supplies an authenticated browser entry');
     return { ctx, model, runtime, created, workspace, target, directory, url, async close() {
       await ctx.fiber.dispose();
       restoreEnvironment();
@@ -206,7 +216,8 @@ export async function testNativeProject(browser, { output } = {}) {
     await imageReply.waitFor();
     assert.equal(await imageReply.textContent(), imageReplyText);
     const imagePrompt = nativeCalls.filter(call => call.operation?.kind === 'session-prompt').at(-1);
-    assert.ok(imagePrompt.operation.content.some(part => part.type === 'image-upload'));
+    const stagedImage = nativeCalls.some(call => call.operation?.kind === 'file-upload-start' && call.operation.promptImage === true);
+    assert.ok(imagePrompt.operation.content.some(part => part.type === (stagedImage ? 'file' : 'image-upload')));
     assert.ok(imagePrompt.operation.content.every(part => part.type !== 'image'));
     assert.ok(nativeCalls.filter(call => call.operation?.kind === 'file-upload-part').length > 1);
     assert.ok(nativeCalls.every(call => Buffer.byteLength(JSON.stringify(call)) < 48 * 1024));
@@ -356,6 +367,7 @@ export async function testNativeProject(browser, { output } = {}) {
       assert.ok(lastBox.y>=scrollBox.y-1&&lastBox.y+lastBox.height<=scrollBox.y+scrollBox.height+1,'Last task remains reachable above the host composer');
     }
     console.log('native browser: nonempty session task monitor, search and responsive themes passed');
+    await page.setViewportSize({ width: 1440, height: 1000 });
     await page.getByRole('button',{name:'项目与任务',exact:true}).click();
     await frame.locator('[data-action="task-settings"]').click();
     const settings=page.locator('[data-task-plugin-settings]');

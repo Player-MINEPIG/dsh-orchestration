@@ -3581,7 +3581,7 @@ h(
         );
       };
       const projectNavigation = new ProjectNavigation();
-      const projectNativeClient = createProjectNativeClient({ React, Context: ClientContext, modules: ctx.modules });
+      const projectNativeClient = createProjectNativeClient({ React, Context: ClientContext, modules: ctx.modules, config: ctx.get("config") });
       const stewardNativeClient = createStewardNativeClient({ React, Context: ClientContext, modules: ctx.modules, hostContext: ctx, createPortal });
       let timelineOpening, timelineReturn = null;
       const timelineReturnListeners = new Set();
