@@ -35,7 +35,7 @@ npm run test:host-smoke
 
 Tests use disposable local records, credentials and deterministic model fixtures. They do not require live channel/JEV/model calls or production machines. No CI job deploys to a device.
 
-`test:host-smoke` installs the built task-system and JEV tarballs in a disposable official alpha.3 host. It verifies default plugin activation, offline native execution, finite tool permissions, result delivery, manual checks, session titles, live JEV settings and missing optional Codex handling. To reuse an installed runtime, run `DSH_SMOKE_RUNTIME_ROOT=/absolute/path/to/dsh-installation npm run test:host-smoke`. The directory must contain `package.json` and `node_modules`; personal profiles are not read. See [CI commands](docs/CI.md) for the rc.2 variant and compatibility limits.
+`test:host-smoke` installs the built task-system and JEV tarballs in a disposable official alpha.3 host. It verifies default plugin activation, offline native execution, finite tool permissions, result delivery, manual checks, session titles, per-message media model selection, live JEV settings and missing optional Codex handling. To reuse an installed runtime, run `DSH_SMOKE_RUNTIME_ROOT=/absolute/path/to/dsh-installation npm run test:host-smoke`. The directory must contain `package.json` and `node_modules`; personal profiles are not read. See [CI commands](docs/CI.md) for the rc.2 variant and compatibility limits.
 
 For a runnable offline native example, see [the DSH integration guide](docs/dsh-integration.md) and `tests/dsh/demo-local.mjs`. It uses a deterministic model fixture, visibly labeled as such.
 

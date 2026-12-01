@@ -76,7 +76,8 @@ export async function startHost({ withJev = false, memoryManagerPath, viewProbe 
     const url = typeof ctx.connection.authenticatedUrl === 'function'
       ? ctx.connection.authenticatedUrl(ctx.webApp.getAdvertisedUrl()) : entries.find(entry => entry.open)?.url;
     assert.ok(url, 'The official web profile supplies an authenticated browser entry');
-    return { ctx, model, runtime, created, workspace, target, directory, url, async close() {
+    const packageRoot = process.env.DSH_BROWSER_TARBALL ? join(packages, 'task-system') : join(repo, 'packages/task-system');
+    return { ctx, model, runtime, created, workspace, target, directory, url, packageRoot, async close() {
       await ctx.fiber.dispose();
       restoreEnvironment();
       rmSync(directory, { recursive: true, force: true });

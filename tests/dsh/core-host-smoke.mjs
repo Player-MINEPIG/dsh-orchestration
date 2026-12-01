@@ -10,7 +10,7 @@ import { DSH_ALPHA_VERSION, ensureOfficialRuntime } from '../../scripts/ci/runti
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const version = process.env.DSH_SMOKE_VERSION ?? DSH_ALPHA_VERSION;
-const runtime = ensureOfficialRuntime({ version, root: process.env.DSH_SMOKE_RUNTIME_ROOT ?? join(repository, '.runtime', `official-dsh-${version}`) });
+const runtime = ensureOfficialRuntime({ version, root: process.env.DSH_SMOKE_RUNTIME_ROOT ?? join(tmpdir(), 'dsh-official-host-smoke', version) });
 const requireRuntime = createRequire(join(runtime.root, 'package.json'));
 const runtimeModule = name => import(pathToFileURL(requireRuntime.resolve(name)));
 const scratch = mkdtempSync(join(tmpdir(), 'dsh-core-host-smoke-'));
@@ -211,6 +211,39 @@ try {
   assert.equal(existsSync(join(scratch, 'forbidden-program.txt')), false);
   await ordinary.dispose();
   check('workbench tools remain finite and an unrelated ordinary session keeps its original root');
+
+  model.listModels = async provider => ['script', 'chosen'].map(id => ({ provider, id, name: id }));
+  model.resolveModel = async (provider, id) => ({ provider, id, name: id, context: { contextWindow: 262144 }, inputModalities: ['text', 'image'], reasoning: { efforts: [{ id: 'high', name: 'High' }] } });
+  const globalModel = ctx.get('agentDefaultModel').currentSelection();
+  const stage = async (bytes, name, mediaType) => {
+    const upload = await steward.upload({ kind: 'start', conversationId: 'main', commandId: name, bytes: bytes.length, name, ...(mediaType ? { mediaType } : {}) });
+    await steward.upload({ kind: 'part', conversationId: 'main', uploadId: upload.uploadId, index: 0, data: bytes.toString('base64') });
+    await steward.upload({ kind: 'finish', conversationId: 'main', uploadId: upload.uploadId });
+    return upload.uploadId;
+  };
+  const image = await stage(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==', 'base64'), 'pin-image.png', 'image/png');
+  const file = await stage(Buffer.from('Synthetic per-message model evidence'), 'pin-file.txt');
+  model.script.push(options => {
+    assert.equal(options.model, 'chosen'); assert.equal(options.reasoningEffort, 'high');
+    assert.match(JSON.stringify(options.messages), /"type":"image"/);
+    if (version === DSH_ALPHA_VERSION) {
+      const message = steward.store.commandMessage('main', 'smoke-model-pin');
+      ctx.agents.get(message.source.sessionId).model.select({ provider: 'test-offline', model: 'script' });
+    }
+    return { name: 'steward_recall', args: { limit: 1 } };
+  }, options => { assert.equal(options.model, 'chosen'); assert.equal(options.reasoningEffort, 'high'); return 'MODEL_PIN_MEDIA_DONE'; });
+  await steward.send({ conversationId: 'main', commandId: 'smoke-model-pin', text: '', routingMode: 'auto', routeCreateTopic: true, uploads: [image, file], selection: { provider: 'test-offline', model: 'chosen', reasoningEffort: 'high' } });
+  await assertEventually(async () => (await steward.reconcile({ conversationId: 'main', commandId: 'smoke-model-pin' })).commandMessage?.state.kind === 'completed');
+  const pinned = steward.store.commandMessage('main', 'smoke-model-pin');
+  model.script.push(options => {
+    assert.equal(options.model, version === DSH_ALPHA_VERSION ? 'script' : 'chosen');
+    assert.equal(options.reasoningEffort, version === DSH_ALPHA_VERSION ? undefined : 'high');
+    return 'MODEL_FOLLOW_DONE';
+  });
+  await steward.send({ conversationId: 'main', commandId: 'smoke-model-follow', text: 'Continue using the session choice.', target: pinned.scope });
+  await assertEventually(async () => (await steward.reconcile({ conversationId: 'main', commandId: 'smoke-model-follow' })).commandMessage?.state.kind === 'completed');
+  assert.deepEqual(ctx.get('agentDefaultModel').currentSelection(), globalModel);
+  check('per-message media model and effort stay pinned while later session choices and global defaults are preserved');
 
   const entries = [];
   ctx.emit(ctx.webServer, 'webserver/entry-url', ctx.webApp.getAdvertisedUrl(), entries);

@@ -28,7 +28,7 @@ Node 24 and OpenSSL are required. Start with `npm ci --ignore-scripts`.
 | `npm run test:official` | Pinned official PTC, permission/profile, workspace registry and Remote/Typert contracts |
 | `npm run test:browser` | Real React settings, isolated service-backed reminder confirmation/withdrawal, and unchanged text selection during polling |
 | `npm run test:distribution` | Core package tarball install, persistent three-role boot, offline native use, uninstall and retained ledger/recovery data |
-| `npm run test:host-smoke` | Official alpha.3 tarball installation and WebHost boot; core native execution, finite permissions, responsible-session returns/checks, cold session titles, JEV service/tool/settings and missing optional Codex isolation |
+| `npm run test:host-smoke` | Official alpha.3 tarball installation and WebHost boot; core native execution, finite permissions, responsible-session returns/checks, cold session titles, per-message media model selection, JEV service/tool/settings and missing optional Codex isolation |
 | `npm run test:jev`, `test:dashboard`, `test:task-pack`, `test:management` | Current model service and shipped consumers/task-pack exports |
 
 `npm run check` builds and runs every row except browser, distribution and host-smoke. PR checks use only the related Linux suites above. Manual release verification runs core and native independently on Linux and macOS, browser/UI in UTC, and installed-package acceptance on Linux. All jobs are required for a successful workflow; there is no deployment job.
@@ -51,7 +51,7 @@ For an optional non-UTC UI/browser check, run `TZ=Australia/Melbourne npm run te
 
 For a focused suite, first run `npm run build && npm run build:fixtures`. The official entry prepares its pinned runtime automatically. `npm run setup:runtime` prepares it explicitly. `DSH_CI_RUNTIME_ROOT` selects an isolated installation directory; the default is `.runtime/official-dsh-0.2.1-rc.2`. It contains both the official CLI and web application presets/services. Tests do not use a personal DSH profile or CLI path.
 
-The host smoke defaults to `.runtime/official-dsh-0.2.3-alpha.3`. Runtime and plugin dependency preparation can download packages. The official plugin manager then removes and reinstalls the same tarballs offline before the host starts. All model operations use the registered offline adapter. Set `DSH_SMOKE_RUNTIME_ROOT` to an existing installation to reuse its runtime. To run the same smoke on rc.2:
+The host smoke caches its runtime under the OS temporary directory at `dsh-official-host-smoke/0.2.3-alpha.3`. This keeps workspace development dependencies out of the host's module lookup. Runtime and plugin dependency preparation can download packages. The official plugin manager then removes and reinstalls the same tarballs offline before the host starts. All model operations use the registered offline adapter. Set `DSH_SMOKE_RUNTIME_ROOT` to an existing installation to reuse its runtime. To run the same smoke on rc.2:
 
 ```sh
 DSH_SMOKE_VERSION=0.2.1-rc.2 DSH_SMOKE_RUNTIME_ROOT=/absolute/path/to/rc2-installation npm run test:host-smoke
