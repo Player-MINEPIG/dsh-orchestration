@@ -205,11 +205,11 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
       if (signal?.aborted) cancel(); else signal?.addEventListener("abort", cancel, { once: true });
       const snapshot = bridge.getSnapshot(), identity = `${snapshot.authorityId}:${snapshot.conversationId}`;
       const sessionId = `steward-display:${identity}`, createdAt = Date.now();
-      let reference, unmount, offBridge, offSubmissions, offInput,sidebarReference,sidebarRevision=0,sidebarJob=null;
+      let reference, unmount, offBridge, offSubmissions, offInput, restoreSubmission,sidebarReference,sidebarRevision=0,sidebarJob=null;
       const sidebarBindings=new Map();
       let sidebarCtx,sidebarUnmount,sidebarSetup,sidebarReady=false,sidebarCommitted=null;
       const sidebarCommitListeners=new Set();
-      let pendingReady = false, nativePending = [], echoesAfterAcceptance = false;
+      let pendingReady = false, nativePending = [];
       const prepared = new Map(), controls = new Set(),fileCapabilities=new Map();
       const followTarget = { provider: 'steward-target', model: 'follow' };
       const modelKey = `dsh-steward-model:${identity}`;
@@ -325,12 +325,8 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
                 if (request?.sessionId !== sessionId || request.mode !== "queue" || !Array.isArray(request.content) || !request.content.length || request.content.some(part => !['text', 'image', 'file'].includes(part.type))) throw new Error('不支持的原生消息内容。');
                 const text = request.content.filter(part => part.type === 'text').map(part => part.text).join("\n");
                 if (`${bridge.getSnapshot().authorityId}:${bridge.getSnapshot().conversationId}` !== identity) throw new Error("管家权限来源已变化；请核对原请求。");
-                let captured = prepared.get(request.requestId);
-                // Newer Controllers publish echoes after acceptance, so save the original before invoking the backend.
-                if (!captured && echoesAfterAcceptance) {
-                  captured = { request: bridge.prepare(text, request.requestId, { attachmentCount: request.content.filter(part => part.type !== 'text').length, ...(selectedModel.provider !== followTarget.provider ? { selection: { ...selectedModel } } : {}), ...(selectedPermission !== followPermission ? { permissionPreset: selectedPermission } : {}) }) };
-                  if (selectedPermission !== followPermission) setPermission(followPermission);
-                }
+                const captured = prepared.get(request.requestId);
+                prepared.delete(request.requestId);
                 if (!captured) throw new Error("本条消息的目标快照缺失，请核对原请求后重试。");
                 if (captured.error) throw captured.error;
                 if (captured.request.text !== text.trim()) throw new Error("原生消息与已保存的原请求不一致。");
@@ -344,8 +340,8 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
                 aborted(signal); assertAuthority();
                 const original = bridge.complete(captured.request, uploads);
                 aborted(signal); assertAuthority();
-                const trackedOriginal = bridge.submit(original);
-                await trackedOriginal;
+                // The display carrier accepts the saved local handoff; the pending receipt tracks actual Host admission.
+                void bridge.submit(original).catch(error => bridge.notice(error.message ?? String(error)));
                 sync(); const displayReceipt = { accepted: true }; value = displayReceipt; break;
               }
               default: return unsupported(endpoint);
@@ -415,7 +411,7 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
         },
       };
       const dispose = async () => {
-        lifetime.abort(); delete bridge.preview;placement.rightbar(false); offBridge?.(); offSubmissions?.(); offInput?.(); signal?.removeEventListener("abort", cancel);
+        lifetime.abort(); restoreSubmission?.(); delete bridge.preview;placement.rightbar(false); offBridge?.(); offSubmissions?.(); offInput?.(); signal?.removeEventListener("abort", cancel);
         await Promise.resolve(); sidebarRevision++;sidebarReference?.release();sidebarUnmount?.();await sidebarCtx?.fiber.dispose();unmount?.();reference?.release();await ctx.fiber.dispose();
       };
       try {
@@ -453,21 +449,23 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
         reference = ctx.sessions.retain(sessionId, { source: "mainView", facets: { conversation: true }, signal: lifetime.signal });
         onState?.("正在恢复原生历史…");
         const binding = await reference.ready;
-        echoesAfterAcceptance = (await load("dsh-client-ui-conversation")).inject?.includes("uiResponsive") ?? false;
+        const beginSubmission = binding.session.beginSubmission;
+        binding.session.beginSubmission = function(input) {
+          const handle = beginSubmission.call(this, input);
+          try {
+            prepared.set(handle.requestId, { request: bridge.prepare(input.text, handle.requestId, { attachmentCount: input.attachments?.length ?? 0, ...(selectedModel.provider !== followTarget.provider ? { selection: { ...selectedModel } } : {}), ...(selectedPermission !== followPermission ? { permissionPreset: selectedPermission } : {}) }) });
+            if (selectedPermission !== followPermission) setPermission(followPermission);
+          } catch (error) { prepared.set(handle.requestId, { error }); }
+          return { ...handle, abandon() { prepared.delete(handle.requestId); handle.abandon(); } };
+        };
+        restoreSubmission = () => { binding.session.beginSubmission = beginSubmission; };
         const capture = () => {
-          const pending = binding.session.getSnapshot().pendingSubmissions; nativePending = pending;
-          const active = new Set(pending.map(item => item.requestId));
-          for (const id of prepared.keys()) if (!active.has(id)) prepared.delete(id);
-          for (const item of echoesAfterAcceptance ? [] : pending) {
-            if (prepared.has(item.requestId)) continue;
-            try { prepared.set(item.requestId, { request: bridge.prepare(item.text, item.requestId, { attachmentCount: item.attachments?.length ?? 0, ...(selectedModel.provider !== followTarget.provider ? { selection: { ...selectedModel } } : {}), ...(selectedPermission!==followPermission?{permissionPreset:selectedPermission}:{}) }) }); if(selectedPermission!==followPermission)setPermission(followPermission); }
-            catch (error) { prepared.set(item.requestId, { error }); }
-          }
+          nativePending = binding.session.getSnapshot().pendingSubmissions;
           if (pendingReady) sync();
         };
         offSubmissions = binding.session.subscribe(capture);
         const uiPlugins = ["dsh-client-ui-renderer", "dsh-client-locale", "dsh-client-shortcuts", "dsh-client-ui-session", "dsh-client-ui-workspace", "dsh-client-ui-settings", "dsh-client-ui-conversation", "dsh-client-ui-chat", "dsh-client-ui-attachment", "dsh-client-ui-model-selection", "dsh-client-ui-tool", "dsh-client-ui-sidebar-right", "dsh-client-resources", "dsh-client-ui-input-trigger", "dsh-client-ui-commands", "dsh-client-ui-permission-presets"];
-        if (echoesAfterAcceptance) uiPlugins.unshift(
+        if ((await load("dsh-client-ui-conversation")).inject?.includes("uiResponsive")) uiPlugins.unshift(
           "dsh-client-ui-responsive", "dsh-client-ui-context-menu", "dsh-client-ui-file-drag", "dsh-client-ui-session-status",
         );
         for (const name of uiPlugins)
