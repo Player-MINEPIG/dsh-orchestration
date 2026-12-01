@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -10,7 +10,7 @@ import { DSH_ALPHA_VERSION, ensureOfficialRuntime } from '../../scripts/ci/runti
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const version = process.env.DSH_SMOKE_VERSION ?? DSH_ALPHA_VERSION;
-const runtime = ensureOfficialRuntime({ version, root: process.env.DSH_SMOKE_RUNTIME_ROOT ?? join(tmpdir(), 'dsh-official-host-smoke', version) });
+const runtime = ensureOfficialRuntime({ version, root: process.env.DSH_SMOKE_RUNTIME_ROOT ?? join(process.env.RUNNER_TEMP ?? join(homedir(), '.cache'), 'dsh-official-host-smoke', version) });
 const requireRuntime = createRequire(join(runtime.root, 'package.json'));
 const runtimeModule = name => import(pathToFileURL(requireRuntime.resolve(name)));
 const scratch = mkdtempSync(join(tmpdir(), 'dsh-core-host-smoke-'));
