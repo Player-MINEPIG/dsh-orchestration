@@ -40,6 +40,8 @@ export async function startActiveSurfacesHost() {
 
 export async function testActiveSurfaces(browser,{output}={}) {
   const {host,ledger,workbench,flows,task,dashboard,dashboardUrl,run,close}=await startActiveSurfacesHost();
+  const singleSessionTask=ledger.withDispatchOrigin({kind:'session',nodeId:'local',sessionId:host.runtime.placementProject(host.created.projectId).session},()=>ledger.createTask('surface-single-session',{title:'Official Timeline on an older Host',description:'Keep the original task when the optional plugin is unavailable'}).value);
+  workbench.manage('surface-single-session-link','link_backlog_task',{backlogId:'pr:'+host.created.projectId,taskId:singleSessionTask.taskId});
   const context=await browser.newContext({viewport:{width:1440,height:1000},locale:'zh-CN',reducedMotion:'reduce'});
   const page=await context.newPage(),errors=[];
   page.setDefaultTimeout(15000);page.on('pageerror',error=>errors.push(error.message));
@@ -67,6 +69,11 @@ export async function testActiveSurfaces(browser,{output}={}) {
         await noOverflow(frame.locator('body'));await capture(`official-projects-${width}-${mode}`);
         await frame.getByText('Native browser project',{exact:true}).first().click();
         await frame.getByRole('button',{name:'项目对话',exact:true}).waitFor();
+        if(width===1440&&mode==='light'){
+          await frame.locator(`[data-action="task-timeline"][data-id="${singleSessionTask.taskId}"]`).click();
+          const fallback=frame.getByRole('dialog');await fallback.getByText(/当前宿主未提供已启用的官方 Timeline/).waitFor();
+          await fallback.getByRole('heading',{name:'会话时间线',exact:true}).waitFor();await fallback.getByRole('button',{name:'关闭详情',exact:true}).click();
+        }
         await capture(`official-project-${width}-${mode}`);
         await frame.getByRole('button',{name:'任务',exact:true}).click();
         await frame.getByRole('heading',{name:'掌握正在推进的工作',exact:true}).waitFor();
