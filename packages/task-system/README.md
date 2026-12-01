@@ -18,8 +18,7 @@ finite proposals and permission checks live here; optional model calls consume t
 See [remote configuration](docs/remote-execution.md) and the
 [package migration](../../docs/PACKAGE-MIGRATION.md).
 
-The optional Feishu adapter is a separate package. No channel SDK is required
-by this suite, and installing the suite never opens a Feishu connection.
+Channel adapters are supplied by the host through the public `/channels` contracts. No channel SDK is required by this suite, and installing it never opens a channel connection.
 
 
 A durable task management plugin mounted inside DeepSeek Harness. One task survives session changes and contains multiple runs, reports, corrections and artifacts. Configurable task templates and schedules share the same state machine. The default plugin registers tools, keeps the DSH host alive and stores its ledger locally; it does not install a separate OS service.
@@ -93,7 +92,7 @@ The old planning tool is removed. The internal `TaskPlanner` retains determinist
 
 The WebUI consumes `snapshot()` and has no second task database. Explicit imports retain their real observation time; static published exports identify their snapshot time and do not pretend to poll live agents. `readLegacyHermes` opens a selected legacy database read-only and produces a reviewable import snapshot. It preserves task/run/submission identities and unknown provenance; running legacy work is not resumed automatically. See the root migration guide.
 
-No live Feishu/Jev/ordinary-model or cross-hardware acceptance is implied by local tests. See the exact validation records and remaining deployment checks.
+No live channel/Jev/ordinary-model or cross-hardware acceptance is implied by local tests. See the exact validation records and remaining deployment checks.
 
 ## Task decision policy
 

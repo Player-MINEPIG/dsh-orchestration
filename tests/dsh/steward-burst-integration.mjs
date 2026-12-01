@@ -16,7 +16,7 @@ const receipt = {
   sourceCommit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
   sourceStatus: execFileSync('git', ['status', '--short'], { encoding: 'utf8' }).trim(),
   node: process.version, cores: cpus().length, loadBefore: loadavg(),
-  workspaceDependencyRealpaths: Object.fromEntries(['@dsh-task/task-system', '@dsh-task/feishu-channel', '@dsh-orchestration/dashboard', 'dsh-jev-plugin'].map(name => [name, realpathSync(join('node_modules', name))])),
+  workspaceDependencyRealpaths: Object.fromEntries(['@dsh-task/task-system', '@dsh-orchestration/dashboard', 'dsh-jev-plugin'].map(name => [name, realpathSync(join('node_modules', name))])),
   dependencyReuse: 'Only this worktree node_modules namespace directories and links were changed; external dependencies and pinned runtime/plugin sources are read from the preserved installation. No writes through source symlinks were performed.',
   timingBoundary: 'receivedAt: parsed HTTP request; acknowledgedAt: Settings response; saved/queued/completedObservedAt: first sampled canonical state; nativeInputAt: actual native user event; modelStartedAt: actual scripted adapter boundary. Samples are observation upper bounds, not transaction timestamps. No separate routing-complete event is exposed.',
   rounds: [], errors: [],

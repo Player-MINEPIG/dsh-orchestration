@@ -360,6 +360,8 @@ export async function testNativeProject(browser, { output } = {}) {
     await frame.locator('[data-action="task-settings"]').click();
     const settings=page.locator('[data-task-plugin-settings]');
     await settings.waitFor();
+    assert.equal(await settings.locator('#task-startup-task-centralMode').inputValue(), 'host');
+    await settings.locator('#task-steward-router').waitFor();
     assert.deepEqual(await settings.locator('[data-settings-area]').evaluateAll(elements=>elements.map(element=>element.id).sort()),['task-connections','task-decisions','task-diagnostics','task-local','task-runtime','task-steward-router']);
     const concurrency=settings.locator('#task-setting-maxConcurrent');
     const saved=await concurrency.inputValue(),draft=String(Number(saved)+1);
@@ -391,7 +393,7 @@ export async function testNativeProject(browser, { output } = {}) {
         await settings.locator('[data-task-save-bar]').getByRole('button',{name:'丢弃全部草稿',exact:true}).click();
       }
     }
-    console.log('native browser: official settings five sections, persisted save, discard, responsive themes passed');
+    console.log('native browser: official settings six sections, persisted save, discard, responsive themes passed');
     assert.deepEqual(errors, []);
     return { officialSettings: true, legacyComposer: true, explicitOrdinaryPlacement: true, realNativeSend: true, nativePromptIdentity: prompts[0].commandId, generation: placed.nativeSession.binding.generation, placementLostAck: true, originalExecutorRecipient: true, offlineRecipientRecovery: true, mobileDrawer: true, largeImageBytes: statSync(imagePath).size, insecureContextCrypto: true, losslessHistoryFragments: frameParts };
   } catch (error) {

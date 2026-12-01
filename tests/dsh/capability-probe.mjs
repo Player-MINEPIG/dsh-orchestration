@@ -7,7 +7,7 @@ import { ScriptedModel } from './scripted-model.mjs';
 
 export const name = 'independent-capability-probe';
 const capability = process.env.DSH_TEST_CAPABILITY;
-export const inject = capability === 'jev' ? ['decisionModels', 'llm', 'tools'] : capability === 'feishu' ? ['feishuChannel', 'agents', 'agentLoop'] : ['remoteExecution', 'taskSystem'];
+export const inject = capability === 'jev' ? ['decisionModels', 'llm', 'tools'] : ['remoteExecution', 'taskSystem'];
 
 export async function apply(ctx) {
   let result;
@@ -28,17 +28,6 @@ export async function apply(ctx) {
     assert.equal(adapter.requests.length, 2);
     assert.deepEqual(adapter.requests[0].tools, []);
     result = { independent: true, service: 'decisionModels', ordinaryModel: 'installed-native-service-scripted-model', sharedTool: true, liveModelCall: false };
-  } else if (capability === 'feishu') {
-    assert.equal(ctx.get('taskSystem'), undefined, 'standalone channel must not require task system');
-    assert.equal(ctx.get('typedDecisions'), undefined);
-    assert.equal(ctx.feishuChannel.inspect().enabled, false, 'default profile opens no authenticated connection');
-    const detach = ctx.feishuChannel.consume(async () => ({ text: 'Offline standalone consumer' }));
-    assert.equal(ctx.feishuChannel.inspect().consumerAttached, true);
-    detach();
-    assert.equal(ctx.feishuChannel.inspect().consumerAttached, false);
-    assert.ok(ctx.get('agents') && ctx.get('agentLoop'), 'real host has optional chat runtime dependencies');
-    assert.equal(ctx.get('feishuChat'), undefined, 'installed optional chat module remains disabled without explicit opt-in');
-    result = { independent: true, service: 'feishuChannel', enabled: false, consumerLifecycle: true, optionalNativeChat: 'installed-and-disabled', liveDelivery: false };
   } else {
     assert.equal(ctx.get('decisionModels'), undefined, 'remote bridge must not require model service');
     const gateway = ctx.remoteExecution.gateway;

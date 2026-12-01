@@ -17,7 +17,6 @@ export function selectChecks(paths) {
     if (/^tests\/dsh\/(distribution-acceptance|capability-distribution|cli-.*probe)\.mjs$/.test(path)) { selected.add('distribution'); build = true; continue; }
     const testSuite = Object.keys(taskSuites).find(suite => taskSuites[suite].includes(path));
     if (testSuite) { selected.add(testSuite); build = true; continue; }
-    if (path.startsWith('packages/feishu-channel/')) { selected.add('feishu'); build = true; continue; }
     if (path.startsWith('packages/jev/')) { selected.add('jev'); selected.add('browser'); build = true; continue; }
     if (path.startsWith('dashboard/')) { selected.add('dashboard'); selected.add('browser'); build = true; continue; }
     if (/^(task-pack\/|tests\/legacy\/|scripts\/build-task-pack)/.test(path)) { selected.add('task-pack'); build = true; continue; }
