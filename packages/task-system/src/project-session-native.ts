@@ -59,6 +59,43 @@ const imageUploadValue = z.object({
   }),
 });
 type NativeUploadValue = FileUploadValue | z.infer<typeof imageUploadValue>;
+const imageContent = z.array(z.object({ type: z.string(), attachment: z.unknown().optional() }).passthrough());
+const imageEvent = z.object({ type: z.string(), data: z.record(z.string(), z.unknown()) });
+export function referencedProjectImage(events: readonly unknown[], attachmentId: string) {
+  const inContent = (content: unknown) => {
+    const parsed = imageContent.safeParse(content);
+    if (!parsed.success) return;
+    for (const block of parsed.data) {
+      if (block.type !== "image") continue;
+      const ref = imageUploadValue.shape.image.safeParse(block.attachment);
+      if (ref.success && ref.data.attachmentId === attachmentId) return ref.data;
+    }
+  };
+  for (const event of events) {
+    const parsed = imageEvent.safeParse(event);
+    if (!parsed.success) continue;
+    const { type, data } = parsed.data;
+    let contents: unknown[];
+    switch (type) {
+      case "user/message": case "tool/ptc-dispatch": contents = [data.content]; break;
+      case "system/message": case "developer/message": case "tool/result":
+      case "team/message/queued": case "assistant/message": {
+        const message = z.object({ content: z.unknown() }).safeParse(data.message);
+        contents = message.success ? [message.data.content] : [];
+        break;
+      }
+      case "agent/inbox/spliced": {
+        const messages = z.array(z.object({ content: z.unknown() })).safeParse(data.inserted);
+        contents = messages.success ? messages.data.map(message => message.content) : [];
+        break;
+      }
+      case "compaction/summary": contents = [data.summary, data.rawOutput]; break;
+      default: continue;
+    }
+    for (const content of contents) { const ref = inContent(content); if (ref) return ref; }
+  }
+}
+
 const sequence = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const textPart = z.strictObject({
   type: z.literal("text"),
@@ -480,6 +517,7 @@ export class ProjectNativeOwner {
   private opening = 0;
   private stopped = false;
   private readonly uploads = new Map<string, UploadState>();
+  private readonly imageReferences = new Map<string, z.infer<typeof imageUploadValue.shape.image>>();
   private readonly events = new Map<string, EventState>();
   private readonly maxBytes: number;
   private readonly pollWaitMs: number;
@@ -661,12 +699,22 @@ export class ProjectNativeOwner {
       case "attachment-read": {
         if (operation.attachment && operation.attachment.attachmentId !== operation.attachmentId)
           error("INVALID_ATTACHMENT", "The image reference and requested attachment identity differ");
-        const value = await ctx.sessionController.attachment({
-          sessionId,
-          attachmentId: AttachmentId(operation.attachmentId),
-          ...(operation.attachment ? { attachment: operation.attachment } : {}),
-        });
-        const bytes = this.decode(value.data);
+        const referenceKey = `${bindingKey(binding)}:${operation.attachmentId}`;
+        let reference = this.imageReferences.get(referenceKey);
+        if (!reference) {
+          const observation = await ctx.sessionQuery.observeSession(sessionId, { signal, projectionMode: "none" });
+          try { reference = referencedProjectImage(observation.events, operation.attachmentId); }
+          finally { observation[Symbol.dispose](); }
+          if (!reference) error("INVALID_ATTACHMENT", "Image is not referenced by this project session");
+          if (this.imageReferences.size >= 32) {
+            const oldest = this.imageReferences.keys().next().value;
+            if (oldest !== undefined) this.imageReferences.delete(oldest);
+          }
+          this.imageReferences.set(referenceKey, reference);
+        }
+        const value = await ctx.attachments.readImage(reference, signal);
+        const bytes = value.data;
+        if (bytes.byteLength > uploadMaxBytes) error("IMAGE_LIMIT", "Project image exceeds its byte limit");
         const offset = operation.offset ?? 0;
         if (offset > bytes.byteLength)
           error(
@@ -678,7 +726,7 @@ export class ProjectNativeOwner {
           offset + (operation.maxBytes ?? 24576),
         );
         result = {
-          attachment: value.attachment,
+          attachment: value.ref,
           data: Buffer.from(bytes.subarray(offset, end)).toString("base64"),
           offset,
           totalBytes: bytes.byteLength,
@@ -779,6 +827,7 @@ export class ProjectNativeOwner {
   }
   dispose(): void {
     this.stopped = true;
+    this.imageReferences.clear();
     for (const stream of [...this.streams.values()]) this.close(stream);
     for (const upload of [...this.uploads.values()]) {
       upload.abort.abort();
