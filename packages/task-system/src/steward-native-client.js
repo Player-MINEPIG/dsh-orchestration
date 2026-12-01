@@ -163,7 +163,7 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
         if (!current()) return;
         await hostContext.get('sessions').refresh();
         if (!current()) return;
-        reference = hostContext.get('sessions').retain(value.binding.sessionId, { source: 'projectConversation' });
+        reference = hostContext.get('sessions').retain(value.binding.sessionId, { source: 'projectConversation', facets: { conversation: true } });
         references.current.set(reference, false);
         await reference.ready;
         if (current()) { references.current.set(reference, true); setSource({ reference, binding: value.binding }); }
@@ -199,6 +199,8 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
     SessionShell,
     async mount(container, bridge, { signal, onState, eventRoot = container, sidebarContainer, placement } = {}) {
       const ctx = new Context(), lifetime = new AbortController(), journal = createStewardDisplayJournal();
+      ctx.reflect.provide("modules", modules);
+      const pluginConfig = name => hostContext.get("config")?.resolveConfigByPackage(`@deepseek-ai/${name}`);
       const cancel = () => lifetime.abort(signal.reason);
       if (signal?.aborted) cancel(); else signal?.addEventListener("abort", cancel, { once: true });
       const snapshot = bridge.getSnapshot(), identity = `${snapshot.authorityId}:${snapshot.conversationId}`;
@@ -207,7 +209,7 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
       const sidebarBindings=new Map();
       let sidebarCtx,sidebarUnmount,sidebarSetup,sidebarReady=false,sidebarCommitted=null;
       const sidebarCommitListeners=new Set();
-      let pendingReady = false, nativePending = [];
+      let pendingReady = false, nativePending = [], echoesAfterAcceptance = false;
       const prepared = new Map(), controls = new Set(),fileCapabilities=new Map();
       const followTarget = { provider: 'steward-target', model: 'follow' };
       const modelKey = `dsh-steward-model:${identity}`;
@@ -304,7 +306,7 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
               case "commands/execute": { const args=payload?.args,match=typeof args?.line==='string'&&/^\/permission\s+([^\s]+)\s*$/.exec(args.line);if(args?.agentId!==sessionId||!match||args.submittedAttachments?.length)return unsupported(endpoint);if(match[1]!==followPermission)await invoke('stewardValidatePermission',{preset:match[1]});setPermission(match[1]);value={matched:true};break; }
               case "session/modelCatalog": { const catalog = await invoke('stewardModelCatalog', {}); value = { ...catalog, default: followTarget, routableProviders: ['steward-target', ...catalog.routableProviders], groups: [{ id: 'steward-target', name: '管家', models: [{ id: 'follow', name: '跟随目标会话', description: '消息分流后使用实际目标会话的模型' }] }, ...catalog.groups] }; break; }
               case "session/selectModel": { if (request?.sessionId !== sessionId) return unsupported(endpoint); const selection = request.provider === followTarget.provider && request.model === followTarget.model ? followTarget : await invoke('stewardValidateModel', { provider: request.provider, model: request.model, ...(request.reasoningEffort ? { reasoningEffort: request.reasoningEffort } : {}) }); setModel(selection); value = { selected: selection }; break; }
-              case "session/attachment": { const message = bridge.getSnapshot().messages.find(message => message.content?.some(part => part.type === 'image' && part.attachment.attachmentId === request?.attachmentId)); if (!message) throw new Error('附件不属于当前可读取消息。'); const read = await readChunks('stewardAttachmentRead', { messageId: message.id, attachmentId: request.attachmentId }); value = { attachment: read.content.attachment, data: read.data }; break; }
+              case "session/attachment": { const message = bridge.getSnapshot().messages.find(message => message.content?.some(part => part.type === 'image' && part.attachment.attachmentId === (request?.attachmentId ?? request?.attachment?.attachmentId))); if (!message) throw new Error('附件不属于当前可读取消息。'); const read = await readChunks('stewardAttachmentRead', { messageId: message.id, attachmentId: request.attachmentId ?? request.attachment?.attachmentId }); value = { attachment: read.content.attachment, data: read.data }; break; }
               case "commands/list": value = []; break;
               case "session/list": value = { items: [summary(),...Array.from(sidebarBindings,([id,binding])=>({sessionId:id,cwd:binding.cwd,updatedAt:Date.now(),agentAvailable:false,running:false,blank:false}))] }; break;
               case "session/projections": value = { kind: "sequenced", ...projections() }; break;
@@ -323,7 +325,12 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
                 if (request?.sessionId !== sessionId || request.mode !== "queue" || !Array.isArray(request.content) || !request.content.length || request.content.some(part => !['text', 'image', 'file'].includes(part.type))) throw new Error('不支持的原生消息内容。');
                 const text = request.content.filter(part => part.type === 'text').map(part => part.text).join("\n");
                 if (`${bridge.getSnapshot().authorityId}:${bridge.getSnapshot().conversationId}` !== identity) throw new Error("管家权限来源已变化；请核对原请求。");
-                const captured = prepared.get(request.requestId);
+                let captured = prepared.get(request.requestId);
+                // Newer Controllers publish echoes after acceptance, so save the original before invoking the backend.
+                if (!captured && echoesAfterAcceptance) {
+                  captured = { request: bridge.prepare(text, request.requestId, { attachmentCount: request.content.filter(part => part.type !== 'text').length, ...(selectedModel.provider !== followTarget.provider ? { selection: { ...selectedModel } } : {}), ...(selectedPermission !== followPermission ? { permissionPreset: selectedPermission } : {}) }) };
+                  if (selectedPermission !== followPermission) setPermission(followPermission);
+                }
                 if (!captured) throw new Error("本条消息的目标快照缺失，请核对原请求后重试。");
                 if (captured.error) throw captured.error;
                 if (captured.request.text !== text.trim()) throw new Error("原生消息与已保存的原请求不一致。");
@@ -363,12 +370,13 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
             return;
           }
           switch (endpoint) {
+            case "sessionStatus/follow": yield { type: "baseline", items: [] }; break;
             case "$events": yield { type: "ready", clientId: sessionId, host: { home: "/steward-display" } }; break;
-            case "remoteAccess/follow": yield { type: "baseline", owner: false, grants: [{ resource: { kind: "global" }, actions: ["session/list", "session/control", "session/modelCatalog", "permissionPresets/catalog", "session/follow", "session/page", "session/projections"] }, { resource: { kind: "session", id: sessionId }, actions: ["session/prompt", "session/follow", "session/page", "session/projections", "session/selectModel", "session/attachment", "commands/execute"] }] }; break;
+            case "remoteAccess/follow": yield { type: "baseline", owner: false, grants: [{ resource: { kind: "global" }, actions: ["session/list", "session/control", "session/modelCatalog", "permissionPresets/catalog", "session/follow", "session/page", "session/projections"] }, { resource: { kind: "session", id: sessionId }, actions: ["session/prompt", "session/follow", "session/page", "session/projections", "session/selectModel", "session/attachment", "commands/execute", "fileUploads/upload"] }] }; break;
             case "workspace/follow": yield { type: "baseline", value: { items: [], archivedSessionIds: [], pinnedSessionIds: [] } }; break;
             case "session/control": {
               let wake, changed = false; const off = () => { changed = true; wake?.(); }; controls.add(off); const cancel = () => wake?.(); signal.addEventListener('abort', cancel);
-              try { yield { type: 'baseline', value: { projections: { [sessionId]: projections() } } }; while (!signal.aborted) { await new Promise(resolve => { wake = resolve; if (changed || signal.aborted) resolve(); }); wake = undefined; if (changed && !signal.aborted) { changed = false; yield { type: 'projection', sessionId, key: 'modelSelection', value: { lastUsed: null, next: selectedModel }, seq: journal.cursor }; } } }
+              try { yield { type: 'baseline', value: { projections: { [sessionId]: projections() } } }; while (!signal.aborted) { await new Promise(resolve => { wake = resolve; if (changed || signal.aborted) resolve(); }); wake = undefined; if (changed && !signal.aborted) { changed = false; yield { type: 'projection', sessionId, key: 'modelSelection', value: { lastUsed: null, next: selectedModel }, changes: [{ key: 'modelSelection', val: { lastUsed: null, next: selectedModel } }], seq: journal.cursor }; } } }
               finally { controls.delete(off); signal.removeEventListener('abort', cancel); } return;
             }
             case "session/follow": {
@@ -423,30 +431,34 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
         const panelInfo = { getSnapshot: () => panelSnapshot, subscribe: () => () => {} };
         ctx.reflect.provide("layout", { panelInfo, selectPanel() {}, beginNavigation: () => lifetime.signal,
           toggleSidebar() {}, openRightbar() {}, closeRightbar() {} });
-        ctx.reflect.provide('fileUpload', { async upload(target, data, name, signal, progress) {
+        const fileUpload = { async upload(target, data, name, signal, progress, mediaType) {
           try { if (target !== sessionId) throw new Error('附件目标已变化。'); const source = data instanceof Blob ? data.stream() : data instanceof Uint8Array ? new Blob([data]).stream() : new Response(data).body;
             if (!source) throw new Error('附件内容不可读。');
             const reader = source.getReader(), chunks = []; let bytes = 0;
             try { for (;;) { aborted(signal); const part = await reader.read(); if (part.done) break; bytes += part.value.byteLength; if (bytes > 8388608) throw new Error('附件不能超过 8 MiB。'); chunks.push(part.value); } }
             finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
-            const staged = await stageBytes(new Uint8Array(await new Blob(chunks).arrayBuffer()), name, undefined, signal, progress); return { ok: true, value: { receiptId: staged.receiptId, file: staged.content.attachment } }; }
+            const staged = await stageBytes(new Uint8Array(await new Blob(chunks).arrayBuffer()), name, mediaType, signal, progress); return { ok: true, value: { receiptId: staged.receiptId, [mediaType ? 'image' : 'file']: staged.content.attachment } }; }
           catch (error) { return { ok: false, error: {code:'steward/upload',message:error.message??String(error)} }; }
-        } });
+        }, uploadImage(target, data, mediaType, name, signal, progress) {
+          return fileUpload.upload(target, data, name, signal, progress, mediaType);
+        } };
+        ctx.reflect.provide('fileUpload', fileUpload);
         const plugins = ["dsh-typert-registry", "dsh-api-gateway", "dsh-api-remotes", "dsh-api-remote-access", "dsh-api-session-controller", "dsh-api-workspace-controller"];
-        for (const name of plugins) { const plugin = await load(name); aborted(lifetime.signal); ctx.plugin(plugin); }
+        for (const name of plugins) { const plugin = await load(name); aborted(lifetime.signal); ctx.plugin(plugin, pluginConfig(name)); }
         onState?.("正在初始化会话服务…");
         await waitFor(service(ctx, "sessions"), Boolean, lifetime.signal);
         onState?.("正在连接原生视图…");
         await waitFor(ctx.connection.generation, value => value !== undefined, lifetime.signal);
         await ctx.sessions.refresh();
-        reference = ctx.sessions.retain(sessionId, { source: "mainView", signal: lifetime.signal });
+        reference = ctx.sessions.retain(sessionId, { source: "mainView", facets: { conversation: true }, signal: lifetime.signal });
         onState?.("正在恢复原生历史…");
         const binding = await reference.ready;
+        echoesAfterAcceptance = (await load("dsh-client-ui-conversation")).inject?.includes("uiResponsive") ?? false;
         const capture = () => {
           const pending = binding.session.getSnapshot().pendingSubmissions; nativePending = pending;
           const active = new Set(pending.map(item => item.requestId));
           for (const id of prepared.keys()) if (!active.has(id)) prepared.delete(id);
-          for (const item of pending) {
+          for (const item of echoesAfterAcceptance ? [] : pending) {
             if (prepared.has(item.requestId)) continue;
             try { prepared.set(item.requestId, { request: bridge.prepare(item.text, item.requestId, { attachmentCount: item.attachments?.length ?? 0, ...(selectedModel.provider !== followTarget.provider ? { selection: { ...selectedModel } } : {}), ...(selectedPermission!==followPermission?{permissionPreset:selectedPermission}:{}) }) }); if(selectedPermission!==followPermission)setPermission(followPermission); }
             catch (error) { prepared.set(item.requestId, { error }); }
@@ -454,8 +466,12 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
           if (pendingReady) sync();
         };
         offSubmissions = binding.session.subscribe(capture);
-        for (const name of ["dsh-client-ui-renderer", "dsh-client-locale", "dsh-client-shortcuts", "dsh-client-ui-session", "dsh-client-ui-workspace", "dsh-client-ui-settings", "dsh-client-ui-conversation", "dsh-client-ui-chat", "dsh-client-ui-attachment", "dsh-client-ui-model-selection", "dsh-client-ui-tool", "dsh-client-ui-sidebar-right", "dsh-client-resources", "dsh-client-ui-input-trigger", "dsh-client-ui-commands", "dsh-client-ui-permission-presets"])
-          { const plugin = await load(name); aborted(lifetime.signal); ctx.plugin(plugin); }
+        const uiPlugins = ["dsh-client-ui-renderer", "dsh-client-locale", "dsh-client-shortcuts", "dsh-client-ui-session", "dsh-client-ui-workspace", "dsh-client-ui-settings", "dsh-client-ui-conversation", "dsh-client-ui-chat", "dsh-client-ui-attachment", "dsh-client-ui-model-selection", "dsh-client-ui-tool", "dsh-client-ui-sidebar-right", "dsh-client-resources", "dsh-client-ui-input-trigger", "dsh-client-ui-commands", "dsh-client-ui-permission-presets"];
+        if (echoesAfterAcceptance) uiPlugins.unshift(
+          "dsh-client-ui-responsive", "dsh-client-ui-context-menu", "dsh-client-ui-file-drag", "dsh-client-ui-session-status",
+        );
+        for (const name of uiPlugins)
+          { const plugin = await load(name); aborted(lifetime.signal); ctx.plugin(plugin, pluginConfig(name)); }
         onState?.("正在初始化原生组件…");
         await waitFor(service(ctx, "slots"), Boolean, lifetime.signal);
         await waitFor(service(ctx, "conversation"), Boolean, lifetime.signal);
@@ -515,7 +531,10 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
         }
         const displayContentSlots = { views: DisplayViews };
         function DisplayConversation({ renderFactorySlot }) {
-          return renderFactorySlot('conversation.content', { variant: 'embedded', phase: 'active', hero: false }, { slots: displayContentSlots });
+          return h(React.Fragment, null,
+            // Chat scrolls in its own portal; the composer must leave its popup menus unclipped.
+            h('style', null, '[data-steward-router-composer] [data-conversation-scroll] { overflow: visible; }'),
+            renderFactorySlot('conversation.content', { variant: 'embedded', phase: 'active', hero: false }, { slots: displayContentSlots }));
         }
         function AssistantActions({ messageId }) { const state = useBridge(), message = state.messages.find(message => message.id === messageId); return message ? state.renderActions(message, false) : null; }
         function UserMessage({ node, renderFactorySlot, loadImage }) {
@@ -552,6 +571,7 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
           (sidebarSetup ??= (async () => {
             if (!sidebarContainer) throw new Error("当前宿主没有文件侧栏位置。");
             sidebarCtx = new Context();
+            sidebarCtx.reflect.provide("modules", modules);
             connectionModule.installConnection(sidebarCtx, {
               interactions: "answer",
               transport: { rpc },
@@ -591,7 +611,7 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
             });
 
             for (const name of plugins) {
-              sidebarCtx.plugin(await load(name));
+              sidebarCtx.plugin(await load(name), pluginConfig(name));
               aborted(lifetime.signal);
             }
             for (const name of [
@@ -603,7 +623,7 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
               "dsh-client-ui-sidebar-documentpreview",
               "dsh-client-ui-sidebar-files",
             ]) {
-              sidebarCtx.plugin(await load(name));
+              sidebarCtx.plugin(await load(name), pluginConfig(name));
               aborted(lifetime.signal);
             }
             await waitFor(service(sidebarCtx, "sessions"), Boolean, lifetime.signal);
