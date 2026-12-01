@@ -23,13 +23,19 @@ Channel adapters are supplied by the host through the public `/channels` contrac
 
 A durable task management plugin mounted inside DeepSeek Harness. One task survives session changes and contains multiple runs, reports, corrections and artifacts. Configurable task templates and schedules share the same state machine. The default plugin registers tools, keeps the DSH host alive and stores its ledger locally; it does not install a separate OS service.
 
-Target: Node 24+, DSH 0.2.1-rc.2. Build this monorepo with `npm ci --ignore-scripts && npm run build`. Pack this directory with `npm pack`. Install the tarball with `dsh plugin --profile task-host add /absolute/path/to/tarball`. The CLI creates a base-backed profile, not the one-shot headless runner. Start `dsh --profile task-host`. Changes to installed bundle membership need a host restart.
+Target: Node 24+, DSH 0.2.1-rc.2 or 0.2.3-alpha.3. Build this monorepo with `npm ci --ignore-scripts && npm run build`. Pack this directory with `npm pack`. Install the tarball with `dsh plugin --profile task-host add /absolute/path/to/tarball`. The CLI creates a base-backed profile, not the one-shot headless runner. Start `dsh --profile task-host`. Changes to installed bundle membership need a host restart.
 
 Set `DSH_TASK_DATABASE` to the intended database path and use that **same path** for WebUI `--ledger`. The project's private demonstration uses `.runtime/tasks.sqlite`; it is ignored by Git. Each task has one authority; a remote executor must connect to that authority rather than independently accepting conflicting task state.
 
 ## Native DSH plugin settings GUI
 
 Use the official Web profile (`dsh web`). In the same profile, open **Plugins → Installed → @dsh-task/task-system → task-system → Configure**. The package now includes an optional browser companion with six explicitly live settings plus read-only deployment and remote-polling details. The separate VPS task dashboard remains separate. New bundle installations explicitly start with schedule admission and local auto-execution disabled. See [settings scope, profile overrides and verification limits](docs/settings-ui.zh-CN.md).
+
+## Project, task, and session timelines
+
+Open **Projects**, select a project, then select a task. A task with one local DSH session opens that session’s official **Timeline**. If several sessions participate, the task shows their recorded times, devices, related executions, and reports. Open a session’s official timeline from its entry. Repeated executions in the same session share one entry. **Return to task and project** returns from the official panel.
+
+Timeline must be available and enabled in the current DSH profile. The task system does not enable it automatically. DSH 0.2.1-rc.2 has no official Timeline plugin. For a session on another device, open that device’s DSH and use the displayed session ID with `/timeline`. External execution identifiers and tasks without sessions retain their task details.
 
 ## Device workflows
 

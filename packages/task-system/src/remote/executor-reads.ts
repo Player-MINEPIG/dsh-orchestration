@@ -67,12 +67,11 @@ export class ExecutorDemandReads {
     const attempts=ledger.demandReads.facts('attempt',run.runId);
     for(const attempt of attempts)this.attemptRuns.set(attempt.attemptId,run.runId);
     const attempt=attempts.find(a=>a.attemptId===run.currentAttemptId);
-    const sessions=ledger.managementDatabase().prepare('SELECT session_id FROM run_context_sessions WHERE run_id=? ORDER BY session_id').all(id).map(row=>String(row.session_id));
     const pending=this.pending.get(id);
     const disposition={schedulerId:ledger.schedulerIdentity(),runId:id,taskId:run.taskId,taskState:task.state,runState:run.state,
       attemptId:attempt?.attemptId??null,attemptState:attempt?.state??null,currentAttemptId:run.currentAttemptId??null,cancellationRequested:!!run.cancellationRequested};
     const row:ExecutorPanelRecord&{detailVersion:string}={detailVersion:executorAlertFingerprint({task:task.detailComponentDigest,run:run.detailComponentDigest}),taskId:run.taskId,runId:id,title:task.title,description:'',state:pending?'result':run.state,source:'local-ledger',nodeId,time:run.updatedAt,
-      sessionIds:[...new Set([...sessions,...attempts.flatMap(a=>a.sessionId?[a.sessionId]:[]),...(pending?[pending.sessionId]:[])])],
+      sessionIds:[...new Set([...attempts.flatMap(a=>a.sessionId?[a.sessionId]:[]),...(pending?[pending.sessionId]:[])])],
       executionDriver:run.route?.backend||run.route?.execution?'external':'dsh',parentTaskId:task.parentTaskId,parentRunId:run.parentRunId,
       projectId:run.projectId??undefined,projectTitle:run.projectTitle??undefined,model:run.route?.model,workspaceId:run.route?.workspaceId,
       report:pending?.summary??run.resultSummaryPreview,detail:pending?.reasonCode,outcome:run.outcome,attemptId:attempt?.attemptId,authorityDisposition:disposition};
@@ -211,6 +210,14 @@ export class ExecutorDemandReads {
       reportSource:'execution',reportUpdatedAt:null,canCancel:false,canRetry:false,retryDisabledReason:null,conversationKind:'temporary',canRestore:false,canReconcile:false,confirmationPending:false,runStatus:task.status,resultStatus:task.status,
       reportId,reportPreview:row.report?.slice(0,300)??'',childAttentionCount:0,deviceLabel:row.nodeId,effort:'默认',run:row.runId,nativeState:row.state,dispatchState:null};
   }
+  private taskSessionPage(q:DemandReadInputs['taskSessionPage']) {
+    this.record(q.taskId);
+    const cte=`WITH sessions AS (SELECT s.value sessionId,MIN(r.time) firstSeenAt,MAX(r.time) lastSeenAt,MAX(json_extract(r.data,'$.executionDriver')='dsh') native,COUNT(DISTINCT r.run_id) runCount FROM runs r,json_each(json_extract(r.data,'$.sessionIds')) s WHERE r.task_id=? AND s.value<>'' GROUP BY s.value)`;
+    const total=Number(this.db.prepare(`${cte} SELECT count(*) n FROM sessions`).get(q.taskId)?.n??0),b=bounds(q);
+    b.page=Math.min(b.page,Math.max(0,Math.ceil(total/b.pageSize)-1));
+    const rows=this.db.prepare(`${cte} SELECT s.*,(SELECT run_id FROM runs r WHERE r.task_id=? AND EXISTS(SELECT 1 FROM json_each(json_extract(r.data,'$.sessionIds')) x WHERE x.value=s.sessionId) ORDER BY r.time DESC,r.run_id LIMIT 1) latestRunId FROM sessions s ORDER BY firstSeenAt,sessionId LIMIT ? OFFSET ?`).all(q.taskId,q.taskId,b.pageSize,b.page*b.pageSize);
+    return this.envelope(rows.map(row=>({nodeId:this.sources.nodeId,sessionId:String(row.sessionId),firstSeenAt:row.firstSeenAt?String(row.firstSeenAt):null,lastSeenAt:row.lastSeenAt?String(row.lastSeenAt):null,native:!!row.native,source:false,runCount:Number(row.runCount),latestRunId:row.latestRunId?String(row.latestRunId):null,latestRunState:row.latestRunId?this.runHeader(this.record(q.taskId,String(row.latestRunId))).state:null,reportCount:0})),total,b);
+  }
   private graphPage(q:DemandReadInputs['taskGraphPage']){
     let cte='',where='1';const args:SQLInputValue[]=[];
     if(q.runId){const run=this.db.prepare('SELECT task_id FROM runs WHERE run_id=?').get(q.runId);if(!run)throw new TaskError('NOT_FOUND','Local execution unavailable');
@@ -293,12 +300,13 @@ export class ExecutorDemandReads {
           matchedByStatus=Object.fromEntries(statusNames.map(status=>[status,status===column.status?total:0]));
           return [column.status,this.taskPage({...q,status:column.status,page:column.page,pageSize:q.pageSize??5},{...columnsCounts,matchedTotal:total,matchedByStatus})];}));
         return {columns,counts,revision:this.revision(),sampledAt:new Date().toISOString(),viewContext:this.context(),nodes:[]};}
+      case 'taskSessionPage':return this.taskSessionPage(input as DemandReadInputs['taskSessionPage']);
       case 'taskHistoryPage':{const q=input as DemandReadInputs['taskHistoryPage'];this.record(q.taskId);return this.runPage(q);}
       case 'executionPage':return this.runPage(input as DemandReadInputs['executionPage']);
       case 'reportListPage':return this.reportPage(input as DemandReadInputs['reportListPage']);
       case 'taskDetail':{const q=input as DemandReadInputs['taskDetail'],row=this.record(q.taskId),exact=this.exact(row);
         const sessionIds=this.db.prepare("SELECT DISTINCT s.value FROM runs r,json_each(json_extract(r.data,'$.sessionIds')) s WHERE r.task_id=? ORDER BY s.value").all(q.taskId).map(value=>String(value.value));
-        return {task:{...this.card(row),sessionIds,description:exact.description,artifact:'本机执行结果',recommendation:[],candidateChecks:[]},runs:this.runPage({taskId:q.taskId,pageSize:5}),reports:this.reportPage({taskId:q.taskId}),childAttention:this.envelope([],0,{})};}
+        return {sessions:this.taskSessionPage(q),task:{...this.card(row),sessionIds,description:exact.description,artifact:'本机执行结果',recommendation:[],candidateChecks:[]},runs:this.runPage({taskId:q.taskId,pageSize:5}),reports:this.reportPage({taskId:q.taskId}),childAttention:this.envelope([],0,{})};}
       case 'taskRunDetail':return this.runDetail(input as DemandReadInputs['taskRunDetail']);
       case 'taskReportDetail':{const q=input as DemandReadInputs['taskReportDetail'],cached=this.db.prepare('SELECT p.data,p.source,p.run_id FROM reports p JOIN runs r ON r.run_id=p.run_id AND r.source=p.source WHERE p.id=? AND p.task_id=?').get(q.reportId,q.taskId);if(!cached||q.runId&&cached.run_id!==q.runId)throw new TaskError('NOT_FOUND','Local report unavailable');
         const header=JSON.parse(String(cached.data)),row=this.record(q.taskId,String(cached.run_id));

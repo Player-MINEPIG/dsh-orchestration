@@ -2957,7 +2957,7 @@ h(
       "scheduleOptions",
       "createScheduledPlan",
       "controlScheduledPlan",
-      "readBootstrap", "executorClaimsPage", "taskBoard", "taskPage", "taskDetail", "taskHistoryPage", "taskRunDetail", "taskReportDetail", "taskGraphPage", "taskAttentionGroupPage", "taskAttentionPage", "taskSessionAccess",
+      "readBootstrap", "executorClaimsPage", "taskBoard", "taskPage", "taskDetail", "taskHistoryPage", "taskSessionPage", "taskRunDetail", "taskReportDetail", "taskGraphPage", "taskAttentionGroupPage", "taskAttentionPage", "taskSessionAccess",
       "projectListPage", "projectDetail", "projectCreateOptions", "scheduleListPage", "scheduleDetail", "scheduleHistoryPage", "executionPage", "reportListPage", "projectResourcesPage",
       "workflowListPage", "workflowDetail", "workflowRunPage", "workflowRunDetail", "workflowStepDetail", "sessionTaskPage", "sessionTaskDetail",
       "projectPage",
@@ -3139,6 +3139,33 @@ h(
       await openSession(input.sessionId);
       return {opened:true};
     }
+    async function openTaskTimeline(input, invoke, openTimeline, beginTimeline) {
+      const signal = beginTimeline(input.requestId);
+      const access = await invoke("taskSessionAccess", {view: input?.view === "executor" ? "executor" : "planner", taskId: input.taskId, nodeId: input.nodeId, sessionId: input.sessionId});
+      if (access?.allowed !== true) throw Error("此会话不在当前任务的来源或本机执行记录中，请刷新后重试。");
+      if (signal.aborted) throw Error("时间线导航已取消，请重新打开。");
+      return openTimeline(input, signal);
+    }
+    function waitForTimelineSession(sidebar, sessionId, signal, timeoutMs = 10000) {
+      return new Promise((resolve, reject) => {
+        let off = () => {}, settled = false;
+        const finish = error => {if (settled) return; settled = true; clearTimeout(timer); off(); signal.removeEventListener("abort", cancel); error ? reject(error) : resolve();};
+        const cancel = () => finish(new Error("时间线导航已取消，请重新打开。"));
+        const check = () => {if (sidebar.mounted.getSnapshot() === sessionId) finish();};
+        const timer = setTimeout(() => finish(new Error("会话尚未就绪，请返回任务重试打开官方时间线。")), timeoutMs);
+        signal.addEventListener("abort", cancel, {once: true});
+        if (signal.aborted) {cancel(); return;}
+        off = sidebar.mounted.subscribe(check);
+        if (settled) off(); else check();
+      });
+    }
+    function TaskTimelineReturn({ source, mounted, onReturn }) {
+      const target = React.useSyncExternalStore(source.subscribe, source.getSnapshot, source.getSnapshot);
+      const session = React.useSyncExternalStore(mounted.subscribe, mounted.getSnapshot, mounted.getSnapshot);
+      if (!target || session !== target.sessionId) return null;
+      return h("div", {"data-task-timeline-return": "", style: {position: "fixed", left: 18, bottom: 18, zIndex: 1002}},
+        h("button", {type: "button", onClick: () => onReturn(target), style: {font: "13px/1.5 -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif", minHeight: 44, padding: "10px 16px", borderRadius: 8, border: "1px solid var(--task-line,#888)", background: "var(--task-panel,Canvas)", color: "var(--task-text,CanvasText)", cursor: "pointer"}}, "返回任务与项目"));
+    }
     function watchTaskPanelVisibility(element, onChange) {
       let previous;
       const update = () => {
@@ -3245,7 +3272,7 @@ h(
           if (
             event.source !== frame.current?.contentWindow ||
             event.data?.channel !== "dsh-project-runtime" ||
-            !projectMethods.includes(event.data.method) && !["projectDirectoryList", "projectDirectoryPick", "projectOpenSettings", "projectOpenModels", "projectOpenTaskSession", "projectOpenStewardTopic"].includes(event.data.method) ||
+            !projectMethods.includes(event.data.method) && !["projectDirectoryList", "projectDirectoryPick", "projectOpenSettings", "projectOpenModels", "projectOpenTaskSession", "projectOpenTaskTimeline", "projectCancelTaskTimeline", "projectOpenStewardTopic"].includes(event.data.method) ||
             ["projectPage", "workflowPage"].includes(event.data.method)
           )
             return;
@@ -3257,6 +3284,8 @@ h(
               : method === "projectOpenSettings" ? directoryApi.openSettings()
               : method === "projectOpenModels" ? directoryApi.openModels()
               : method === "projectOpenStewardTopic" ? await invoke("stewardSourceSession",input.topic).then(value=>directoryApi.openSession(value.binding.sessionId))
+              : method === "projectOpenTaskTimeline" ? await openTaskTimeline(input,invoke,directoryApi.openTimeline,directoryApi.beginTimeline)
+              : method === "projectCancelTaskTimeline" ? directoryApi.cancelTimeline(input.requestId)
               : method === "projectOpenTaskSession" ? await openTaskSession(input,invoke,directoryApi.openSession)
               : await invoke(method, input);
             source.postMessage(
@@ -3292,7 +3321,7 @@ h(
               {
                 channel: "dsh-project-runtime",
                 id,
-                error: code === "WORKFLOW_UNBOUND" ? "执行前请选择执行方式（Agent 或程序）并绑定工作区："+(failure.details?.detail||"存在未绑定步骤") : code === "WORKFLOW_SCOPE" ? "任务权限未覆盖工作流所需范围，请由项目所有者核对授权："+(failure.details?.detail||"缺少设备、工作区或工具授权") : messages[code] || (method === "projectOpenTaskSession" && error?.message) || (/^projectDirectory/.test(method) && error?.message) || (/workflow/i.test(method) && error?.message) || "无法读取或操作项目服务，请检查连接后重试。",
+                error: code === "WORKFLOW_UNBOUND" ? "执行前请选择执行方式（Agent 或程序）并绑定工作区："+(failure.details?.detail||"存在未绑定步骤") : code === "WORKFLOW_SCOPE" ? "任务权限未覆盖工作流所需范围，请由项目所有者核对授权："+(failure.details?.detail||"缺少设备、工作区或工具授权") : messages[code] || (["projectOpenTaskSession", "projectOpenTaskTimeline"].includes(method) && error?.message) || (/^projectDirectory/.test(method) && error?.message) || (/workflow/i.test(method) && error?.message) || "无法读取或操作项目服务，请检查连接后重试。",
                 errorCode: code,
                 errorDetails: /^projectDirectory/.test(method) ? failure?.details : undefined,
               },
@@ -3554,7 +3583,27 @@ h(
       const projectNavigation = new ProjectNavigation();
       const projectNativeClient = createProjectNativeClient({ React, Context: ClientContext, modules: ctx.modules });
       const stewardNativeClient = createStewardNativeClient({ React, Context: ClientContext, modules: ctx.modules, hostContext: ctx, createPortal });
+      let timelineOpening, timelineReturn = null;
+      const timelineReturnListeners = new Set();
+      const timelineReturnSource = {getSnapshot: () => timelineReturn, subscribe: listener => {timelineReturnListeners.add(listener); return () => timelineReturnListeners.delete(listener);}};
+      const setTimelineReturn = value => {timelineReturn = value; for (const listener of timelineReturnListeners) listener();};
+      ctx.effect(() => () => {timelineOpening?.abort.abort(); timelineReturnListeners.clear();}, "task timeline navigation");
       const projectDirectoryApi = {
+        beginTimeline: requestId => {timelineOpening?.abort.abort(); const abort = new AbortController(); timelineOpening = {requestId, abort}; return abort.signal;},
+        cancelTimeline: requestId => {if (timelineOpening?.requestId === requestId) timelineOpening.abort.abort(); return {cancelled: true};},
+        openTimeline: async (input, signal) => {
+          const sidebar = ctx.get("sidebarRight"), tabs = ctx.get("sidebarRightTabs"), workspace = ctx.get("uiWorkspace");
+          if (!sidebar?.mounted || !tabs?.get("timeline")) return {opened: false, message: "当前宿主未提供已启用的官方 Timeline。请在“插件 → 更多 → Timeline”检查；旧版宿主需先升级到支持此插件的版本。"};
+          if (!workspace) throw Error("DSH 会话导航服务尚未加载，请稍后重试。");
+          if (signal.aborted) throw Error("时间线导航已取消，请重新打开。");
+          await workspace.openSession(input.sessionId);
+          await waitForTimelineSession(sidebar, input.sessionId, signal);
+          if (signal.aborted || sidebar.mounted.getSnapshot() !== input.sessionId) throw Error("会话已切换，请重新打开时间线。");
+          if (!tabs.get("timeline")) return {opened: false, message: "官方 Timeline 已停用，请在插件中检查。"};
+          sidebar.openTab("timeline");
+          setTimelineReturn({taskId: input.taskId, sessionId: input.sessionId, view: input.view, ...(input.projectId ? {projectId: input.projectId} : {})});
+          return {opened: true};
+        },
         openSession: sessionId => {const service=ctx.get("uiWorkspace");if(!service)throw Error("DSH 会话导航服务尚未加载");return service.openSession(sessionId);},
         list: path => {const service=ctx.get("uiWorkspace");if(!service)throw Error("DSH 目录浏览服务尚未加载，请稍后重试");return service.listDirectory(path);},
         pick: () => {const service=ctx.get("uiWorkspace");if(!service)throw Error("DSH 目录选择服务尚未加载");return service.pickDirectory();},
@@ -3562,6 +3611,11 @@ h(
         openSettings: section => {ctx.get("layout")?.selectPanel("dsh-task-settings");if(section){let frames=60;const reveal=()=>{const node=document.getElementById(section);if(node)node.scrollIntoView({block:"start"});else if(--frames>0)requestAnimationFrame(reveal);};requestAnimationFrame(reveal);}return true;},
         openModels: () => openModels(ctx),
       };
+      ctx.inject(["sidebarRight"], scope => {
+        const mounted = scope.sidebarRight.mounted;
+        if (!mounted) return;
+        scope.effect(() => scope.slots.inject("shell.overlay", () => scope.slots.register({name: "shell.overlay", id: "task-timeline-return", inject: () => ({source: timelineReturnSource, mounted, onReturn: target => {setTimelineReturn(null); projectNavigation.go({kind: "task", taskId: target.taskId, view: target.view, ...(target.projectId ? {projectId: target.projectId} : {})}); scope.get("layout")?.selectPanel("dsh-task-projects");}})}, TaskTimelineReturn)), "task timeline return");
+      });
       ctx.effect(() => {
         const surface=new TaskSettingsSurface();
         const offMain = ctx.slots.inject("main", () => ctx.slots.register({ name: "main", key: "dsh-steward", inject: () => ({surface,kind:"steward"}) }, TaskSettingsPanel));

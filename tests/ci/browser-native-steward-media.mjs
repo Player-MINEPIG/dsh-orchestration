@@ -13,11 +13,11 @@ export async function testNativeStewardMedia(browser,{output}={}) {
   let lostAckProof=null,lostCommandId;
   let topicTitle='新开话题';const topic=async()=>{await native.getByRole('button',{name:/^本条话题：/}).click();await page.getByRole('option',{name:new RegExp('^'+topicTitle)}).click();};
   const open=async()=>{await page.goto(host.url);await page.waitForFunction(()=>!document.querySelector('[data-dsh-boot]'));const preview=page.getByRole('dialog',{name:'预览版说明',exact:true});if(await preview.count())await preview.getByRole('button',{name:'继续',exact:true}).click();await page.getByRole('button',{name:'管家',exact:true}).click();await editor.waitFor();await native.getByRole('button',{name:/选择模型/}).waitFor();};
-  const model=async name=>{await native.getByRole('button',{name:/选择模型/}).click();await page.getByRole('menuitem',{name:/^模型/}).click();await page.getByRole('menuitemradio',{name:new RegExp(name)}).click();};
+  const model=async name=>{await native.getByRole('button',{name:/选择模型/}).click();await page.getByRole('menuitem',{name:/^模型/}).click();const option=page.getByRole('menuitemradio',{name:new RegExp(name)});await option.click();await option.waitFor({state:'hidden'});await native.getByRole('button',{name:new RegExp('选择模型.*'+name)}).waitFor();};
   const file=(name,text)=>({name,mimeType:'text/plain',buffer:Buffer.from(text)});
   try {
     await open();const defaults=host.ctx.agentDefaultModel.currentSelection();await model('Chosen fixture');
-    await native.getByRole('button',{name:/选择模型/}).click();await page.getByRole('menuitem',{name:/^推理/}).click();await page.getByRole('menuitemradio',{name:/High fixture/}).click();
+    await native.getByRole('button',{name:/选择模型/}).click();await page.getByRole('menuitem',{name:/^推理/}).click();const effort=page.getByRole('menuitemradio',{name:/High fixture/});await effort.click();await effort.waitFor({state:'hidden'});
     const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=c.height=1;return c.toDataURL('image/png').split(',')[1];});
     await topic();await input.setInputFiles({name:'tiny.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});await input.setInputFiles(file('proof.txt','BROWSER_ADMITTED_FILE_BYTES'));await native.getByText('proof.txt',{exact:true}).waitFor();
     if(output)await page.screenshot({path:join(output,'native-media-previews.png'),fullPage:true});

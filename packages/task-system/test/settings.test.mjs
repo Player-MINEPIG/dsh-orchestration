@@ -199,6 +199,7 @@ test("browser companion registers the shared persistent task settings surface an
   const effects = [];
   const listeners = new Map();
   const ctx = {
+    inject() {},
     on(name, listener) {
       listeners.set(name, listener);
       return () => listeners.delete(name);

@@ -809,3 +809,27 @@ test('global Tasks navigation clears project scope and filters while Back preser
  await p.action('nav-back');assert.equal(vm.runInContext('state.view',p.context),'project-detail');
  await p.action('task','owned');assert.doesNotMatch(p.overlay(),/主列表呈现|收至执行详情|仅在所属执行中显示/);
 });
+
+
+test('project tasks keep a persistent entry and multi-session timelines return through the exact task and project',async()=>{
+ const p=page(),project={id:'timeline-project',title:'Timeline project',goal:'Keep session ownership',stage:'Active'},a={id:'timeline-a',project:project.id,title:'Task A',status:'done'},b={id:'timeline-b',project:project.id,title:'Task B',status:'running'};
+ const sessions=Array.from({length:24},(_,i)=>({nodeId:i===0?'other':'local',sessionId:'session-'+i,source:i===0,native:i!==1,runCount:1,latestRunId:'timeline-run-'+i,latestRunState:'succeeded',firstSeenAt:'2026-01-01T00:00:00Z'})),runs=sessions.map((row,i)=>({id:row.latestRunId,taskId:a.id,state:'succeeded',createdAt:row.firstSeenAt}));
+ await p.answer({value:{...snapshot,projects:[project],tasks:[a,b],runs,taskSessions:{[a.id]:sessions,[b.id]:[]}}});await p.action('projects');await p.action('project',project.id);
+ assert.match(p.content(),/data-action="task-timeline" data-id="timeline-a"/);assert.match(p.content(),/已完成 1 \/ 共 2 项任务/);
+ await p.action('task-timeline',a.id);assert.match(p.overlay(),/任务时间线 · 24 个会话/);assert.match(p.overlay(),/请在 other 的 DSH/);assert.match(p.overlay(),/外部载体/);assert.doesNotMatch(p.overlay(),/session-23/);
+ await p.action('task-sessions-page',JSON.stringify({id:a.id,delta:1}));assert.match(p.overlay(),/session-23/);assert.doesNotMatch(p.overlay().split('data-detail-group="process"')[0],/会话 session-0</);
+ await p.action('schedule-run','timeline-run-23');assert.match(p.overlay(),/本次执行结果/);await p.action('close');assert.match(p.overlay(),/任务时间线 · 24 个会话/);assert.match(p.overlay(),/session-23/);
+ await p.action('close');assert.match(p.content(),/Timeline project/);assert.equal(p.overlay(),'');await p.action('task-timeline',b.id);assert.match(p.overlay(),/尚无已关联的会话/);assert.doesNotMatch(p.overlay(),/session-23|任务时间线 · 24/);
+});
+test('a project task with one native session opens the official timeline directly and exposes disabled-plugin feedback',async()=>{
+ const p=page(),project={id:'single-project',title:'Project',goal:'Goal'},task={id:'single-task',project:project.id,title:'Single session task',status:'running'},ref={nodeId:'local',sessionId:'single-native',native:true,source:false,runCount:7};
+ await p.answer({value:{...snapshot,projects:[project],tasks:[task],taskSessions:{[task.id]:[ref]}}});await p.action('project',project.id);
+ const opened=p.action('task-timeline',task.id);await new Promise(resolve=>setImmediate(resolve));assert.equal(p.requests[0].method,'projectOpenTaskTimeline');assert.equal(p.requests[0].input.sessionId,ref.sessionId);assert.equal(p.requests[0].input.projectId,project.id);
+ await p.answer({value:{opened:false,message:'官方 Timeline 未启用'}});await opened;assert.match(p.overlay(),/官方 Timeline 未启用/);assert.match(p.overlay(),/此任务只有一个会话/);assert.doesNotMatch(p.overlay(),/任务时间线 · 1|已创建执行请求/);
+});
+
+test('a single external session never promises an official DSH timeline',async()=>{
+ const p=page(),t={id:'external-only',project:'unassigned',title:'External task',status:'done'};
+ await p.answer({value:{...snapshot,tasks:[t],taskSessions:{[t.id]:[{nodeId:'local',sessionId:'external-thread',native:false,source:false,runCount:1}]}}});await p.action('task',t.id);
+ assert.match(p.overlay(),/此会话不提供官方时间线/);assert.doesNotMatch(p.overlay(),/直接使用该会话的官方 Timeline|data-action="task-session-timeline"/);
+});

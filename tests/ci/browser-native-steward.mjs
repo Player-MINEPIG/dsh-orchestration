@@ -285,6 +285,9 @@ export async function testNativeSteward(browser, { output } = {}) {
     assert.equal(await target.inputValue(), 'auto');
     host.model.script.push('Admission completes after native window reset'); releaseWindowAdmission();
     await native.getByText('Admission completes after native window reset', { exact: true }).waitFor();
+    const windowMessage = host.ctx.taskSystem.steward.store.commandMessage('main', windowCommand);
+    await native.locator(`[data-message-id="${windowMessage.id}"] .steward-message-scope`).filter({ hasText: '本轮已回复' }).waitFor();
+    assert.equal(host.ctx.taskSystem.steward.store.commandMessage('main', windowCommand).state.kind, 'completed');
     assert.equal(calls.filter(call => call.text === 'HELD_WHILE_WINDOW_RESET').length, 1);
     assert.equal(await editor.innerText(), 'Draft survives bounded native window reconnect');
     await page.unroute('**/api/taskPluginSettings/stewardSend');

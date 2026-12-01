@@ -62,7 +62,12 @@ export type ReportDetail = ReportHeader & { body: string; workflowOutputs: NonNu
 export interface AttentionGroup {parentRunId:string;taskId:string|null;count:number;createdAt:string|null}
 export type AttentionGroups = PageResult<AttentionGroup> & {totalAttention:number;unbound:number};
 export type AttentionRow = LegacyTask["childAttention"][number];
+export interface TaskSession {
+  nodeId: string; sessionId: string; firstSeenAt: string | null; lastSeenAt: string | null;
+  source: boolean; native: boolean; runCount: number; latestRunId: string | null; latestRunState: string | null; reportCount: number;
+}
 export interface TaskDetail {
+  sessions: PageResult<TaskSession>;
   canCollapseInCoordinator?: boolean;
   task: TaskCard & Pick<LegacyTask, "description" | "artifact" | "recommendation" | "candidateChecks">;
   runs: PageResult<RunHeader>; reports: PageResult<ReportHeader>; childAttention: PageResult<AttentionRow>;
@@ -106,6 +111,7 @@ export interface DemandReadInputs {
   taskPage: TaskQuery & PageInput;
   taskDetail: TaskId;
   taskHistoryPage: TaskId & PageInput;
+  taskSessionPage: TaskId & PageInput;
   taskRunDetail: TaskId & { runId: string };
   taskReportDetail: TaskId & { runId?: string; reportId: string };
   taskAttentionGroupPage: TaskId & PageInput;
@@ -135,6 +141,7 @@ export interface DemandReadOutputs {
   taskPage: TaskPage;
   taskDetail: TaskDetail;
   taskHistoryPage: PageResult<RunHeader>;
+  taskSessionPage: PageResult<TaskSession>;
   taskRunDetail: RunDetail;
   taskReportDetail: ReportDetail;
   taskAttentionGroupPage: AttentionGroups;
@@ -158,7 +165,7 @@ export interface DemandReadOutputs {
   sessionTaskPage: SessionTaskPage;
 }
 export const demandReadMethods = [
-  "readBootstrap", "executorClaimsPage", "taskBoard", "taskPage", "taskDetail", "taskHistoryPage", "taskRunDetail", "taskReportDetail",
+  "readBootstrap", "executorClaimsPage", "taskBoard", "taskPage", "taskDetail", "taskHistoryPage", "taskSessionPage", "taskRunDetail", "taskReportDetail",
   "taskAttentionGroupPage", "taskAttentionPage", "taskGraphPage", "taskSessionAccess", "projectListPage", "projectDetail", "projectCreateOptions",
   "projectResourcesPage", "scheduleListPage", "scheduleDetail", "scheduleHistoryPage", "executionPage", "reportListPage",
   "workflowListPage", "workflowDetail", "workflowRunPage", "workflowRunDetail", "workflowStepDetail", "sessionTaskPage",

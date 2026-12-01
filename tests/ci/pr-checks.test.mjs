@@ -77,3 +77,8 @@ test('selected native checks receive the exact prepared runtime; lightweight che
     rmSync(root,{recursive:true,force:true});
   }
 });
+
+test('project and settings changes keep task session timeline browser coverage selected',()=>{
+ for(const path of ['packages/task-system/src/project-page.html','packages/task-system/src/settings-client.js'])assert.ok(selectBrowserGroups([path]).includes('task session timelines'));
+ assert.deepEqual(selectChecks(['tests/ci/browser-task-timelines.mjs']),{build:true,suites:['browser','ui']});
+});
