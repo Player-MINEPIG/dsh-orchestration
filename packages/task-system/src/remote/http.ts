@@ -17,6 +17,39 @@ export function assertEndpoint(endpoint: string, allowLoopbackHttp = false): URL
   insist(url.protocol === 'https:' || (allowLoopbackHttp && url.protocol === 'http:' && ['127.0.0.1','[::1]'].includes(url.hostname)), 'TLS_REQUIRED', 403)
   return url
 }
+export interface SignedLoopbackListener { port: number; host: string }
+export async function startSignedLoopbackCarrier(gateway: RemoteGateway, options: SignedLoopbackListener & { routePath: string; maxBodyBytes?: number; maxResponseBytes?: number }): Promise<{ server: Server; close(): Promise<void> }> {
+  insist(gateway.authMode === 'ed25519', 'AUTH_MODE_MISMATCH')
+  insist(Number.isSafeInteger(options.port) && options.port >= 1 && options.port <= 65535, 'INVALID_NETWORK_PORT')
+  const origin = new URL(`https://${options.host}`)
+  insist(origin.host === options.host && origin.pathname === '/' && !origin.username && !origin.password && !origin.search && !origin.hash, 'INVALID_INGRESS_HOST')
+  insist(/^\/[A-Za-z0-9/_-]+$/.test(options.routePath), 'INVALID_ROUTE')
+  const handler = httpHandler(gateway, { ...options, allowLoopbackHttp: true })
+  const server = createServer((req, res) => {
+    if (req.headers.host !== options.host || req.rawHeaders.filter((_, index) => index % 2 === 0).filter(name => name.toLowerCase() === 'host').length !== 1 || req.headers.origin !== undefined) {
+      res.writeHead(403, { 'cache-control': 'no-store' }); res.end(); return
+    }
+    if (req.url !== options.routePath) { res.writeHead(404, { 'cache-control': 'no-store' }); res.end(); return }
+    void handler(req, res)
+  })
+  return await listenCarrier(server, { address: '127.0.0.1', port: options.port })
+}
+async function listenCarrier(server: Server, endpoint: { address: string; port: number }, bodyTimeoutMs = 30000): Promise<{ server: Server; close(): Promise<void> }> {
+  server.requestTimeout = bodyTimeoutMs
+  server.headersTimeout = Math.min(10000, bodyTimeoutMs)
+  server.keepAliveTimeout = 1000
+  let closed: Promise<void> | undefined
+  const close = (): Promise<void> => closed ??= new Promise(resolve => { server.close(() => resolve()); server.closeAllConnections() })
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const fail = (error: Error): void => reject(error)
+      server.once('error', fail)
+      server.listen({ host: endpoint.address, port: endpoint.port, ipv6Only: true }, () => { server.removeListener('error', fail); resolve() })
+    })
+  } catch (error) { await close(); throw error }
+  return { server, close }
+}
+
 /** Request adapter shared by the existing host carrier and explicit network carrier. */
 export function httpHandler(gateway: RemoteGateway, options: { maxBodyBytes?: number; maxResponseBytes?: number; bodyTimeoutMs?: number; allowLoopbackHttp?: boolean; trustedNetwork?: TrustedNetworkPolicy } = {}): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
   const max = byteLimit(options.maxBodyBytes,DEFAULT_MAX_BODY_BYTES)
@@ -70,17 +103,5 @@ export async function startTrustedNetworkCarrier(gateway: RemoteGateway, options
     if (req.url !== options.routePath) { res.writeHead(404,{ 'content-type': 'application/json','cache-control': 'no-store' }); res.end('{"error":"NOT_FOUND"}'); return }
     void handler(req,res)
   })
-  server.requestTimeout = options.bodyTimeoutMs ?? 30000
-  server.headersTimeout = Math.min(10000,server.requestTimeout)
-  server.keepAliveTimeout = 1000
-  let closed: Promise<void> | undefined
-  const close = (): Promise<void> => closed ??= new Promise(resolve => { server.close(() => resolve()); server.closeAllConnections() })
-  try {
-    await new Promise<void>((resolve,reject) => {
-      const fail = (error: Error): void => reject(error)
-      server.once('error',fail)
-      server.listen({ host: policy.listen.address,port: policy.listen.port,ipv6Only: true },() => { server.removeListener('error',fail); resolve() })
-    })
-  } catch (error) { await close(); throw error }
-  return { server,close }
+  return await listenCarrier(server, policy.listen, options.bodyTimeoutMs)
 }

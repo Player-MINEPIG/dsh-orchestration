@@ -176,6 +176,29 @@ test("remote read-only projection strips URL user info, query and fragment, and 
   );
 });
 
+test("central steward link uses only the explicit safe HTTPS panel URL", async () => {
+  const config = { role: "executor", nodeId: "test", databasePath: "/tmp/tasks.sqlite", keepAlive: false, maintenanceIntervalMs: 1000, leaseTtlMs: 60000 };
+  const task = { config, ledger: { schedulerIdentity: () => "scheduler" } };
+  const remote = Object.assign(Object.create(RemoteExecutionService.prototype), {
+    active: false,
+    config: { role: "executor", nodeId: "test", pollIntervalMs: 0, concurrency: 1,
+      coordinator: { endpoint: "https://transport.invalid/commands" } },
+  });
+  const settings = Object.assign(Object.create(TaskPluginSettings.prototype), {
+    ctx: { get: name => ({ taskSystem: task, remoteExecution: remote })[name] },
+  });
+  for (const panelUrl of [undefined, "http://central.invalid/", "https://user:secret@central.invalid/", "https://central.invalid/?token=secret", "https://central.invalid/#secret", "javascript:alert(1)", "invalid"]) {
+    remote.config.coordinator.panelUrl = panelUrl;
+    const snapshot = await settings.describe();
+    assert.equal(snapshot.coordinatorPanelUrl, null, String(panelUrl));
+    assert.equal(snapshot.remote.endpoint, "https://transport.invalid/commands");
+    assert.equal(remote.config.coordinator.panelUrl, panelUrl, "Reading the link preserves configured values");
+    assert.ok(!JSON.stringify(snapshot).includes("secret"));
+  }
+  remote.config.coordinator.panelUrl = "https://central.invalid/steward";
+  assert.equal((await settings.describe()).coordinatorPanelUrl, "https://central.invalid/steward");
+});
+
 test("browser companion registers the shared persistent task settings surface and installed task center", async () => {
   class Model {
     constructor() {}

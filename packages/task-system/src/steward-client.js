@@ -137,11 +137,12 @@ function createStewardClient(React) {
           h("button",{type:"submit",disabled:disabled||!correctionId||!excerpt.trim()||excerpt.length>2000||!current.text.includes(excerpt)||!question.trim()},"移交所选资料并请复核"))),
       notice&&h("p",{role:uncertain?"alert":"status"},notice),uncertain&&h("button",{type:"button",disabled:working,onClick:()=>void perform()},"重试同一纠正操作"),h("button",{type:"button",disabled:working,onClick:()=>void load()},"刷新纠正状态"));
   }
-  function StewardPanel({ visible = true, invoke, openSession = () => {}, openTask = () => {}, openSettings = () => {}, conversationId = "main", demoLabel, nativeClient, renderSlot, SessionProvider }) {
+  function StewardPanel({ visible = true, invoke, readCoordinatorPanelUrl, openSession = () => {}, openTask = () => {}, openSettings = () => {}, conversationId = "main", demoLabel, nativeClient, renderSlot, SessionProvider }) {
     const [snapshot, setSnapshot] = React.useState(null), [text, setText] = React.useState("");
     const [selected, setSelected] = React.useState("auto"), [reply, setReply] = React.useState(null), [selectedRecipient,setSelectedRecipient]=React.useState(null);
     const [busy, setBusy] = React.useState(false), [error, setError] = React.useState("");
     const [refreshError, setRefreshError] = React.useState("");
+    const [coordinatorPanelUrl, setCoordinatorPanelUrl] = React.useState(null);
     const [nativeStatus, setNativeStatus] = React.useState("");
     const nativeHandle = React.useRef(null);
     const [progress,setProgress]=React.useState({identity:'',values:{}}),[progressRecord,setProgressRecord]=React.useState(null);
@@ -234,7 +235,7 @@ function createStewardClient(React) {
       initialized.current = false;
       current.current = null; appendCursor.current = 0;
       let stopped = false, timer, waiting, plannerRequired = false;
-      setRefreshError("");
+      setRefreshError(""); setCoordinatorPanelUrl(null);
       async function refresh() {
         const known = current.current;
         waiting = !known ? setTimeout(() => {
@@ -246,18 +247,25 @@ function createStewardClient(React) {
           if (!stopped) { accept(value, known ? "append" : "latest"); setRefreshError(""); }
         }
         catch (failure) {
+          clearTimeout(waiting);
           plannerRequired = failure.details?.reason === "PLANNER_REQUIRED";
           if (!stopped) setRefreshError(plannerRequired
             ? "本机未提供中央规划服务，管家对话保存在中央节点。请在浏览器打开中央节点的 DSH 页面，再点击侧栏“管家”；本机仍可使用普通会话与执行任务。"
             : ["FORBIDDEN", "UNAUTHORIZED"].includes(failure.details?.reason)
               ? `无法访问管家，请核对当前登录身份与访问权限：${failureText(failure)}`
               : `管家暂时无法读取，正在自动重连：${failureText(failure)}`);
+          if (plannerRequired && readCoordinatorPanelUrl) {
+            try {
+              const url = await readCoordinatorPanelUrl();
+              if (!stopped) setCoordinatorPanelUrl(url);
+            } catch {}
+          }
         }
         finally { clearTimeout(waiting); if (!stopped && !plannerRequired) timer = setTimeout(refresh, 1500); }
       }
       void refresh();
       return () => { stopped = true; alive.current = false; clearTimeout(timer); clearTimeout(waiting); };
-    }, [conversationId, invoke]);
+    }, [conversationId, invoke, readCoordinatorPanelUrl]);
     React.useEffect(() => {
       if (!pendingKey) return;
       let restored = [];
@@ -470,6 +478,8 @@ function createStewardClient(React) {
         h('h1', { style: { fontSize: 22, marginTop: 0 } }, '管家'),
         refreshError ? h(React.Fragment, null,
           h('p', { role: 'alert' }, refreshError),
+          coordinatorPanelUrl && h('p', null, h('a', { href: coordinatorPanelUrl, target: '_blank', rel: 'noopener noreferrer', className: 'steward-settings-button' }, '打开中央管家')),
+          coordinatorPanelUrl && h('p', null, '将在新标签页打开中央节点；请使用你的用户身份登录。'),
           h('button', { type: 'button', className: 'steward-settings-button', onClick: () => window.location.reload() }, '重新加载页面'))
           : h('p', { role: 'status' }, '正在恢复管家…')));
     return h("section", { className: `steward${nativeClient ? " steward-native" : ""}`, "aria-label": "管家对话" },
