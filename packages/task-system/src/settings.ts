@@ -145,6 +145,7 @@ function workspaceTitle(...values: unknown[]): string {
 }
 const ReadonlySettings = z.object({
   schedulerId: z.string(),
+  coordinatorPanelUrl: z.string().url().nullable().default(null),
   defaultWorkspaceId: z.string().nullable(),
   sessionDecisionEnabled: z.boolean(),
   planningDecisionEnabled: z.boolean(),
@@ -1245,6 +1246,15 @@ export class TaskPluginSettings extends TypertRemoteService {
     const remote = this.ctx.get("remoteExecution") as
       | RemoteExecutionService
       | undefined;
+    let coordinatorPanelUrl: string | null = null;
+    const configuredPanelUrl = remote?.coordinatorPanelUrl();
+    if (configuredPanelUrl) {
+      try {
+        const url = new URL(configuredPanelUrl);
+        if (url.protocol === "https:" && !url.username && !url.password && !url.search && !url.hash)
+          coordinatorPanelUrl = url.href;
+      } catch {}
+    }
     const config = task.config;
     const profile = this.ctx.get("profileContext") as
       | {
@@ -1261,6 +1271,7 @@ export class TaskPluginSettings extends TypertRemoteService {
     // Construct the allowlist explicitly. Never serialize a Config or Loader row.
     return ReadonlySettings.parse({
       schedulerId: task.ledger.schedulerIdentity(),
+      coordinatorPanelUrl,
       defaultWorkspaceId: config.defaultWorkspaceId ?? null,
       sessionDecisionEnabled: config.sessionDecisionEnabled ?? false,
       planningDecisionEnabled: config.planningDecisionEnabled ?? true,

@@ -16,6 +16,9 @@ export async function testNativeSteward(browser, { output } = {}) {
   page.on('console', message => { if (message.type() === 'error') console.log('BROWSER', message.text()); });
   page.on('request', request => { if(request.url().includes('/api/taskPluginSettings/sessionTaskPage'))taskQueries.push(request.postDataJSON()?.payload?.args?.input?.sessionId); if(request.url().includes('/api/dsh-memory-manager/query'))memoryQueries.push(new URL(request.url()).searchParams.get('sessionId')); if (request.url().includes('/api/taskPluginSettings/stewardSend')) calls.push(request.postDataJSON()?.payload?.args?.input); });
   const settings = host.ctx.taskPluginSettings, reconcile = settings.stewardReconcile;
+  const describe = settings.describe;
+  let configuredPanelUrl = null;
+  settings.describe = async function() { return { ...(await describe.call(this)), coordinatorPanelUrl: configuredPanelUrl }; };
   let startupFailure = 'pending', startupReads = 0, releaseStartup;
   const heldStartup = new Promise(resolve => { releaseStartup = resolve; });
   settings.stewardReconcile = function(input) {
@@ -52,9 +55,22 @@ export async function testNativeSteward(browser, { output } = {}) {
     assert.equal(startupReads, deniedReads, 'An executor role rejection waits for an explicit reconnect');
     assert.equal(calls.length, 0, 'Startup recovery never sends a user request');
     if (output) await page.screenshot({ path: join(output, 'native-steward-executor-startup.png'), fullPage: true });
+    assert.equal(await startup.getByRole('link', { name: '打开中央管家', exact: true }).count(), 0, 'An unconfigured executor retains manual central-node guidance');
+    configuredPanelUrl = 'https://central.invalid/steward';
+    await reloadSteward();
+    const centralLink = startup.getByRole('link', { name: '打开中央管家', exact: true });
+    await centralLink.waitFor();
+    assert.equal(await centralLink.getAttribute('href'), configuredPanelUrl);
+    assert.equal(await centralLink.getAttribute('target'), '_blank');
+    assert.equal(await centralLink.getAttribute('rel'), 'noopener noreferrer');
+    await startup.getByText('将在新标签页打开中央节点；请使用你的用户身份登录。', { exact: true }).waitFor();
+    assert.equal(calls.length, 0, 'Showing the central entry does not send a steward request');
+    if (output) await page.screenshot({ path: join(output, 'native-steward-executor-central-link.png'), fullPage: true });
     startupFailure = 'permission';
     await reloadSteward();
     await startup.getByRole('alert').filter({ hasText: '无法访问管家，请核对当前登录身份与访问权限：Synthetic access denied' }).waitFor();
+    assert.equal(await startup.getByRole('link', { name: '打开中央管家', exact: true }).count(), 0, 'Access failures do not expose a stale executor entry');
+    settings.describe = describe;
     startupFailure = 'temporary';
     await reloadSteward();
     await startup.getByRole('alert').filter({ hasText: '管家暂时无法读取，正在自动重连：Synthetic startup unavailable' }).waitFor();

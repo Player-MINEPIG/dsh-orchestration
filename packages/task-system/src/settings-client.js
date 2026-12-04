@@ -3580,6 +3580,7 @@ h(
           ...(input === undefined ? [] : [input]),
         );
       };
+      const readCoordinatorPanelUrl = async () => (await readRemote(ctx, "describe", descriptor.result.create())).coordinatorPanelUrl ?? null;
       const projectNavigation = new ProjectNavigation();
       const projectNativeClient = createProjectNativeClient({ React, Context: ClientContext, modules: ctx.modules, config: ctx.get("config") });
       const stewardNativeClient = createStewardNativeClient({ React, Context: ClientContext, modules: ctx.modules, hostContext: ctx, createPortal });
@@ -3619,7 +3620,7 @@ h(
       ctx.effect(() => {
         const surface=new TaskSettingsSurface();
         const offMain = ctx.slots.inject("main", () => ctx.slots.register({ name: "main", key: "dsh-steward", inject: () => ({surface,kind:"steward"}) }, TaskSettingsPanel));
-        const offPortal=ctx.slots.inject("shell.overlay",()=>ctx.slots.register({name:"shell.overlay",id:"steward-surface",children:{"steward.session.shell":{kind:"single",scope:"session"}},inject:()=>({surface,invoke,openSession:projectDirectoryApi.openSession,openTask:projectDirectoryApi.openTask,openSettings:projectDirectoryApi.openSettings,nativeClient:stewardNativeClient})},StewardPanelPortal));
+        const offPortal=ctx.slots.inject("shell.overlay",()=>ctx.slots.register({name:"shell.overlay",id:"steward-surface",children:{"steward.session.shell":{kind:"single",scope:"session"}},inject:()=>({surface,invoke,readCoordinatorPanelUrl,openSession:projectDirectoryApi.openSession,openTask:projectDirectoryApi.openTask,openSettings:projectDirectoryApi.openSettings,nativeClient:stewardNativeClient})},StewardPanelPortal));
         const offNav = ctx.slots.inject("sidebar.panellist", () => ctx.slots.register({ name: "sidebar.panellist", id: "dsh-steward", order: 19, label: () => "管家" }, ProjectIcon));
         return () => { offNav(); offPortal(); offMain(); };
       }, "steward conversation");
