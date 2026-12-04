@@ -1,0 +1,26 @@
+[Unit]
+Description=DSH same-origin browser entry
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+RuntimeDirectory=dsh-web-origin
+BindReadOnlyPaths=/home/ubuntu/.local/opt/node-v24.22.0-linux-x64/bin/node:/run/dsh-web-origin/node
+ExecStart=/usr/bin/env /run/dsh-web-origin/node /usr/local/libexec/dsh-web-origin.mjs /etc/dsh-web-origin/config.json
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+CapabilityBoundingSet=
+UMask=0077
+LimitCORE=0
+StandardOutput=null
+StandardError=null
+
+[Install]
+WantedBy=multi-user.target
