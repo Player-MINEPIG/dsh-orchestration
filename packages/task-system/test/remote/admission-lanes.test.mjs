@@ -11,7 +11,8 @@ const keys = generateKeyPairSync('ed25519');
 const peer = { keyId: 'lanes', nodeId: 'worker', audience: 'central', publicKey: keys.publicKey, operations: ['submit', 'listWork', 'projectCollaborate'], workspaces: ['workspace'], capabilities: [] };
 const owner = { input: { action: 'project-session', request: { kind: 'exchange', input: {} } } };
 function envelope(sequence, commandId, operation = 'listWork', payload = {}, overrides = {}) {
-  return signEnvelope({ version: 1, keyId: peer.keyId, nodeId: peer.nodeId, audience: peer.audience, sequence, commandId, nonce: `nonce-${commandId}-${sequence}`, issuedAt: Date.now(), expiresAt: Date.now() + 60000, operation, payload, ...overrides }, keys.privateKey);
+  const now = Date.now();
+  return signEnvelope({ version: 1, keyId: peer.keyId, nodeId: peer.nodeId, audience: peer.audience, sequence, commandId, nonce: `nonce-${commandId}-${sequence}`, issuedAt: now, expiresAt: now + 60000, operation, payload, ...overrides }, keys.privateKey);
 }
 function fixture(t, { file = ':memory:', collaborate = () => ({}), verifier = new IdentityVerifier({ audience: 'central', peers: [peer] }) } = {}) {
   const store = new RecoveryStore(file);
