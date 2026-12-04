@@ -1,0 +1,29 @@
+[Unit]
+Description=DSH AWS Cloudflare Tunnel connector
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/cloudflared-dsh/tunnel-token
+
+[Service]
+Type=notify
+TimeoutStartSec=30
+DynamicUser=yes
+LoadCredential=tunnel-token:/etc/cloudflared-dsh/tunnel-token
+ExecStart=/usr/bin/cloudflared --no-autoupdate tunnel run --token-file %d/tunnel-token
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+LimitCORE=0
+StandardOutput=null
+StandardError=null
+
+[Install]
+WantedBy=multi-user.target
