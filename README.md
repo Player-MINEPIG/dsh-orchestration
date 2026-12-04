@@ -66,6 +66,7 @@ Cancelling a run does not cancel other runs of the same task. Cancellation resou
 - [Requirement correspondence](docs/PARITY.md)
 - [Architecture comparison and validation limits](docs/architecture/README.md)
 - [DSH runtime integration and verification](docs/dsh-integration.md)
+- [Optional Cloudflare Tunnel Web and signed node access](docs/cloudflare-tunnel.md)
 - [Responsible-session task check-ins and transitions](docs/task-checkins.md)
 - [Open-source and awesome-list preparation](docs/AWESOME-CHECKLIST.md)
 

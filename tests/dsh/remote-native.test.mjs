@@ -11,6 +11,46 @@ import { RemoteGateway, RemoteClient, RemoteLedgerClient, RecoveryStore, Executo
 import { createNativeHarness } from './native-harness.mjs';
 import * as deepseekApiKey from '@deepseek-ai/dsh-llm-deepseek-api-key';
 import { createLaunchEnvironmentSnapshot } from '@deepseek-ai/dsh-launch-environment';
+import http from 'node:http';
+import * as remotePlugin from '../../packages/task-system/dist/remote/index.js';
+
+test('mounted signed loopback listener and executor execute and reconnect without repeating a native result', {timeout:20000}, async()=>{
+  const authority=await createNativeHarness({config:{role:'planner',nodeId:'planner'}});
+  const executor=await createNativeHarness({config:{role:'executor',nodeId:'worker'},script:[{name:'task_submit_result',args:{outcome:'success',summary:'Signed ingress fixture',reportTitle:'Fixture',reportBody:'Isolated native execution'}}]});
+  const before=process.env.DSH_CF_FIXTURE_SIGNING_KEY;
+  const keys=generateKeyPairSync('ed25519');
+  process.env.DSH_CF_FIXTURE_SIGNING_KEY=keys.privateKey.export({type:'pkcs8',format:'pem'});
+  let serverFiber,clientFiber;
+  const reservation=http.createServer();
+  await new Promise(resolve=>reservation.listen(0,'127.0.0.1',resolve));
+  const port=reservation.address().port;await new Promise(resolve=>reservation.close(resolve));
+  const ledger=authority.ledger;
+  const config=value=>{const parsed=remotePlugin.Config(value);parsed.executionLimits=parsed.executionLimits?.get?.()??parsed.executionLimits;return parsed;};
+  try {
+    ledger.registerWorkspace('workspace',{workspaceId:'workspace',nodeId:'worker',path:executor.dir,label:'Signed isolated fixture',state:'ready',createdAt:new Date().toISOString()});
+    ledger.registerNode('node',{nodeId:'worker',roles:['executor'],capabilities:['fixture'],workspaceIds:['workspace'],models:[{provider:'test-offline',model:'script',reasoningEfforts:[]}],enabled:true,lastSeenAt:new Date().toISOString()});
+    const serverConfig=config({role:'planner',nodeId:'planner',authMode:'ed25519',statePath:join(authority.dir,'signed.sqlite'),exposeHttp:true,routePath:'/commands',audience:'planner',signedLoopbackListener:{port,host:`127.0.0.1:${port}`},peers:[{keyId:'fixture',nodeId:'worker',publicKey:keys.publicKey.export({type:'spki',format:'pem'}),audience:'planner',operations:['listWork','claim','markRunning','bindSession','renew','submit','getRun','getAttempt','receipt','heartbeat','nodeStatus','executorIdentity','executionModelRequests','completeExecutionModels','executionDisposition','sessionMessages','reportAdmission','taskWait'],workspaces:['workspace'],capabilities:['fixture']}]});
+    const clientConfig=config({role:'executor',nodeId:'worker',authMode:'ed25519',statePath:join(executor.dir,'signed.sqlite'),exposeHttp:false,allowLoopbackHttp:true,audience:'planner',capabilities:['fixture'],workspaces:[{workspaceId:'workspace',nodeId:'worker',path:executor.dir,allowedRoot:executor.dir}],pollIntervalMs:0,coordinator:{authMode:'ed25519',endpoint:`http://127.0.0.1:${port}/commands`,audience:'planner',keyId:'fixture',privateKeyEnv:'DSH_CF_FIXTURE_SIGNING_KEY'}});
+    serverFiber=await authority.ctx.plugin(remotePlugin,serverConfig);await serverFiber.await();
+    clientFiber=await executor.ctx.plugin(remotePlugin,clientConfig);await clientFiber.await();
+    await executor.ctx.remoteExecution.heartbeatNow();
+    assert.equal(ledger.nodeStatuses()[0].state,'online');
+    const task=ledger.createTask('signed-task',{title:'Signed native fixture',workspaceId:'workspace',policy:{allowedNodeIds:['worker'],allowedWorkspaceIds:['workspace'],allowedTools:[]}}).value;
+    const run=ledger.createRun('signed-run',{taskId:task.taskId,route:{nodeId:'worker',workspaceId:'workspace',requiredCapabilities:['fixture'],provider:'test-offline',model:'script'}}).value;
+    const [result]=await executor.ctx.remoteExecution.nativeWorker.pollOnce(1);
+    assert.equal(result.status,'fulfilled');assert.equal(result.value.state,'acknowledged');
+    assert.equal(ledger.getRun(run.runId).state,'succeeded');assert.equal(executor.adapter.requests.length,1);
+    await clientFiber.dispose();clientFiber=undefined;await serverFiber.dispose();serverFiber=undefined;
+    serverFiber=await authority.ctx.plugin(remotePlugin,serverConfig);await serverFiber.await();
+    clientFiber=await executor.ctx.plugin(remotePlugin,clientConfig);await clientFiber.await();
+    await executor.ctx.remoteExecution.nativeWorker.recoverResults();
+    assert.deepEqual(await executor.ctx.remoteExecution.nativeWorker.pollOnce(1),[]);
+    assert.equal(executor.adapter.requests.length,1);assert.equal(ledger.history(task.taskId).reports.length,1);
+  } finally {
+    await clientFiber?.dispose();await serverFiber?.dispose();await executor.dispose();await authority.dispose();
+    if(before===undefined)delete process.env.DSH_CF_FIXTURE_SIGNING_KEY;else process.env.DSH_CF_FIXTURE_SIGNING_KEY=before;
+  }
+});
 
 for (const code of ['NO_ADAPTER', 'MISSING_CREDENTIAL', 'AUTH', 'TOKEN_SECRET_SENTINEL']) {
   test(`signed remote native ${code} returns a safe canonical code to authority without a result report or retry`, { timeout: 20000 }, async () => {

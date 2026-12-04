@@ -74,6 +74,7 @@ export interface ClientOptions {
   maxResponseBytes?: number;
   now?: () => number;
   fetch?: typeof fetch;
+  cloudflareAccess?: { origin: string; clientId: string; clientSecret: string };
 }
 /** Existing key material is injected by the host. This package never generates or saves credentials. */
 export class RemoteClient {
@@ -109,6 +110,7 @@ export class RemoteClient {
           !options.keyId &&
           !options.privateKey &&
           !options.fetch &&
+          !options.cloudflareAccess &&
           !options.allowLoopbackHttp,
         "AUTH_CONFIG_CONFLICT",
       );
@@ -132,6 +134,11 @@ export class RemoteClient {
         options.endpoint,
         options.allowLoopbackHttp,
       );
+      if (options.cloudflareAccess) {
+        insist(this.endpoint.protocol === "https:", "ACCESS_REQUIRES_HTTPS");
+        insist(options.cloudflareAccess.origin === this.endpoint.origin, "ACCESS_ORIGIN_DENIED");
+        insist([options.cloudflareAccess.clientId, options.cloudflareAccess.clientSecret].every(value => typeof value === "string" && value.length > 0 && value.length <= 4096 && !/[\r\n]/.test(value)), "INVALID_ACCESS_CREDENTIALS");
+      }
       this.transportFetch = options.fetch ?? fetch;
       this.authBinding = digest({
         authMode: "ed25519",
@@ -318,7 +325,10 @@ export class RemoteClient {
         try {
           const response = await this.transportFetch(this.endpoint, {
             method: "POST",
-            headers: { "content-type": "application/json" },
+            headers: { "content-type": "application/json", ...(this.options.cloudflareAccess ? {
+              "CF-Access-Client-Id": this.options.cloudflareAccess.clientId,
+              "CF-Access-Client-Secret": this.options.cloudflareAccess.clientSecret,
+            } : {}) },
             body,
             redirect: "error",
             credentials: "omit",

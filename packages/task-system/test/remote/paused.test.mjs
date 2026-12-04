@@ -5,6 +5,27 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {Context} from '@deepseek-ai/cordis'
 import * as remote from '../../dist/remote/index.js'
+import {generateKeyPairSync} from 'node:crypto'
+
+test('a saved signed listener can be disabled, paused and reopened without deleting its configuration',async()=>{
+  const {createServer}=await import('node:http'),{TaskLedger}=await import('../../dist/ledger.js');
+  const dir=mkdtempSync(join(tmpdir(),'signed-listener-toggle-')),probe=createServer();
+  await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
+  const ledger=TaskLedger.open(join(dir,'tasks.sqlite'),{nodeId:'planner',role:'planner'}),key=generateKeyPairSync('ed25519');
+  const statePath=join(dir,'remote.sqlite');
+  try {
+    for(const exposeHttp of [false,true,false,true]){
+      const ctx=new Context();ctx.provide('taskSystem',{ledger,config:{role:'planner'}});
+      try {
+        const config=remote.Config({nodeId:'planner',role:'planner',paused:true,pauseScope:'executor',exposeHttp,authMode:'ed25519',statePath,signedLoopbackListener:{port,host:`127.0.0.1:${port}`},peers:[{keyId:'fixture',nodeId:'worker',publicKey:key.publicKey.export({type:'spki',format:'pem'}),audience:'task-coordinator',operations:['listWork'],workspaces:[],capabilities:[]}]});
+        await remote.apply(ctx,config);
+        assert.equal(!!ctx.remoteExecution.gateway,exposeHttp);
+        assert.equal(ctx.remoteExecution.config.signedLoopbackListener.port,port);
+        if(exposeHttp)assert.equal((await fetch(`http://127.0.0.1:${port}/dsh-task/v1/commands`)).status,405);
+      } finally {await ctx.fiber.dispose();}
+    }
+  } finally {ledger.close();rmSync(dir,{recursive:true,force:true});}
+});
 
 test('paused remote loads a configuration service before any store, key, listener, polling or heartbeat initialization',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'paused-remote-'));t.after(()=>rmSync(dir,{recursive:true,force:true}))

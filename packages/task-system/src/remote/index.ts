@@ -56,7 +56,7 @@ import type {
 import { RecoveryStore } from "./store.js";
 import { ExecutorWorker } from "./worker.js";
 import { RemoteGateway } from "./gateway.js";
-import { httpHandler, startTrustedNetworkCarrier } from "./http.js";
+import { httpHandler, startTrustedNetworkCarrier, startSignedLoopbackCarrier, type SignedLoopbackListener } from "./http.js";
 import { RemoteClient, RemoteLedgerClient } from "./client.js";
 import { observationForwarder } from "./observation.js";
 import type { NativeExecutionPort } from "./native-adapter.js";
@@ -103,6 +103,7 @@ export interface Config {
   capabilities: string[];
   workspaces: WorkspaceBinding[];
   allowLoopbackHttp: boolean;
+  signedLoopbackListener?: SignedLoopbackListener | null;
   leaseTtlMs: number;
   maxBodyBytes: number;
   maxResponseBytes: number;
@@ -118,6 +119,7 @@ export interface Config {
     authMode?: AuthMode;
     keyId?: string;
     privateKeyEnv?: string;
+    cloudflareAccess?: { origin: string; clientIdEnv: string; clientSecretEnv: string } | null;
     trustedNetwork?: TrustedNetworkTarget | null;
     maxResponseBytes?: number;
     heartbeatIntervalMs?: number;
@@ -244,6 +246,7 @@ const PlainConfig: z<Config> = z.object({
     )
     .default([]),
   allowLoopbackHttp: z.boolean().default(false),
+  signedLoopbackListener: z.union([z.const(null), z.object({ port: portSchema, host: z.string().required() })]).default(null),
   leaseTtlMs: z.number().step(1).min(1000).max(300000).default(60000),
   maxBodyBytes: z
     .number()
@@ -280,6 +283,7 @@ const PlainConfig: z<Config> = z.object({
         authMode: authModeSchema.default("ed25519"),
         keyId: z.string(),
         privateKeyEnv: z.string(),
+        cloudflareAccess: z.union([z.const(null), z.object({ origin: z.string().required(), clientIdEnv: z.string().required(), clientSecretEnv: z.string().required() })]).default(null),
         trustedNetwork: z
           .union([z.const(null), networkTargetSchema])
           .default(null),
@@ -327,6 +331,15 @@ interface HostWebServer {
     path: string;
     handler: (req: IncomingMessage, res: ServerResponse) => Promise<void>;
   }): () => void;
+}
+function cloudflareCredentials(coordinator: NonNullable<Config["coordinator"]>) {
+  const refs = coordinator.cloudflareAccess;
+  if (!refs) return undefined;
+  insist(coordinator.authMode !== "trusted-network", "AUTH_CONFIG_CONFLICT");
+  insist([refs.clientIdEnv, refs.clientSecretEnv].every(value => /^[A-Za-z_][A-Za-z0-9_]*$/.test(value)), "INVALID_ACCESS_ENV_REFERENCE");
+  const clientId = process.env[refs.clientIdEnv], clientSecret = process.env[refs.clientSecretEnv];
+  insist(clientId && clientSecret, "EXISTING_ACCESS_CREDENTIALS_REQUIRED");
+  return { origin: refs.origin, clientId, clientSecret };
 }
 /** An independently replaceable taskSystem service supplies only this structural ledger seam. */
 export interface TaskSystemPort {
@@ -850,6 +863,7 @@ export class RemoteExecutionService extends Service {
         authMode: coordinator.authMode,
         keyId: coordinator.keyId,
         privateKey,
+        cloudflareAccess: cloudflareCredentials(coordinator),
         trustedNetwork: target ?? undefined,
         store,
         allowLoopbackHttp: this.config.allowLoopbackHttp,
@@ -949,6 +963,7 @@ export class RemoteExecutionService extends Service {
       keyId: coordinator.keyId,
       nodeId: this.config.nodeId,
       privateKey,
+      cloudflareAccess: cloudflareCredentials(coordinator),
       store: this.store!,
       allowLoopbackHttp: this.config.allowLoopbackHttp,
       maxBodyBytes: this.config.maxBodyBytes,
@@ -1308,6 +1323,7 @@ declare module "@deepseek-ai/cordis" {
 }
 export async function apply(ctx: Context, config: Config): Promise<void> {
   config = { ...config, ...independentRemoteControls(config) };
+  insist(!config.exposeHttp || !config.signedLoopbackListener || config.authMode !== "trusted-network", "AUTH_CONFIG_CONFLICT");
   const taskPolicy = (ctx.get("taskSystem") as TaskSystemPort | undefined)?.config;
   const policy = deploymentPolicy({...config, ...taskPolicy});
   config = {...config, ...policy, role:ledgerRole(policy)};
@@ -1387,7 +1403,11 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     await service.dispose();
     throw error;
   }
-  if (config.exposeHttp && config.authMode === "trusted-network") {
+  if (config.exposeHttp && config.signedLoopbackListener) {
+    try {
+      await service.attachCarrier(startSignedLoopbackCarrier(service.gateway!, { ...config.signedLoopbackListener, routePath: config.routePath, maxBodyBytes: config.maxBodyBytes, maxResponseBytes: config.maxResponseBytes }));
+    } catch (error) { await service.dispose(); throw error }
+  } else if (config.exposeHttp && config.authMode === "trusted-network") {
     try {
       await service.attachCarrier(
         startTrustedNetworkCarrier(service.gateway!, {
