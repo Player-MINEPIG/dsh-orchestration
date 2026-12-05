@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {TaskLedger} from '../../packages/task-system/dist/ledger.js';
 import {ProjectRuntime} from '../../packages/task-system/dist/project-runtime.js';
 import {Workbench} from '../../packages/task-system/dist/workbench.js';
+import {ExecutorDemandReads} from '../../packages/task-system/dist/remote/executor-reads.js';
 import {demandReadMethods} from '../../packages/task-system/dist/demand-reads.js';
 
 export async function testTaskTimelines(browser,{output}={}){
@@ -23,7 +24,8 @@ export async function testTaskTimelines(browser,{output}={}){
  };
  for(let i=0;i<8;i++)seed(single,i,'local','single-session');
  const multiRuns=[];for(let i=0;i<23;i++)multiRuns.push(seed(multi,i,i===1?'remote-node':'local','multi-session-'+i,{external:i===2}));
- const read=(method,input)=>{for(let i=0;i<100;i++){try{return runtime.demandRead(method,input,input?.view==='executor'?{kind:'node',nodeId:'local'}:{kind:'planner'});}catch(error){if(error.code!=='READ_MODEL_UPDATING')throw error;}}throw Error('Read model did not converge');};
+ const executor=new ExecutorDemandReads({ledger,nodeId:'local',queue:()=>({revision:'fixture',records:[]}),pending:()=>[],pendingDetail:()=>undefined,decorate:row=>row,decorateClaim:row=>row,context:()=>({queueObservedAt:null,pollState:'ready',connection:null,heartbeat:null})});
+ const read=(method,input)=>{for(let i=0;i<100;i++){try{return input?.view==='executor'?executor.read(method,input):runtime.demandRead(method,input,{kind:'planner'});}catch(error){if(error.code!=='READ_MODEL_UPDATING')throw error;}}throw Error('Read model did not converge');};
  const html=readFileSync(new URL('../../packages/task-system/dist/project-page.html',import.meta.url),'utf8');
  const server=createServer(async(req,res)=>{
   if(req.url==='/page'){res.setHeader('content-type','text/html; charset=utf-8');res.end(html);return;}
@@ -54,8 +56,8 @@ export async function testTaskTimelines(browser,{output}={}){
    assert.equal(layout.padding,'16px');assert.equal(layout.background,'rgba(0, 0, 0, 0)');assert.notEqual(layout.marker,'rgba(0, 0, 0, 0)');assert.ok(layout.buttons.every(button=>button.height>=44));assert.ok(Math.max(...layout.buttons.map(button=>button.height))-Math.min(...layout.buttons.map(button=>button.height))<=1);assert.ok(Math.max(...layout.buttons.map(button=>button.width))-Math.min(...layout.buttons.map(button=>button.width))<=1);
    if(output)await page.screenshot({path:join(output,`task-sessions-${width}-${theme}.png`),fullPage:true,animations:'disabled'});}}
   await dialog.getByRole('button',{name:'关闭详情',exact:true}).click();await frame.locator(`[data-action="task-timeline"][data-id="${empty.taskId}"]`).click();await dialog.getByText(/尚无已关联的会话/).waitFor();await assertTaskGroups();assert.equal(await dialog.locator('[data-task-timeline]').getByText('会话 multi-session-22',{exact:true}).count(),0);await dialog.getByRole('button',{name:'关闭详情',exact:true}).click();
-  await frame.getByRole('button',{name:'本机活动',exact:true}).click();await frame.locator(`[data-action="task"][data-id="${multi.taskId}"]`).first().click();await dialog.getByRole('heading',{name:'任务时间线 · 22 个会话',exact:true}).waitFor();await assertTaskGroups();assert.equal(await dialog.locator('[data-action="task-retry"]').count(),0);assert.equal(await dialog.getByText(/remote-node/).count(),0);
-  assert.deepEqual(errors,[]);return {singleSessionDirect:true,fullHistoryCount:23,sessionPageSize:20,sessionIdentityScoped:true,disabledPluginFallback:true,remoteDeviceGuidance:true,externalCarrierGuidance:true,recordReturn:true,emptyTask:true,executorReadOnly:true,resultsBeforeTimeline:true,unifiedSessionActions:true,sectionTitleMarker:true,viewports:[1280,390]};
+  assert.equal(await frame.getByRole('heading',{name:'项目概览',exact:true}).count(),1);const switchAt=calls.length;await frame.getByRole('button',{name:'本机活动',exact:true}).click();await frame.locator('[data-action="task-view"][data-id="executor"][aria-pressed="true"]').waitFor();assert.equal(calls.slice(switchAt).filter(call=>call.input?.view==='executor'&&call.method==='projectDetail').length,0);assert.equal(calls.slice(switchAt).find(call=>call.method==='taskBoard')?.input.project.kind,'all');await frame.locator(`[data-action="task"][data-id="${multi.taskId}"]`).first().click();await dialog.getByRole('heading',{name:'任务时间线 · 22 个会话',exact:true}).waitFor();await assertTaskGroups();assert.equal(await dialog.locator('[data-action="task-retry"]').count(),0);assert.equal(await dialog.getByText(/remote-node/).count(),0);
+  assert.deepEqual(errors,[]);return {singleSessionDirect:true,fullHistoryCount:23,sessionPageSize:20,sessionIdentityScoped:true,disabledPluginFallback:true,remoteDeviceGuidance:true,externalCarrierGuidance:true,recordReturn:true,emptyTask:true,executorReadOnly:true,projectToLocalActivity:true,resultsBeforeTimeline:true,unifiedSessionActions:true,sectionTitleMarker:true,viewports:[1280,390]};
  }catch(error){if(output)await page.screenshot({path:join(output,'task-timeline-failure.png'),fullPage:true,animations:'disabled'}).catch(()=>{});throw error;}
- finally{await context.close();await new Promise(resolve=>server.close(resolve));ledger.close();rmSync(dir,{recursive:true,force:true});}
+ finally{await context.close();await new Promise(resolve=>server.close(resolve));executor.close();ledger.close();rmSync(dir,{recursive:true,force:true});}
 }
