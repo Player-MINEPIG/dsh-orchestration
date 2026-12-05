@@ -840,3 +840,21 @@ test('task results precede the unified timeline while dispatch repair and run co
  await p.answer({value:{...snapshot,tasks:[t],taskSessions:{[t.id]:[]}}});await p.action('task',t.id);const html=p.overlay(),result=html.indexOf('data-detail-group="result"'),timeline=html.indexOf('data-detail-group="timeline"'),related=html.indexOf('data-detail-group="related"');
  assert.ok(result<timeline&&timeline<related);assert.doesNotMatch(html,/data-detail-group="process"|task-path|项目、任务与时间线/);const body=html.slice(timeline,related);assert.match(body,/尚无已关联的会话/);assert.match(body,/data-action="task-repair"/);assert.match(body,/data-action="direct-task-run"/);assert.match(html,/Keep requirements/);
 });
+
+
+test('switching from a scoped project to local activity reads the unfiltered executor board first',async()=>{
+ const p=page(),project={id:'scoped-project',title:'Scoped project',goal:'Keep this origin on read failure'};
+ await p.answer({value:{...snapshot,projects:[project],viewCapabilities:{planner:true,executor:true}}});await p.action('project',project.id);
+ vm.runInContext("Object.assign(state,{scope:'scoped-project',filter:'error',responsibilityFilter:'needs_user',unreadOnly:true,search:'old query'})",p.context);
+ const switching=p.action('task-view','executor');assert.equal(p.requests[0].method,'taskBoard');assert.equal(p.requests[0].input.view,'executor');assert.equal(p.requests[0].input.project.kind,'all');assert.equal(p.requests[0].input.responsibility,'all');assert.equal(p.requests[0].input.unreadCompletedOnly,false);assert.ok(p.requests[0].input.columns.length>1);
+ await p.answer({value:{...executorSnapshot,viewCapabilities:{planner:true,executor:true}}});await switching;assert.equal(vm.runInContext('state.view',p.context),'hub');assert.match(p.content(),/data-id="executor" aria-pressed="true"/);assert.equal(p.requests.length,0);
+});
+
+test('failed identity switching retains the project origin and its filters for the next read',async()=>{
+ const p=page(),project={id:'retain-project',title:'Retain this project',goal:'Restore after unavailable local read'};
+ await p.answer({value:{...snapshot,projects:[project],viewCapabilities:{planner:true,executor:true}}});await p.action('project',project.id);
+ vm.runInContext("Object.assign(state,{scope:'retain-project',filter:'error',search:'retained'})",p.context);
+ const switching=p.action('task-view','executor');await p.answer({error:'Local unavailable'});await switching;
+ assert.equal(vm.runInContext('state.taskView',p.context),'planner');assert.equal(vm.runInContext('state.view',p.context),'project-detail');assert.equal(vm.runInContext('state.scope',p.context),project.id);assert.equal(vm.runInContext('state.filter',p.context),'error');assert.equal(vm.runInContext('state.search',p.context),'retained');
+ const poll=p.startPoll();assert.equal(p.requests[0].method,'projectDetail');assert.equal(p.requests[0].input.view,'planner');await p.answer({value:{...snapshot,projects:[project],viewCapabilities:{planner:true,executor:true}}});await poll;assert.match(p.content(),/Retain this project/);
+});
