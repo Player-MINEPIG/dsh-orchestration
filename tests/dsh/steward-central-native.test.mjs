@@ -24,7 +24,7 @@ test('signed MBP bridge and central Web share exact durable message ids and nati
   assert.equal(fromMbp.authorityId,first.authorityId);assert.deepEqual(fromMbp.messages.map(m=>m.id),first.messages.map(m=>m.id));assert.equal(fromMbp.remoteSteward,true);
   const request={conversationId:'main',commandId:'mbp-second',text:'MBP_CONTINUE_INPUT',target:{kind:'personal'}};
   await remote.stewardCall('send',[request]);await done(s,'mbp-second');
-  await remote.stewardCall('send',[request]);assert.equal(h.adapter.requests.length,2);
+  await remote.stewardCall('send',[request]);await s.send(request);assert.equal(h.adapter.requests.length,2,'the owner may inspect the same command from another entry without dispatching twice');
   const final=await remote.stewardCall('reconcile',[{conversationId:'main',commandId:'mbp-second'}]);
   const recovery=new DatabaseSync(join(h.dir,'bridge-server.sqlite'),{readOnly:true});try{const durable=recovery.prepare("SELECT result FROM commands WHERE operation='steward' AND expires IS NULL").all();assert.ok(durable.length>=1);assert.ok(durable.every(row=>JSON.stringify(JSON.parse(row.result)).length<512));}finally{recovery.close();}
   assert.equal(final.commandMessage.originNodeId,'MBP');assert.equal(final.commandMessage.id,s.store.commandMessage('main','mbp-second').id);

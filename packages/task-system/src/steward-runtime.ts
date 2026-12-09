@@ -657,7 +657,6 @@ export class StewardRuntime {
     // Check the immutable command even when another invocation is still in flight.
     const routing = this.router.get(request.commandId);
     const previous = routing ? undefined : this.store.replay(request);
-    if (previous && previous.originNodeId !== this.entryOrigin.getStore()) throw new TaskError("CONFLICT", "This command belongs to another entry device");
     const active = this.sends.get(request.commandId);
     if (active) {
       if (!previous) return active.then(() => this.sendOwned(request));
