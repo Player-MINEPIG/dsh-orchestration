@@ -58,3 +58,23 @@ test('bounded central pages retain complete message text, known-id updates and p
  assert.deepEqual(last.knownIds,knownIds);assert.deepEqual(value.updates,[{id:'previous-message',revision:2}]);
  assert.ok(value.page.limit<50);assert.equal(value.page.hasOlder,true);assert.ok(value.messages.every(m=>m.text.length===10000));assert.ok(Buffer.byteLength(JSON.stringify(value))<110*1024);
 });
+
+test('Feishu text selects a preserved central clarification through the signed bridge exactly once',{timeout:15000},async()=>{
+ const {routeStewardIm,stewardImQuestionId}=await import('../../packages/task-system/dist/steward-im.js');
+ const h=await createNativeHarness({config:{role:'planner',nodeId:'central',projectAgentOptions:{provider:'test-offline',model:'script'}},script:['IM_RESOLVED_ORIGINAL_REPLY']});
+ h.ctx.taskSystem.projects.saveSettings({root:join(h.dir,'projects'),expectedRevision:0});
+ const s=h.ctx.taskSystem.steward,keys=generateKeyPairSync('ed25519'),store=new RecoveryStore(join(h.dir,'im-server.sqlite')),out=new RecoveryStore(join(h.dir,'im-client.sqlite'));
+ const peer={keyId:'im',nodeId:'bridge',publicKey:keys.publicKey,audience:'central',operations:['steward'],workspaces:[],capabilities:['steward:main']};
+ const gateway=new RemoteGateway({role:'planner',nodeId:'central',ledger:h.ledger,store,verifier:new IdentityVerifier({audience:'central',peers:[peer]}),steward:(method,args,node)=>invokeStewardRemote(s,method,args,node)});
+ const carrier=new RemoteClient({endpoint:'https://fixture.invalid/commands',nodeId:'bridge',keyId:'im',audience:'central',privateKey:keys.privateKey,store:out,fetch:async(_url,options)=>new Response(JSON.stringify(await gateway.handle(options.body)))});
+ const remote=new RemoteLedgerClient(carrier,'bridge');
+ try{
+  const input={conversationId:'main',commandId:'preserved-long-request',text:'请记住这条完整的跨设备通讯测试原文，这次需要在没有网页按钮的飞书私聊中明确选择新开普通话题，随后继续同一个中央管家的真实对话。',routingMode:'auto'};
+  const pending=await s.send(input);assert.equal(pending.commandMessage,null);const q=pending.router.find(row=>row.commandId===input.commandId);assert.equal(q.phase,'clarifying');assert.ok(q.options.some(option=>option.action==='create-topic'));
+  const replies=[],event={message:{key:'feishu|confirmation',text:`/new ${stewardImQuestionId(q)}`,command:{name:'new'},sender:{id:'owner',self:false},chat:{source:'feishu-owner',ref:{type:'direct',id:'private'}}},source:{writable:true},reply:async(text,options)=>replies.push({text,...options})};
+  const bindings=[{sourceId:'feishu-owner',userId:'owner',chatId:'private'}],port={call:(method,args)=>remote.stewardCall(method,args)};
+  await routeStewardIm(event,()=>assert.fail(),bindings,port,{pollMs:10,waitMs:3000});
+  assert.match(replies[0].text,/IM_RESOLVED_ORIGINAL_REPLY/);assert.equal(s.store.commandMessage('main',input.commandId).text,input.text);assert.equal(h.adapter.requests.length,1);
+  await routeStewardIm(event,()=>assert.fail(),bindings,port,{pollMs:10,waitMs:3000});assert.equal(h.adapter.requests.length,1);assert.match(replies[1].text,/IM_RESOLVED_ORIGINAL_REPLY/);
+ }finally{await carrier.dispose();await gateway.dispose();store.close();out.close();await h.dispose();}
+});
