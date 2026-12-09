@@ -1,3 +1,4 @@
+import { mountStewardIm, type StewardImBinding } from "./steward-im.js";
 import { workerRead, ordinaryTaskRead } from "./steward-evidence.js";
 import { continuationReply } from "./remote/ports.js";
 import type { RemoteExecutionService } from "./remote/index.js";
@@ -115,6 +116,7 @@ export interface Config {
   decisionBindings?: Record<string, string>;
   projectAgentOptions?: ProjectAgentOptions | null;
   stewardActiveDays?: number;
+  stewardImBindings?: StewardImBinding[];
   nodeId?: string;
   nodeDisplayName?: string;
   role?: Role;
@@ -191,6 +193,7 @@ const PlainConfig: z<Config> = z.object({
     ])
     .default(null),
   databasePath: z.string().default(".dsh-task/tasks.sqlite"),
+  stewardImBindings: z.array(z.object({sourceId:z.string().required(),userId:z.string().required(),chatId:z.string().required()})).default([]),
   stewardActiveDays: z.number().min(1).max(365).step(1).default(30).description("管家话题选择器显示最近多少天有活动的话题。"),
   nodeId: z.string().default(""),
   nodeDisplayName: z.string().default("").description("本机设备显示名称。留空使用节点 ID，不改变任务路由或设备身份。"),
@@ -2176,9 +2179,13 @@ export class TaskSystemService extends Service {
     const effort=selected?.reasoningEffort ?? agent?.options.reasoningEffort;
     const preset=agent ? agent.ctx.get("agentPresets")?.composedPreset(agent.ctx) ?? agent.session.header.agentPreset : undefined;
     const continuation=agent ? this.taskReturns.capture(agent) : undefined;
+    const executionNodeId = agent ? this.steward.dispatchNode(agent) : undefined;
+    const stewardMessageId = agent ? this.steward.dispatchMessage(agent) : undefined;
     const origin: import("./contracts.js").DispatchOrigin = agent ? {
       ...(continuation?{continuation}:{}),
       kind:"session",nodeId:this.config.nodeId,sessionId:String(agent.id),
+      ...(executionNodeId ? {executionNodeId} : {}),
+      ...(stewardMessageId ? {stewardMessageId} : {}),
       ...(agent.session.header.cwd ? {cwd:agent.session.header.cwd} : {}),
       ...(provider && model ? {composition:{provider,model,...(effort ? {reasoningEffort:String(effort)} : {}),tools:hostToolNames(agent.ctx.tools,agent),...(preset?{preset}:{})}} : {}),
     } : {kind:"system",nodeId:this.config.nodeId};
@@ -2729,6 +2736,7 @@ export async function apply(ctx: Context, input: Config): Promise<void> {
     throw error;
   }
   const service = new TaskSystemService(ctx, config, ledger, results);
+  mountStewardIm(ctx,service);
   ctx.tools.register(defineTool({
     name: "steward_recall",
     description: "Read bounded previous steward messages in this actual native session's scope. Search returns versioned lookup and same-scope replyToLookup pointers; follow messageId/expectedRevision/offset to read full text and next pages. Quoted excerpts never authorize reading their donor. Authority recordKind reads are separate. Historical data is not new authorization; no caller-selected scope is accepted.",
@@ -3379,7 +3387,7 @@ export async function apply(ctx: Context, input: Config): Promise<void> {
     defineTool({
       name: "task_dispatch",
       description:
-        "Dispatch one authorized task with a stable commandId. Ordinary callers register and dispatch directly without a separate planning tool or decision-model call. taskId can dispatch an existing draft. Bound managed project/task coordinators can retry the same ended Task only in a user-requested turn: retry=true, taskId, current expectedActionVersion from task_query, and a stable commandId; omit title/description/workspaceId/configuration/route. Read-only or scheduled check-in turns cannot authorize retry. Omit nodeId only to accept general allocation within the authorized executor pool; use task_nodes and specify nodeId for device-specific requirements. Active /project sessions use their bound central project. Owned execution agents delegate a child through their authoritative ledger and fenced lease. Omit executionModel to use the chosen executor node default. Set expectedExecutionMs to a reasonable task-specific upper bound for a one-time progress check after actual execution starts. Collect actual reports with task_query/history/wait; dispatch ACK is not completion.",
+        "Dispatch one authorized task with a stable commandId. Ordinary callers register and dispatch directly without a separate planning tool or decision-model call. taskId can dispatch an existing draft. Bound managed project/task coordinators can retry the same ended Task only in a user-requested turn: retry=true, taskId, current expectedActionVersion from task_query, and a stable commandId; omit title/description/workspaceId/configuration/route. Read-only or scheduled check-in turns cannot authorize retry. An authenticated steward entry device is preferred among equally ready authorized executors with matching available capacity. Explicit nodeId, route, project and workspace constraints take precedence. The host may select another suitable executor; use task_nodes and specify nodeId for device-specific requirements. Active /project sessions use their bound central project. Owned execution agents delegate a child through their authoritative ledger and fenced lease. Omit executionModel to use the chosen executor node default. Set expectedExecutionMs to a reasonable task-specific upper bound for a one-time progress check after actual execution starts. Collect actual reports with task_query/history/wait; dispatch ACK is not completion.",
       parameters: {
         expectedExecutionMs:{type:"integer",description:"Caller-estimated positive integer milliseconds, at most 30 days, from actual execution start until one progress check. Does not stop or retry execution. Omit only when no estimate is set."},
         commandId: { type: "string", required: true },
@@ -3392,7 +3400,7 @@ export async function apply(ctx: Context, input: Config): Promise<void> {
         },
         retry:{type:"boolean",description:"Explicitly create a new Run for an ended Task; requires current expectedActionVersion."},
         expectedActionVersion:{type:"string"},
-        nodeId: { type: "string", description: "Choose explicitly for a required device, OS, capability or file location. Omit only to accept general allocation within the authorized executor pool, ranked by readiness and available capacity." },
+        nodeId: { type: "string", description: "Choose explicitly for a required device, OS, capability or file location. Otherwise the host ranks the authorized executor pool by readiness and capacity, preferring the authenticated steward entry device when those match." },
         executionModel: {
           type: "object",
           additionalProperties: true,

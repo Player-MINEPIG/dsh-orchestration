@@ -137,10 +137,12 @@ function createStewardClient(React) {
           h("button",{type:"submit",disabled:disabled||!correctionId||!excerpt.trim()||excerpt.length>2000||!current.text.includes(excerpt)||!question.trim()},"移交所选资料并请复核"))),
       notice&&h("p",{role:uncertain?"alert":"status"},notice),uncertain&&h("button",{type:"button",disabled:working,onClick:()=>void perform()},"重试同一纠正操作"),h("button",{type:"button",disabled:working,onClick:()=>void load()},"刷新纠正状态"));
   }
-  function StewardPanel({ visible = true, invoke, readCoordinatorPanelUrl, openSession = () => {}, openTask = () => {}, openSettings = () => {}, conversationId = "main", demoLabel, nativeClient, renderSlot, SessionProvider }) {
+  function StewardPanel({ visible = true, invoke, readCoordinatorPanelUrl, openSession: openLocalSession = () => {}, openTask = () => {}, openSettings = () => {}, conversationId = "main", demoLabel, nativeClient: nativeClientAdapter, renderSlot, SessionProvider }) {
     const [snapshot, setSnapshot] = React.useState(null), [text, setText] = React.useState("");
+    const nativeClient = snapshot?.remoteSteward ? undefined : nativeClientAdapter;
     const [selected, setSelected] = React.useState("auto"), [reply, setReply] = React.useState(null), [selectedRecipient,setSelectedRecipient]=React.useState(null);
     const [busy, setBusy] = React.useState(false), [error, setError] = React.useState("");
+    const openSession = id => snapshot?.remoteSteward ? setError("此原会话位于中央节点，请在中央网页打开。") : openLocalSession(id);
     const [refreshError, setRefreshError] = React.useState("");
     const [coordinatorPanelUrl, setCoordinatorPanelUrl] = React.useState(null);
     const [nativeStatus, setNativeStatus] = React.useState("");
@@ -165,7 +167,7 @@ function createStewardClient(React) {
     const [inspectionScope, setInspectionScope] = React.useState(null);
     const [overview,setOverview] = React.useState(false), [routeQuestion,setRouteQuestion] = React.useState(null);
     const [correctionView,setCorrectionView]=React.useState({message:null,open:false}),correctionOperation=React.useRef(null);
-    const openCorrection=message=>{if(correctionOperation.current&&correctionView.message?.id!==message.id){setError("上一次纠正结果尚未确认，请先核实该操作；其它消息仍可正常发送。");setCorrectionView(old=>({...old,open:true}));return;}setCorrectionView({message,open:true});};
+    const openCorrection=message=>{if(snapshot?.remoteSteward){setError("消息归属调整请在中央网页使用。");return;}if(correctionOperation.current&&correctionView.message?.id!==message.id){setError("上一次纠正结果尚未确认，请先核实该操作；其它消息仍可正常发送。");setCorrectionView(old=>({...old,open:true}));return;}setCorrectionView({message,open:true});};
     const correctionControls=()=>h(CorrectionControls,{invoke,conversationId,message:correctionView.message,open:correctionView.open,onClose:()=>setCorrectionView(old=>({...old,open:false})),onChanged:()=>void latest(),operation:correctionOperation});
     const [pending, setPending] = React.useState([]);
     const lastInput = React.useRef(null), pendingRequests = React.useRef([]), inFlight = React.useRef(new Set()), activeConversation = React.useRef(conversationId);
@@ -488,9 +490,10 @@ function createStewardClient(React) {
         h("details", null, h("summary", null, "身份与来源"), h("p", null, `身份 ${snapshot?.persona?.id ?? "读取中"} · 版本 ${snapshot?.persona?.version ?? "—"}`), h("p", null, `对话 ${conversationId}`), snapshot?.sources?.map(item => h("p", { key: `${item.source.nodeId}:${item.source.sessionId}` }, `${item.source.sessionId}：${({ ready: "已读取", unchecked: "未核查", unavailable: "暂不可读" })[item.status?.kind] ?? "未核实"}`)), snapshot?.limitations?.map(item => h("p", { key: item }, item)), demoLabel && h("p", null, demoLabel))),
       demoLabel && h("div", { className: "steward-alert", role: "status" }, demoLabel),
       snapshot?.context && h("small", { role: "status" }, `上下文来源：${({ "manager-assembler": "已连接资源管理与装配", "native-persona-section": "原生人格提示词段", unavailable: "资源装配暂不可用", "scope-specific-manager": "按范围设置资源装配", "available-not-delegated": "资源服务可用，尚未委托" })[snapshot.context.mode] ?? "未核实"}。${snapshot.context.diagnostic ?? ""}`),
-      snapshot && h(MemoryControls,{key:`memory:${conversationId}:${scopeKey(effectiveScope)}`,invoke,conversationId,scope:effectiveScope}),
-      effectiveScope.kind==="project"&&h("button",{onClick:()=>{setGateProject(effectiveScope.projectId);setGateNotice(null);}},`查看 ${label(effectiveScope)} 阶段验收`),
-      gateProject&&h("div",null,h("button",{onClick:()=>setGateProject(null)},"关闭验收卡"),h(GateControls,{key:`gate:${conversationId}:${gateProject}`,invoke,conversationId,projectId:gateProject,projectTitle:label({kind:"project",projectId:gateProject}),authorityId:snapshot?.authorityId,onSnapshot:value=>{follow.current=true;accept(value);},noticeCandidate:gateNotice})),
+      snapshot?.remoteSteward && h("p", {role:"status"}, "已连接中央管家。此处的消息和任务来自同一中央账本。当前支持文字对话和任务派发，附件与高级设置可在中央网页使用。"),
+      snapshot && !snapshot.remoteSteward && h(MemoryControls,{key:`memory:${conversationId}:${scopeKey(effectiveScope)}`,invoke,conversationId,scope:effectiveScope}),
+      !snapshot?.remoteSteward&&effectiveScope.kind==="project"&&h("button",{onClick:()=>{setGateProject(effectiveScope.projectId);setGateNotice(null);}},`查看 ${label(effectiveScope)} 阶段验收`),
+      !snapshot?.remoteSteward&&gateProject&&h("div",null,h("button",{onClick:()=>setGateProject(null)},"关闭验收卡"),h(GateControls,{key:`gate:${conversationId}:${gateProject}`,invoke,conversationId,projectId:gateProject,projectTitle:label({kind:"project",projectId:gateProject}),authorityId:snapshot?.authorityId,onSnapshot:value=>{follow.current=true;accept(value);},noticeCandidate:gateNotice})),
       snapshot?.requestObservation && h("details", null, h("summary", null, snapshot.requestObservation.kind === "active" ? "原生请求快照观测" : "请求快照暂不可观测"),
         h("p", null, "仅核对官方模型调用边界的请求快照，不证明网络送达或模型理解。"), snapshot.requestObservation.reason && h("p", null, snapshot.requestObservation.reason),
         (snapshot.requests ?? []).slice(-5).reverse().map(request => h("p", { key: request.id }, `${new Date(request.observedAt).toLocaleTimeString()} · ${request.source.sessionId} · 步骤 ${request.stepSeq} · 人格${request.personaObserved ? "已观测" : "未观测"} · 装配证据${request.assemblerObserved ? "已观测" : "未观测"}`, h("br"), `请求摘要 ${request.requestHash}`))),

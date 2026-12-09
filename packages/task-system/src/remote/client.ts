@@ -1,3 +1,4 @@
+import type { StewardRemoteMethod } from "../steward-remote.js";
 import type { TaskReadOptions } from "../task-reads.js";
 import type { NodeReadOptions,nodeRead } from "../node-reads.js";
 import { ExecutionDisposition } from "../executor-alerts.js";
@@ -483,6 +484,9 @@ export class RemoteClient {
 
 /** Complete bounded protocol adapter; all caller node IDs must match this authenticated identity. */
 export class RemoteLedgerClient implements LedgerPort {
+  stewardCall(method: StewardRemoteMethod, args: unknown[]): Promise<unknown> {
+    return this.command("steward", `steward:${randomUUID()}`, {method, args: JSON.parse(JSON.stringify(args))});
+  }
   async pendingSessionMessages(
     _nodeId: string,
     options?: SessionMessageQuery,

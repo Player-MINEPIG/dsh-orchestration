@@ -123,7 +123,7 @@ export const stewardContextEvidence = z.array(z.strictObject({
 })).max(3).refine(value=>new TextEncoder().encode(JSON.stringify(value)).length<=8192,"Shared evidence exceeds its bounded grant");
 export const stewardWorkPlan=z.strictObject({mode:z.enum(["independent-readonly","handoff-review"]),independentText:z.string().max(16000),dependentText:z.string().max(16000),questionId:key});
 export const stewardMessage = z.strictObject({
-  id: key, seq: z.number().int().positive(), conversationId: key,
+  id: key, seq: z.number().int().positive(), conversationId: key, originNodeId: key.optional(),
   role: z.enum(["user", "assistant", "notification"]), text: z.string(), content: stewardContent.optional(), selection: stewardSelection.optional(), permission: stewardPermission.optional(), commandId: key.nullable().default(null),
   admission:z.enum(["not-started","submitted"]).optional(), workPlan:stewardWorkPlan.optional(), contextEvidence:stewardContextEvidence.optional(), sourceContextWithheld:z.literal(true).optional(),
   recipient:z.strictObject({topic:stewardScope,sourceScope:stewardScope,seatId:key,reason:z.enum(["reply","task-owner","explicit","role","project-coordinator","default"])}).optional(),
