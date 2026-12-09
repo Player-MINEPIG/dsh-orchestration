@@ -51,10 +51,35 @@ async function actionInput(text: string, commandId: string, snapshot: StewardSna
   return {input:{conversationId:'main',commandId,text,routeQuestionId:question.questionId,target:option.target,
     ...(option.recipient?{recipient:option.recipient}:{}),...(option.action==='create-topic'?{routeCreateTopic:true}:{}),}};
 }
+export function isStewardImBinding(event: ImEvent, bindings: StewardImBinding[]): boolean {
+  const m=event.message;
+  return !m.sender.self && m.chat.ref.type==='direct' && event.source.writable===true && bindings.some(binding=>binding.sourceId===m.chat.source && binding.userId===m.sender.id && binding.chatId===m.chat.ref.id);
+}
+/** Retain the declared reservation when the runtime is disabled or unavailable. */
+export function configuredStewardImBindings(ctx: Context): StewardImBinding[] {
+  const declarations=[...(ctx.get('loader')?.entries() ?? [])].filter(entry=>entry.options.name==='@dsh-task/task-system/plugin')
+    .map(entry=>entry.options.config?.stewardImBindings).filter(Array.isArray);
+  const value=declarations.at(-1) ?? ctx.get('taskSystem')?.config.stewardImBindings ?? [];
+  return value.filter((binding: unknown): binding is StewardImBinding=>!!binding && typeof binding==='object' && ['sourceId','userId','chatId'].every(key=>typeof (binding as Record<string,unknown>)[key]==='string' && (binding as Record<string,string>)[key]!.length>0));
+}
+/** Optional public integration for another IM router; undefined means unclaimed. */
+export async function routeConfiguredStewardIm(ctx: Context, event: ImEvent, options: {signal?: AbortSignal} = {}): Promise<unknown | undefined> {
+  const bindings=configuredStewardImBindings(ctx);
+  if(!isStewardImBinding(event,bindings))return undefined;
+  const port:StewardImPort={call:async(method,args)=>{
+    const service=ctx.get('taskSystem');
+    if(!service?.steward)throw new Error('Central steward unavailable');
+    if(deploymentPolicy(service.config).centralMode==='host')return invokeStewardRemote(service.steward,method,args,undefined);
+    const remote=ctx.get('remoteExecution')?.coordinatorLedger;
+    if(!remote)throw new Error('Central steward disconnected');
+    return remote.stewardCall(method,args);
+  }};
+  return routeStewardIm(event,async()=>({kind:'ignored',reason:'central-steward-unavailable'}),bindings,port,options);
+}
 /** One explicitly bound owner private chat shares the central conversation. */
 export async function routeStewardIm(event: ImEvent, next: () => Promise<unknown>, bindings: StewardImBinding[], port: StewardImPort, options: {pollMs?: number; waitMs?: number; signal?: AbortSignal} = {}): Promise<unknown> {
   const m = event.message;
-  if (m.sender.self || m.chat.ref.type !== 'direct' || !event.source.writable || !bindings.some(binding => binding.sourceId === m.chat.source && binding.userId === m.sender.id && binding.chatId === m.chat.ref.id)) return next();
+  if (!isStewardImBinding(event,bindings)) return next();
   const outcome: Outcome = {kind:'handled',by:'central-steward'};
   const commandId = `im-${digest(m.key)}`;
   const reply = (text: string, suffix: string) => event.reply(text, {operationId:`central-steward:${commandId}:${suffix}`});
@@ -103,13 +128,7 @@ export function mountStewardIm(ctx: Context, service: TaskSystemService): void {
   const bindings = service.config.stewardImBindings ?? [];
   if (!bindings.length) return;
   const shutdown = new AbortController(); ctx.effect(() => () => shutdown.abort());
-  const port: StewardImPort = {call: async (method,args) => {
-    if (deploymentPolicy(service.config).centralMode === 'host') return invokeStewardRemote(service.steward,method,args,undefined);
-    const remote=ctx.get('remoteExecution')?.coordinatorLedger;
-    if (!remote) throw new Error('Central steward disconnected');
-    return remote.stewardCall(method,args);
-  }};
   // Structural optional event port keeps IM optional for hosts without an IM bundle.
   const events = ctx as unknown as {on(name: 'im/message', listener: (event: ImEvent,next:()=>Promise<unknown>)=>Promise<unknown>, options: {prepend: boolean}): unknown};
-  events.on('im/message',(event,next)=>routeStewardIm(event,next,bindings,port,{signal:shutdown.signal}),{prepend:true});
+  events.on('im/message',async(event,next)=>(await routeConfiguredStewardIm(ctx,event,{signal:shutdown.signal})) ?? next(),{prepend:true});
 }

@@ -28,6 +28,7 @@ test('official Cordis waterfall consumes bound commands before older command lis
  ctx.on('im/message',async(_event,next)=>{oldCommands++;return next();},{prepend:true});
  const service={config:{centralMode:'remote',stewardImBindings:[binding]}};
  // The bound /clear path must not need or call a central service.
+ const provided=await ctx.plugin({name:'steward-im-fixture-service',apply(scope){scope.reflect.provide('taskSystem',service);}});await provided.await();
  mountStewardIm(ctx,service);
  try {
   const f=fixture({command:{name:'clear'}});
@@ -76,4 +77,18 @@ test('explicit continuation freezes the recent central topic and duplicate deliv
  const port={call:async(method,args)=>{if(method==='send'){sends++;sent=args[0];return answer();}return {messages:[],commandMessage:sends?answer().commandMessage:null,topicActivity:{latestMessage:{scope:{kind:'workbench',topicId:'central-topic'}}},router:[]};}};
  await routeStewardIm(f.event,()=>assert.fail(),[binding],port);assert.equal(sent.text,'继续中央正在讨论的内容');assert.deepEqual(sent.target,{kind:'workbench',topicId:'central-topic'});assert.equal(sent.routeQuestionId,undefined);
  await routeStewardIm(f.event,()=>assert.fail(),[binding],port);assert.equal(sends,1);
+});
+
+
+test('the public owner route retains a disabled runtime reservation and never falls into another session',async()=>{
+ const {routeConfiguredStewardIm}=await import('../dist/channels.js');const f=fixture({text:'/history',command:{name:'history'}});
+ const ctx={get:name=>name==='loader'?{entries:()=>[{options:{name:'@dsh-task/task-system/plugin',config:{stewardImBindings:[binding]}}}]}:undefined};
+ const outcome=await routeConfiguredStewardIm(ctx,f.event);assert.equal(outcome.by,'central-steward');assert.match(f.replies[0].text,/中央管家暂时不可用/);
+ f.event.message.sender.id='unbound';assert.equal(await routeConfiguredStewardIm(ctx,f.event),undefined);assert.equal(f.replies.length,1);
+});
+
+test('the public owner route respects an explicitly removed binding over a stale live service',async()=>{
+ const {routeConfiguredStewardIm}=await import('../dist/channels.js');const f=fixture();
+ const ctx={get:name=>name==='loader'?{entries:()=>[{options:{name:'@dsh-task/task-system/plugin',config:{stewardImBindings:[]}}}]}:{config:{stewardImBindings:[binding]}}};
+ assert.equal(await routeConfiguredStewardIm(ctx,f.event),undefined);assert.equal(f.replies.length,0);
 });

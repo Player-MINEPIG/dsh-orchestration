@@ -26,3 +26,6 @@ export interface TaskChannelPort {
   /** Cancellation follows the same owning native execution's quiescence. */
   native?: { cancelTask(taskId: string, runId?: string): Promise<void> };
 }
+
+/** Direct owner routing for compatible IM plugins, independent of listener order. */
+export { routeConfiguredStewardIm } from "./steward-im.js";
