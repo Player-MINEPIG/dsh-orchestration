@@ -227,3 +227,42 @@ test('planning rejects invalid expected execution estimates before persisting a 
     ledger.close();
   }
 });
+
+test('authenticated steward entry breaks an equal executor tie without restricting eligible devices', async () => {
+  const ledger = TaskLedger.open(':memory:', {nodeId:'central',role:'both'});
+  try {
+    for (const nodeId of ['central', 'mbp', 'pc-au']) {
+      registerExecutor(ledger, 'entry-'+nodeId, {nodeId, roles:['both'], enabled:true, models:[{provider:'fixture',model:'small',reasoningEfforts:[]}], capabilities:[],workspaceIds:[],maxConcurrent:2});
+      ledger.recordNodeHeartbeat(nodeId+'-ready',{nodeId,runtimeReady:true,activeExecutions:0});
+    }
+    const planner = new TaskPlanner(ledger, undefined, () => taskDecisionCatalog(ledger, {}), () => {});
+    const origin = {kind:'session',nodeId:'central',sessionId:'canonical-steward',executionNodeId:'mbp'};
+    assert.deepEqual(ledger.withDispatchOrigin(origin,()=>ledger.dispatchRoutes({})).map(route=>route.nodeId),['mbp','central','pc-au']);
+    const planned = await ledger.withDispatchOrigin(origin, () => planner.plan({requestId:'entry-preference',title:'Work from my device',description:'Use an eligible executor'}));
+    assert.equal(planned.proposal.executor.id,'mbp');
+    assert.equal(ledger.getDecision('entry-preference').input.nodeId,undefined,'entry preference does not become an explicit assignment');
+    const result = ledger.withDispatchOrigin(origin, () => planner.apply('entry-preference'));
+    const run = ledger.getRun(result.value.runId);
+    assert.equal(run.route.nodeId,'mbp');
+    assert.equal(run.dispatchOrigin.nodeId,'central');assert.equal(run.dispatchOrigin.sessionId,'canonical-steward');
+    assert.equal(run.dispatchOrigin.executionNodeId,'mbp');
+    assert.equal(ledger.withDispatchOrigin(origin,()=>ledger.dispatchRoutes({nodeId:'pc-au'})[0].nodeId),'pc-au');
+    assert.equal(ledger.preferredDispatchNode({}),undefined,'entry context is scoped to its admitted request');
+    ledger.recordNodeHeartbeat('mbp-busy',{nodeId:'mbp',runtimeReady:true,activeExecutions:2});
+    assert.equal(ledger.withDispatchOrigin(origin,()=>ledger.dispatchRoutes({})[0].nodeId),'central','available capacity wins over entry preference');
+    ledger.registerNode('disable-entry',{...ledger.getNode('mbp'),enabled:false});
+    const alternative=await ledger.withDispatchOrigin(origin,()=>planner.plan({requestId:'entry-other',title:'Use another machine',description:'The entry device is unavailable'}));
+    assert.equal(alternative.proposal.executor.id,'central');
+  } finally {ledger.close();}
+});
+
+test('explicit workspace wins over the steward entry preference and session origin alone does not bias devices', () => {
+  const ledger = TaskLedger.open(':memory:',{nodeId:'central',role:'both'});
+  try {
+    for (const nodeId of ['central','mbp']) registerExecutor(ledger,'workspace-'+nodeId,{nodeId,roles:['both'],enabled:true,models:[{provider:'fixture',model:'small',reasoningEfforts:[]}],capabilities:[],workspaceIds:nodeId==='central'?['shared']:[]});
+    ledger.registerWorkspace('shared-workspace',{workspaceId:'shared',nodeId:'central',path:'/shared',label:'Selected shared workspace',state:'ready',createdAt:new Date().toISOString()});
+    const origin={kind:'session',nodeId:'central',sessionId:'steward',executionNodeId:'mbp'};
+    assert.equal(ledger.withDispatchOrigin(origin,()=>ledger.dispatchRoutes({workspaceId:'shared'})[0].nodeId),'central');
+    assert.equal(ledger.withDispatchOrigin({...origin,executionNodeId:undefined},()=>ledger.dispatchRoutes({})[0].nodeId),'central');
+  } finally {ledger.close();}
+});
