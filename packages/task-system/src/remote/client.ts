@@ -484,8 +484,10 @@ export class RemoteClient {
 
 /** Complete bounded protocol adapter; all caller node IDs must match this authenticated identity. */
 export class RemoteLedgerClient implements LedgerPort {
-  stewardCall(method: StewardRemoteMethod, args: unknown[]): Promise<unknown> {
-    return this.command("steward", `steward:${randomUUID()}`, {method, args: JSON.parse(JSON.stringify(args))});
+  async stewardCall(method: StewardRemoteMethod, args: unknown[]): Promise<unknown> {
+    const result = await this.command<Json>("steward", `steward:${randomUUID()}`, {method, args: JSON.parse(JSON.stringify(args))});
+    if (isRecord(result) && isRecord(result.stewardReceipt)) return this.stewardCall("reconcile", [{conversationId:"main",commandId:result.stewardReceipt.commandId}]);
+    return result;
   }
   async pendingSessionMessages(
     _nodeId: string,

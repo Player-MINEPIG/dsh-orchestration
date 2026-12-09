@@ -256,7 +256,7 @@ function createStewardClient(React) {
             : ["FORBIDDEN", "UNAUTHORIZED"].includes(failure.details?.reason)
               ? `无法访问管家，请核对当前登录身份与访问权限：${failureText(failure)}`
               : `管家暂时无法读取，正在自动重连：${failureText(failure)}`);
-          if (plannerRequired && readCoordinatorPanelUrl) {
+          if ((plannerRequired || failure.details?.reason === "CENTRAL_UNAVAILABLE") && readCoordinatorPanelUrl) {
             try {
               const url = await readCoordinatorPanelUrl();
               if (!stopped) setCoordinatorPanelUrl(url);

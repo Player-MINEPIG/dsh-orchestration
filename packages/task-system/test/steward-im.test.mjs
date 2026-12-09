@@ -37,3 +37,9 @@ test('official Cordis waterfall consumes bound commands before older command lis
   assert.equal(oldCommands,1);assert.equal(dispatched,1);
  }finally{await ctx.fiber.dispose();}
 });
+
+
+test('central routing clarification is delivered as the actual question without an offline claim',async()=>{
+ const f=fixture();await routeStewardIm(f.event,()=>assert.fail(),[binding],{call:async(_method,args)=>({messages:[],commandMessage:null,router:[{commandId:args[0].commandId,phase:'clarifying',question:'这条消息是否继续昨天的话题？'}]})});
+ assert.equal(f.replies[0].text,'这条消息是否继续昨天的话题？');
+});

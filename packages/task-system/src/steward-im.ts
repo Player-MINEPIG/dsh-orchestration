@@ -32,7 +32,11 @@ export async function routeStewardIm(event: ImEvent, next: () => Promise<unknown
     if (!m.text.trim()) { await reply('此入口目前支持文字，请发送文字消息。','unsupported'); return outcome; }
     let snapshot = await port.call('send',[{conversationId:'main',commandId,text:m.text,routingMode:'auto'}]) as StewardSnapshot;
     const own = snapshot.commandMessage ?? snapshot.messages.find(row => row.commandId === commandId && row.role === 'user');
-    if (!own) throw new Error('中央管家未确认此消息，请稍后重试。');
+    if (!own) {
+      const clarification=snapshot.router?.find(row=>row.commandId===commandId && row.phase==='clarifying');
+      if(clarification){await reply(clarification.question || '请在中央管家确认这条消息的话题。','clarification');return outcome;}
+      throw new Error('中央管家未确认此消息，请稍后重试。');
+    }
     const until = Date.now() + (options.waitMs ?? 90000);
     while (!options.signal?.aborted) {
       const rows = snapshot.messages.filter(row => row.replyTo === own.id && row.role !== 'user');
