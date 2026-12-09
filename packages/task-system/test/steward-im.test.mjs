@@ -50,7 +50,7 @@ const answer=()=>({commandMessage:{id:'original-user',commandId:'pending-1',stat
 
 test('private text can select the same offered new-topic action without model routing',async()=>{
  const {stewardImQuestionId}=await import('../dist/steward-im.js');const q=question(),id=stewardImQuestionId(q),calls=[];
- const f=fixture({text:`/new ${id}`,command:{name:'new'}});
+ const f=fixture({text:`/new ${id}`});
  await routeStewardIm(f.event,()=>assert.fail(),[binding],{call:async(method,args)=>{calls.push({method,args});return method==='reconcile'?{messages:[],commandMessage:null,router:[q]}:answer();}});
  const sent=calls.find(row=>row.method==='send').args[0];assert.equal(sent.routeQuestionId,q.questionId);assert.equal(sent.routeCreateTopic,true);assert.deepEqual(sent.target,{kind:'workbench'});assert.equal(sent.routingMode,undefined);assert.equal(f.replies[0].text,'中央原请求已继续');
 });
@@ -73,7 +73,7 @@ test('selecting an existing offered target passes its exact recipient and reject
 });
 
 test('explicit continuation freezes the recent central topic and duplicate deliveries reuse canonical admission',async()=>{
- const f=fixture({text:'/continue 继续中央正在讨论的内容',command:{name:'continue'}});let sent,sends=0;
+ const f=fixture({text:'/continue 继续中央正在讨论的内容'});let sent,sends=0;
  const port={call:async(method,args)=>{if(method==='send'){sends++;sent=args[0];return answer();}return {messages:[],commandMessage:sends?answer().commandMessage:null,topicActivity:{latestMessage:{scope:{kind:'workbench',topicId:'central-topic'}}},router:[]};}};
  await routeStewardIm(f.event,()=>assert.fail(),[binding],port);assert.equal(sent.text,'继续中央正在讨论的内容');assert.deepEqual(sent.target,{kind:'workbench',topicId:'central-topic'});assert.equal(sent.routeQuestionId,undefined);
  await routeStewardIm(f.event,()=>assert.fail(),[binding],port);assert.equal(sends,1);
@@ -91,4 +91,34 @@ test('the public owner route respects an explicitly removed binding over a stale
  const {routeConfiguredStewardIm}=await import('../dist/channels.js');const f=fixture();
  const ctx={get:name=>name==='loader'?{entries:()=>[{options:{name:'@dsh-task/task-system/plugin',config:{stewardImBindings:[]}}}]}:{config:{stewardImBindings:[binding]}}};
  assert.equal(await routeConfiguredStewardIm(ctx,f.event),undefined);assert.equal(f.replies.length,0);
+});
+
+
+test('plain slash text remains a command when the admitted Feishu paragraph has no command metadata',async()=>{
+ for(const text of ['/history','/help']){
+  const f=fixture({text,content:{type:'message',children:[{type:'p',children:[{type:'text',attrs:{content:text},children:[]}]}]}});
+  await routeStewardIm(f.event,()=>assert.fail(),[binding],{call:async(method)=>{assert.equal(method,'reconcile');return {messages:[{role:'assistant',text:'CENTRAL_HISTORY'}],router:[]};}});
+  assert.match(f.replies[0].text,/CENTRAL_HISTORY/);
+ }
+ const f=fixture({text:'/clear'});
+ await routeStewardIm(f.event,()=>assert.fail(),[binding],{call:()=>assert.fail('unsupported command must not be sent to the model')});
+ assert.match(f.replies[0].text,/不执行本机/);
+});
+
+test('a real LOADING Loader can reserve a bound chat but cannot authorize central access',async()=>{
+ const {Context}=await import('@deepseek-ai/cordis');
+ const {routeConfiguredStewardIm}=await import('../dist/channels.js');
+ const ctx=new Context();let release,calls=0;const pending=new Promise(resolve=>release=resolve);
+ const config={centralMode:'host',stewardImBindings:[binding]};
+ const task=ctx.plugin({name:'active-task-fixture',apply(scope){scope.reflect.provide('taskSystem',{config,steward:{reconcile:async()=>{calls++;return {messages:[{role:'assistant',text:'ACTIVE_HISTORY'}],router:[]};}}});}});await task.await();
+ const loader=ctx.plugin({name:'loading-loader-fixture',apply(scope){scope.reflect.provide('loader',{entries:()=>[{options:{name:'@dsh-task/task-system/plugin',config}}]});return pending;}});
+ await new Promise(resolve=>setTimeout(resolve,0));
+ try{
+  assert.equal(ctx.get('loader'),undefined);assert.ok(ctx.get('loader',false));
+  const f=fixture({text:'/history'});assert.equal((await routeConfiguredStewardIm(ctx,f.event)).by,'central-steward');
+  assert.match(f.replies[0].text,/中央管家暂时不可用/);assert.equal(calls,0);
+  f.event.message.sender.id='other';assert.equal(await routeConfiguredStewardIm(ctx,f.event),undefined);
+  release();await loader.await();f.event.message.sender.id='owner';
+  await routeConfiguredStewardIm(ctx,f.event);assert.match(f.replies.at(-1).text,/ACTIVE_HISTORY/);assert.equal(calls,1);
+ }finally{release();await loader.await();await ctx.fiber.dispose();}
 });

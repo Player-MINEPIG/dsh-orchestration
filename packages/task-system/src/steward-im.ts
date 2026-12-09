@@ -57,7 +57,7 @@ export function isStewardImBinding(event: ImEvent, bindings: StewardImBinding[])
 }
 /** Retain the declared reservation when the runtime is disabled or unavailable. */
 export function configuredStewardImBindings(ctx: Context): StewardImBinding[] {
-  const declarations=[...(ctx.get('loader')?.entries() ?? [])].filter(entry=>entry.options.name==='@dsh-task/task-system/plugin')
+  const declarations=[...(ctx.get('loader',false)?.entries() ?? [])].filter(entry=>entry.options.name==='@dsh-task/task-system/plugin')
     .map(entry=>entry.options.config?.stewardImBindings).filter(Array.isArray);
   const value=declarations.at(-1) ?? ctx.get('taskSystem')?.config.stewardImBindings ?? [];
   return value.filter((binding: unknown): binding is StewardImBinding=>!!binding && typeof binding==='object' && ['sourceId','userId','chatId'].every(key=>typeof (binding as Record<string,unknown>)[key]==='string' && (binding as Record<string,string>)[key]!.length>0));
@@ -67,6 +67,9 @@ export async function routeConfiguredStewardIm(ctx: Context, event: ImEvent, opt
   const bindings=configuredStewardImBindings(ctx);
   if(!isStewardImBinding(event,bindings))return undefined;
   const port:StewardImPort={call:async(method,args)=>{
+    // A dormant declaration reserves the chat but cannot authorize a central read.
+    if(ctx.get('loader',false) && !ctx.get('loader'))throw new Error('Central configuration unavailable');
+    if(!isStewardImBinding(event,configuredStewardImBindings(ctx)))throw new Error('Central binding changed');
     const service=ctx.get('taskSystem');
     if(!service?.steward)throw new Error('Central steward unavailable');
     if(deploymentPolicy(service.config).centralMode==='host')return invokeStewardRemote(service.steward,method,args,undefined);
@@ -85,7 +88,8 @@ export async function routeStewardIm(event: ImEvent, next: () => Promise<unknown
   const reply = (text: string, suffix: string) => event.reply(text, {operationId:`central-steward:${commandId}:${suffix}`});
   try {
     const text=m.text.trim();
-    const history=m.command && ['history','历史','help','帮助'].includes(m.command.name);
+    const command=m.command?.name ?? /^\/([A-Za-z0-9][A-Za-z0-9_.-]*|历史|帮助)(?=$|\s)/u.exec(text)?.[1];
+    const history=command && ['history','历史','help','帮助'].includes(command);
     const action=/^(?:\/(?:new|choose|continue)(?:\s|$)|新开普通话题(?:\s|$)|选择\s|继续最近话题(?:\s|$))/.test(text);
     if(history){
       const snapshot=await port.call('reconcile',[{conversationId:'main',limit:12}]) as StewardSnapshot;
@@ -93,7 +97,7 @@ export async function routeStewardIm(event: ImEvent, next: () => Promise<unknown
       const pending=pendingQuestions(snapshot).map(questionText).join('\n\n');
       await reply([messages,pending].filter(Boolean).join('\n\n') || '中央管家还没有消息。','history');return outcome;
     }
-    if(m.command&&!action){await reply(help,'command');return outcome;}
+    if(command&&!action){await reply(help,'command');return outcome;}
     if(!text){await reply('此入口目前支持文字，请发送文字消息。','unsupported');return outcome;}
     let snapshot: StewardSnapshot;
     if(action){
