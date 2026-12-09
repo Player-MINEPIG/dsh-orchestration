@@ -90,7 +90,7 @@ export class ProjectCollaborationAuthority {
     }
     const run = this.queue.then(() => {
       validateCollaborationInput(input);
-      const execution=(input.action === "dispatch" || input.action === "session") ? this.ledger.withDispatchOrigin({kind:"session",nodeId,sessionId:input.sessionId,cwd:input.cwd,...(input.composition?{composition:input.composition}:{})},()=>this.execute(nodeId,commandId,input)) : this.execute(nodeId,commandId,input);
+      const execution=(input.action === "dispatch" || input.action === "session") ? this.ledger.withDispatchOrigin({kind:"session",nodeId,executionNodeId:nodeId,sessionId:input.sessionId,cwd:input.cwd,...(input.composition?{composition:input.composition}:{})},()=>this.execute(nodeId,commandId,input)) : this.execute(nodeId,commandId,input);
       return execution.catch(error=>{
         if(error instanceof TaskError && !["UNAVAILABLE","REMOTE_OUTCOME_UNCERTAIN","COLLABORATION_PENDING"].includes(error.code))this.db.prepare("UPDATE collaboration_commands SET result=? WHERE command_id=? AND result IS NULL").run(canonical({rejected:{code:error.code,message:error.message}}),`collaboration:${hash([nodeId,commandId])}`);
         throw error;

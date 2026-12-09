@@ -12,7 +12,7 @@ const millis = (value: string | undefined): number | null => {
 };
 const compactOrigin = (origin: DispatchOrigin | undefined): DispatchOrigin | undefined => {
   if (!origin || origin.kind === "system") return origin ? {kind:origin.kind,nodeId:origin.nodeId} : undefined;
-  return {kind:origin.kind,nodeId:origin.nodeId,sessionId:origin.sessionId,cwd:origin.cwd,parentLease:origin.parentLease,
+  return {kind:origin.kind,nodeId:origin.nodeId,sessionId:origin.sessionId,cwd:origin.cwd,parentLease:origin.parentLease,executionNodeId:origin.executionNodeId,stewardMessageId:origin.stewardMessageId,
     ...(origin.composition ? {composition:{provider:origin.composition.provider,model:origin.composition.model,
       reasoningEffort:origin.composition.reasoningEffort,preset:origin.composition.preset}} : {})};
 };

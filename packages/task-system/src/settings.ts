@@ -1,3 +1,4 @@
+import { remoteStewardProxy } from "./steward-remote.js";
 import { stewardCorrectionRead, stewardCorrect, stewardCorrectionHandoff } from "./steward-corrections.js";
 import { topicRelationInput } from "./steward-topic-relations.js";
 import { topicProjectOptionsInput, topicProjectConfigureInput, topicTaskCreateInput, topicTaskBindInput } from "./steward-topic-promotion.js";
@@ -688,6 +689,11 @@ export class TaskPluginSettings extends TypertRemoteService {
   }
   private stewardService() {
     const task = this.ctx.get("taskSystem");
+    if (task && deploymentPolicy(task.config).centralMode === "remote") {
+      const remote = this.ctx.get("remoteExecution");
+      if (!remote?.coordinatorLedger) throw new RemoteError("task/steward", "Central steward is disconnected", {reason:"CENTRAL_UNAVAILABLE",detail:"中央管家连接不可用，请检查设备连接设置。"});
+      return remoteStewardProxy((method,args) => remote.coordinatorLedger!.stewardCall(method,args));
+    }
     if (!task?.steward || deploymentPolicy(task.config).centralMode !== "host")
       throw new RemoteError("task/project", "Steward conversation requires a local planner", { reason: "PLANNER_REQUIRED" });
     return task.steward;
@@ -703,7 +709,7 @@ export class TaskPluginSettings extends TypertRemoteService {
     try { return await operation(); }
     catch (error) {
       if (error instanceof TaskError || error instanceof ProtocolError) throw new RemoteError("task/steward", "Steward action rejected", {
-        reason: error.code, detail: error.message.slice(0,2000), actionOutcome: this.stewardService().humanActionApplied(commandId,kind) ? "may-have-applied" : "not-applied",
+        reason: error.code, detail: error.message.slice(0,2000), ...(deploymentPolicy(this.ctx.get("taskSystem")!.config).centralMode === "host" ? {actionOutcome: this.stewardService().humanActionApplied(commandId,kind) ? "may-have-applied" as const : "not-applied" as const} : {}),
       });
       throw error;
     }
@@ -737,7 +743,7 @@ export class TaskPluginSettings extends TypertRemoteService {
       try { return await service.send(request); }
       catch (error) {
         if (error instanceof TaskError || error instanceof ProtocolError) throw new RemoteError("task/steward", "Steward send rejected", {
-          reason: error.code, detail: error.message.slice(0,2000), admission: service.commandStatus(request.conversationId, request.commandId),
+          reason: error.code, detail: error.message.slice(0,2000), ...(deploymentPolicy(this.ctx.get("taskSystem")!.config).centralMode === "host" ? {admission: service.commandStatus(request.conversationId, request.commandId)} : {}),
         });
         throw error;
       }

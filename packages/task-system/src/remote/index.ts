@@ -1,3 +1,5 @@
+import { invokeStewardRemote } from "../steward-remote.js";
+import type { StewardRuntime } from "../steward-runtime.js";
 import { ExecutorDemandReads } from "./executor-reads.js";
 import type { ExecutorClaim } from "../demand-reads.js";
 import type { RecoveryClaimHeader } from "./store.js";
@@ -166,6 +168,7 @@ const operationSchema = z.union([
   z.const("sessionMessages"),
   z.const("sessionMessageReply"),
   z.const("projectSnapshot"),
+  z.const("steward"),
   z.const("demandRead"),
   z.const("projectCollaborate"),
   z.const("executionModelView"),
@@ -343,6 +346,7 @@ function cloudflareCredentials(coordinator: NonNullable<Config["coordinator"]>) 
 }
 /** An independently replaceable taskSystem service supplies only this structural ledger seam. */
 export interface TaskSystemPort {
+  steward?: StewardRuntime;
   results?: Pick<NativeResultJournal,"pendingHeaders"|"get">;
   sessionPortal?: { beginConfigurationEdit(): Promise<() => void> };
   programs?: ProgramRegistry;
@@ -444,6 +448,7 @@ export class RemoteExecutionService extends Service {
     insist(store, "RECOVERY_STORE_REQUIRED", 503);
     if (config.exposeHttp && config.centralMode === "host")
       this.gateway = new RemoteGateway({
+        steward: (method,args,nodeId) => { const service = (this.ctx.get("taskSystem") as TaskSystemPort | undefined)?.steward; insist(service,"STEWARD_UNAVAILABLE",503); return invokeStewardRemote(service,method,args,nodeId); },
         role: config.role,
         nodeId: config.nodeId,
         verifier:

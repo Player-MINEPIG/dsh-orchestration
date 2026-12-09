@@ -55,6 +55,10 @@ export interface Source {
 }
 export type DispatchOrigin = { kind: "system"; nodeId: string } | {
   kind: "session"; nodeId: string; sessionId: string; cwd?: string;
+  /** Authenticated entry device, independent of the session that receives task returns. */
+  executionNodeId?: string;
+  /** Canonical steward request that created this execution, supplied by its native host. */
+  stewardMessageId?: string;
   composition?: {provider: string; model: string; reasoningEffort?: string; tools?: string[]; preset?: string};
   /** Evidence only; delivery never reactivates this old lease. */
   continuation?: {id:string;data:Json};

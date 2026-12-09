@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { StewardCorrections } from "./steward-corrections.js";
 import { StewardTopicRelations, topicRelationInput } from "./steward-topic-relations.js";
 import { StewardRecipients, type StewardSeat } from "./steward-recipients.js";
@@ -77,6 +78,10 @@ export class StewardRuntime {
   readonly evidence:StewardEvidence;
   readonly corrections:StewardCorrections;
   private readonly readOnlyTurns=new Map<string,{agent:Agent;turn:unknown;message:StewardMessage}>();
+  private readonly entryOrigin = new AsyncLocalStorage<string | undefined>();
+  private readonly dispatchOrigins = new Map<string, {agent: Agent; message: StewardMessage}>();
+  dispatchMessage(agent: Agent): string | undefined { const origin=this.dispatchOrigins.get(agent.id); return origin?.agent===agent ? origin.message.id : undefined; }
+  dispatchNode(agent: Agent): string | undefined { const origin=this.dispatchOrigins.get(agent.id); return origin?.agent===agent ? origin.message.originNodeId : undefined; }
   private readonly personalRequests = new WeakMap<Agent, StewardMessage>();
   private ctx: Context;
   private readonly sends = new Map<string, Promise<StewardSnapshot>>();
@@ -174,13 +179,15 @@ export class StewardRuntime {
       const previous=this.readOnlyTurns.get(payload.agent.id);
       if(previous&&previous.turn===payload.turn)return;
       this.readOnlyTurns.delete(payload.agent.id);
+      this.dispatchOrigins.delete(payload.agent.id);
       if(payload.message.source.kind!=="user"||!("rpcId" in payload.message.source))return;
       for(const source of this.store.sourcesForSession(payload.agent.id,this.task.config.nodeId)){
         const message=this.store.nativeRequest(source.conversationId,payload.message.source.rpcId,source.binding);
+        if(message&&canonical(payload.message.content)===canonical(this.promptContent(message))) this.dispatchOrigins.set(payload.agent.id,{agent:payload.agent,message});
         if(message?.workPlan&&canonical(payload.message.content)===canonical(this.promptContent(message)))this.readOnlyTurns.set(payload.agent.id,{agent:payload.agent,turn:payload.turn,message});
       }
     });
-    ctx.on("session/event",(session,event)=>{if(event.type==="turn/end")this.readOnlyTurns.delete(session.id)});
+    ctx.on("session/event",(session,event)=>{if(event.type==="turn/end"){this.readOnlyTurns.delete(session.id);this.dispatchOrigins.delete(session.id);}});
     ctx.inject(["tools"],scope=>scope.tools.guard(exec=>{
       if(!exec.agent||this.readOnlyTurns.get(exec.agent.id)?.agent!==exec.agent)return;
       if(["run_code","read","read_image","steward_recall","steward_evidence","steward_continuity","task_nodes","task_query","task_history","task_wait"].includes(exec.name))return;
@@ -201,7 +208,7 @@ export class StewardRuntime {
       const source = this.store.sourcesForSession(exec.agent.id, this.task.config.nodeId).find(source => source.binding.kind === "workbench");
       if (!source || this.taskCoordinator(source.binding,source.conversationId)) return;
       if (exec.agent.session.header.cwd !== source.binding.cwd) return "Workbench source workspace changed";
-      if (["steward_recall", "steward_evidence", "steward_continuity", "steward_create_project"].includes(exec.name)) return;
+      if (["steward_recall", "steward_evidence", "steward_continuity", "steward_create_project", "task_dispatch", "task_wait", "task_nodes", "task_query", "task_history"].includes(exec.name)) return;
       if (["read", "write", "edit", "read_image"].includes(exec.name) && workbenchFileAllowed(source.binding.cwd, exec.arguments)) return;
       if (exec.name === "read" && this.canReadAttachmentFile(exec.agent.id, exec.arguments)) return;
       return "Workbench tools may only access their own workspace or explicitly admitted attachments";
@@ -488,8 +495,8 @@ export class StewardRuntime {
       if(original?.workPlan&&!['steward_recall','steward_evidence','steward_continuity','read','read_image'].includes(exec.name))return "This independent part is read-only; dependent work still awaits clarification";
     });
     const files = kind === "workbench" ? ["read", "write", "edit", "read_image"] : ["read"];
-    ctx.tools.restrict({ allow: ["steward_recall","steward_evidence","steward_continuity", ...files.filter(name => ctx.tools.get(name, agent))] });
-    ctx.tools.guard(exec => exec.agent === agent && (["steward_recall","steward_evidence","steward_continuity"].includes(exec.name) || kind === "workbench" && exec.name === "steward_create_project" ||
+    ctx.tools.restrict({ allow: ["steward_recall","steward_evidence","steward_continuity", ...(kind === "workbench" ? ["task_dispatch","task_wait","task_nodes","task_query","task_history"] : []), ...files.filter(name => ctx.tools.get(name, agent))] });
+    ctx.tools.guard(exec => exec.agent === agent && (["steward_recall","steward_evidence","steward_continuity"].includes(exec.name) || kind === "workbench" && ["task_dispatch","task_wait","task_nodes","task_query","task_history"].includes(exec.name) || kind === "workbench" && exec.name === "steward_create_project" ||
       kind === "workbench" && files.includes(exec.name) && workbenchFileAllowed(agent.session.header.cwd ?? "", exec.arguments) ||
       exec.name === "read" && this.canReadAttachmentFile(agent.session.header.id, exec.arguments))
       ? undefined : kind === "workbench" ? "Workbench tools may only access their own workspace or explicitly admitted attachments" : "Personal conversations may only read their admitted attachments");
@@ -640,7 +647,10 @@ export class StewardRuntime {
     }
     this.requestDiagnostic = null;
   }
-  send(input: unknown): Promise<StewardSnapshot> {
+  send(input: unknown, originNodeId?: string): Promise<StewardSnapshot> {
+    return this.entryOrigin.run(originNodeId, () => this.sendOwned(input));
+  }
+  private sendOwned(input: unknown): Promise<StewardSnapshot> {
     this.ready();
     this.task.assertConversationAdmission();
     const request = stewardSend.parse(input);
@@ -649,7 +659,7 @@ export class StewardRuntime {
     const previous = routing ? undefined : this.store.replay(request);
     const active = this.sends.get(request.commandId);
     if (active) {
-      if (!previous) return active.then(() => this.send(request));
+      if (!previous) return active.then(() => this.sendOwned(request));
       return active;
     }
     if (previous) return this.reconcile({ conversationId: request.conversationId, commandId: request.commandId });
@@ -1085,7 +1095,7 @@ export class StewardRuntime {
     }
     if((!deliveryContext.continuation&&choice.kind==="selected"&&"groupToken" in choice&&choice.groupToken!==this.relations.stamp(intentTopic))||!this.sourceIsCurrent(defaultBinding,request.conversationId)||!this.sourceIsCurrent(binding,request.conversationId))throw new TaskError("CONFLICT","话题或承接者在登记前已变化。");
 
-    const message = this.store.accept(request, scope, binding, initialSeq, quote, { content, selection, permission, route, recipient, admission:"not-started", ...(sourceContextWithheld?{sourceContextWithheld:true}:{}), ...(deliveryContext.workPlan?{workPlan:deliveryContext.workPlan}:{}), ...(deliveryContext.contextEvidence?{contextEvidence:deliveryContext.contextEvidence}:{}), ...(routingClarification ? {routingClarification} : {}), ...(creation.length ? { creationContext: { instructionId: creation.find(item => requestsNewProject(item.text))?.id ?? creation[0]!.id, messageIds: creation.map(item => item.id) } } : {}) }, id => this.media.bind(request.conversationId, request.uploads ?? [], id));
+    const message = this.store.accept(request, scope, binding, initialSeq, quote, { content, selection, permission, route, recipient, admission:"not-started", ...(this.entryOrigin.getStore()?{originNodeId:this.entryOrigin.getStore()}:{}), ...(sourceContextWithheld?{sourceContextWithheld:true}:{}), ...(deliveryContext.workPlan?{workPlan:deliveryContext.workPlan}:{}), ...(deliveryContext.contextEvidence?{contextEvidence:deliveryContext.contextEvidence}:{}), ...(routingClarification ? {routingClarification} : {}), ...(creation.length ? { creationContext: { instructionId: creation.find(item => requestsNewProject(item.text))?.id ?? creation[0]!.id, messageIds: creation.map(item => item.id) } } : {}) }, id => this.media.bind(request.conversationId, request.uploads ?? [], id));
     this.maintenanceEligible.add(message.id);
     try { this.memory.prepare(binding); }
     catch (error) {
@@ -1325,11 +1335,21 @@ ${canonical(message.contextEvidence)}`:"";
         : { kind: "needs-reconciliation", reason: "Managed native admission or completion is unconfirmed. Later queued messages in this session wait for reconciliation; the original request is not resent." });
     this.task.projects?.resumeConversationQueue();
   }
+  private taskReturnSource(conversationId: string, binding: StewardBinding, source: {kind: string; [key: string]: unknown}): StewardMessage | undefined {
+    if (source.kind !== "dsh-task-result" || typeof source.taskId !== "string" || typeof source.eventId !== "string") return;
+    const delivery = this.task.ledger.sessionMessages(source.taskId).find(message => message.completion?.eventId === source.eventId && message.nodeId === binding.nodeId && message.sessionId === binding.sessionId);
+    const origin = delivery?.completion?.origin;
+    if (origin?.kind !== "session" || !origin.stewardMessageId || origin.nodeId !== binding.nodeId || origin.sessionId !== binding.sessionId) return;
+    try {
+      const message = this.store.message(origin.stewardMessageId);
+      return message.role === "user" && message.conversationId === conversationId && stewardBindingKey(message.source) === stewardBindingKey(binding) ? message : undefined;
+    } catch { return; }
+  }
   private observe(conversationId: string, cursor: StewardCursor, event: ObservedEvent) {
     if (event.seq <= cursor.afterSeq) return;
     if (event.type === "user/message") {
       const source = userData.parse(event.data);
-      const own = this.store.nativeRequest(conversationId, source.source.rpcId, cursor.binding);
+      const own = this.store.nativeRequest(conversationId, source.source.rpcId, cursor.binding) ?? this.taskReturnSource(conversationId, cursor.binding, source.source);
       if (own) {
         cursor.currentUser = own.id;
         if (!cursor.pendingUsers.includes(own.id)) cursor.pendingUsers.push(own.id);

@@ -8,6 +8,7 @@ import { dirname } from "node:path";
 import { closeSync, mkdirSync, openSync } from "node:fs";
 import {
   isTransientReceipt,
+  STEWARD_READ_RECEIPT_TTL_MS,
   TRANSIENT_RECEIPT_TTL_MS,
 } from "../receipt-retention.js";
 import {
@@ -541,7 +542,7 @@ export class RecoveryStore {
           "pending",
           envelope.operation,
           isTransientReceipt(envelope.operation, envelope.payload)
-            ? now + TRANSIENT_RECEIPT_TTL_MS
+            ? now + (envelope.operation === "steward" ? STEWARD_READ_RECEIPT_TTL_MS : TRANSIENT_RECEIPT_TTL_MS)
             : null,
         );
       return undefined;
@@ -765,7 +766,7 @@ export class RecoveryStore {
         .run(
           id,
           canonical(data),
-          isTransientReceipt(operation, data && typeof data === "object" && !Array.isArray(data) ? data.payload : undefined) ? now + TRANSIENT_RECEIPT_TTL_MS : null,
+          isTransientReceipt(operation, data && typeof data === "object" && !Array.isArray(data) ? data.payload : undefined) ? now + (operation === "steward" ? STEWARD_READ_RECEIPT_TTL_MS : TRANSIENT_RECEIPT_TTL_MS) : null,
         );
     });
   }

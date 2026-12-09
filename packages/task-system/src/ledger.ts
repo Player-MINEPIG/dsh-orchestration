@@ -2873,6 +2873,15 @@ export class TaskLedger {
     );
     return this.getRun(run.runId);
   }
+  preferredDispatchNode(input: {taskId?: string; projectId?: string; route?: ExecutionRoute; nodeId?: string; workspaceId?: string}): string | undefined {
+    if (input.route || input.nodeId || input.workspaceId) return;
+    const task = input.taskId ? this.getTask(input.taskId) : undefined;
+    if (task?.workspaceId) return;
+    const projectId = input.projectId ?? (task ? this.projectForTask(task.taskId) : this.dispatchProjectId());
+    if (projectId && this.projectWorkspaceConstraint(projectId)) return;
+    const origin = this.dispatchOrigins.getStore();
+    return origin?.kind === "session" ? origin.executionNodeId : undefined;
+  }
   dispatchRoutes(input:{taskId?:string;projectId?:string;route?:ExecutionRoute;nodeId?:string;executionModel?:ExecutionModelChoice;workspaceId?:string},excludedNodeId?:string): ExecutionRoute[] {
     const task=input.taskId?this.getTask(input.taskId):undefined;
     const projectId=input.projectId ?? (task?this.projectForTask(task.taskId):this.dispatchProjectId());
@@ -2899,7 +2908,8 @@ export class TaskLedger {
       }
     });
     const slots=(id:string)=>{const status=health.get(id);return Math.max(0,(status?.maxConcurrent ?? 1)-Math.max(status?.activeClaims ?? 0,status?.activeExecutions ?? 0));};
-    return routes.sort((a,b)=>Number(health.get(b.nodeId)?.state==="online")-Number(health.get(a.nodeId)?.state==="online") || slots(b.nodeId)-slots(a.nodeId) || a.nodeId.localeCompare(b.nodeId));
+    const preferredNode = this.preferredDispatchNode(input);
+    return routes.sort((a,b)=>Number(health.get(b.nodeId)?.state==="online")-Number(health.get(a.nodeId)?.state==="online") || slots(b.nodeId)-slots(a.nodeId) || Number(b.nodeId===preferredNode)-Number(a.nodeId===preferredNode) || a.nodeId.localeCompare(b.nodeId));
   }
   dispatchExistingTask(commandId: string, input: Omit<RunInput,"executionModel"> & {nodeId?:string;executionModel?:ExecutionModelChoice;retry?:boolean;expectedActionVersion?:string}, excludedNodeId?:string) {
     this.planner();

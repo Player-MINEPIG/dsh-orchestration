@@ -211,3 +211,19 @@ test('same-snapshot replacement cannot withdraw a manual grant or change an exis
  assert.equal(f.ledger.executorWorkspaceCatalog('a').sampledAt,1000);assert.equal(f.ledger.getWorkspace('old').state,'ready');assert.ok(f.ledger.getNode('a').workspaceIds.includes('old'));
  assert.throws(()=>announce(f,2000,[workspace('old','a','ready','/executor-a/old'),workspace('replacement','a','ready','/executor-a/old')]),{code:'INVALID'});
 });
+
+test('authenticated entry preference ignores coordinator cwd and preserves project execution constraints',async t=>{
+ const f=fixture(t),task=f.task();
+ f.db.exec('CREATE TABLE pr_project_workspaces(project TEXT PRIMARY KEY,workspace TEXT NOT NULL)');
+ f.db.prepare('INSERT INTO pr_project_workspaces VALUES(?,?)').run('p',JSON.stringify({workspaceId:'scheduler-only',nodeId:'scheduler',path:'/scheduler/private',scope:'coordinator'}));
+ const origin={kind:'session',nodeId:'scheduler',sessionId:'central-steward',cwd:'/scheduler/private',executionNodeId:'b'};
+ f.settings('p',{allowedNodeIds:['a','b'],executionBindings:{a:'a1',b:'b2'}});
+ const planned=await f.ledger.withDispatchOrigin(origin,()=>new TaskPlanner(f.ledger,undefined,()=>taskDecisionCatalog(f.ledger,{}),()=>{}).plan({requestId:command(),taskId:task.taskId,title:task.title,description:''}));
+ assert.equal(planned.proposal.executor.id,'b');
+ const routes=f.ledger.withDispatchOrigin(origin,()=>f.ledger.dispatchRoutes({taskId:task.taskId}));
+ assert.equal(routes.length,2);assert.equal(routes[0].nodeId,'b');assert.equal(routes[0].workspaceId,'b2');
+ assert.equal(f.ledger.withDispatchOrigin(origin,()=>f.ledger.dispatchRoutes({taskId:task.taskId,nodeId:'a'})[0].workspaceId),'a1');
+ f.settings('p',{allowedNodeIds:['a']});
+ assert.equal(f.ledger.withDispatchOrigin(origin,()=>f.ledger.dispatchRoutes({taskId:task.taskId})[0].nodeId),'a','project constraints may select another allowed device');
+ assert.equal(f.ledger.snapshot().runs.length,0);
+});

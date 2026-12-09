@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {join} from 'node:path';
+import {createNativeHarness} from './native-harness.mjs';
+import {registerExecutor} from './executor-fixture.mjs';
+
+async function until(service, predicate) {
+  for (let n=0;n<400;n++) {
+    const snapshot=await service.reconcile({conversationId:'main'});
+    if (predicate(snapshot)) return snapshot;
+    await new Promise(resolve=>setTimeout(resolve,10));
+  }
+  throw new Error('The native task return did not reach the canonical steward conversation');
+}
+
+for (const kind of ['personal','workbench']) test(`asynchronous execution results return to their exact ${kind} steward request`,{timeout:15000},async()=>{
+  const h=await createNativeHarness({config:{role:'both',nodeId:'central',schedulerEnabled:false,projectAgentOptions:{provider:'test-offline',model:'script'}}});
+  try {
+    const service=h.ctx.taskSystem,s=service.steward,ledger=h.ledger;
+    service.projects.saveSettings({root:join(h.dir,'projects'),expectedRevision:0});
+    h.adapter.script.push('The requested work has been dispatched.','The MBP result is now available in this conversation.');
+    await s.send({conversationId:'main',commandId:'origin',text:'Run the authorized bounded task on MBP.',target:{kind}});
+    const initial=await until(s,value=>value.messages.some(message=>message.commandId==='origin'&&message.state.kind==='completed'));
+    const original=initial.messages.find(message=>message.commandId==='origin');
+    registerExecutor(ledger,'mbp',{nodeId:'mbp',roles:['executor'],enabled:true,capabilities:[],workspaceIds:[],models:[{provider:'fixture',model:'small',reasoningEfforts:[]}]});
+    const origin={kind:'session',nodeId:'central',sessionId:original.source.sessionId,cwd:original.source.cwd,stewardMessageId:original.id,executionNodeId:'mbp',composition:{provider:'test-offline',model:'script',tools:[]}};
+    const task=ledger.withDispatchOrigin(origin,()=>ledger.createTask('task',{title:'Bounded MBP task',policy:{settlementQuietMs:0}}).value);
+    const run=ledger.withDispatchOrigin(origin,()=>ledger.createRun('run',{taskId:task.taskId,route:{nodeId:'mbp',provider:'fixture',model:'small',requiredCapabilities:[]}}).value);
+    const attempt=ledger.claim('claim',{runId:run.runId,nodeId:'mbp',ttlMs:10000}).value.attempt;
+    ledger.submit('result',{runId:run.runId,nodeId:'mbp',attemptId:attempt.attemptId,fence:attempt.fence,outcome:'success',summary:'A bounded remote result',report:{title:'Result',body:'MBP completed the isolated fixture'}});
+    service.tick();
+    const returned=await until(s,value=>value.messages.some(message=>message.text==='The MBP result is now available in this conversation.'));
+    const reply=returned.messages.find(message=>message.text==='The MBP result is now available in this conversation.');
+    assert.equal(reply.replyTo,original.id);assert.deepEqual(reply.source,original.source);assert.deepEqual(reply.scope,original.scope);
+    assert.equal(ledger.getRun(run.runId).route.nodeId,'mbp');
+    await s.reconcile({conversationId:'main'});
+    assert.equal(s.snapshot({conversationId:'main'}).messages.filter(message=>message.text===reply.text).length,1,'reading again does not repeat the native result');
+  } finally {await h.dispose();}
+});
+
+test('MBP sends to one central steward, executes in its local native session and receives the canonical result',{timeout:20000},async()=>{
+  const central=await createNativeHarness({config:{role:'planner',nodeId:'central',schedulerEnabled:false,projectAgentOptions:{provider:'test-offline',model:'script'}},script:[{name:'task_dispatch',args:{commandId:'mbp-dispatch',title:'Bounded device task',description:'Complete the isolated device fixture.'}},'The MBP task was dispatched.','The local execution finished and this is the shared result.']});
+  const executor=await createNativeHarness({executionRoot:true,config:{role:'executor',nodeId:'mbp'},script:[{name:'task_submit_result',args:{outcome:'success',summary:'Executed on MBP',reportTitle:'MBP result',reportBody:'The actual MBP native agent executed this fixture.'}}]});
+  const {generateKeyPairSync}=await import('node:crypto');
+  const {SessionId}=await import('@deepseek-ai/dsh-session');
+  const {RemoteGateway,RemoteClient,RemoteLedgerClient,RecoveryStore,ExecutorWorker,IdentityVerifier,nativeExecutionAdapter}=await import('../../packages/task-system/dist/remote/api.js');
+  const {EXECUTOR_OPERATIONS}=await import('../../packages/task-system/dist/remote/protocol.js');
+  const {invokeStewardRemote}=await import('../../packages/task-system/dist/steward-remote.js');
+  const stores=['server','client','worker'].map(name=>new RecoveryStore(join(executor.dir,name+'.sqlite')));
+  let gateway,worker,client;
+  try {
+    const ledger=central.ledger,s=central.ctx.taskSystem.steward;
+    central.ctx.taskSystem.projects.saveSettings({root:join(central.dir,'projects'),expectedRevision:0});
+    registerExecutor(ledger,'mbp',{nodeId:'mbp',roles:['executor'],enabled:true,capabilities:[],workspaceIds:[],models:[{provider:'test-offline',model:'script',reasoningEfforts:[]}]});
+    const keys=generateKeyPairSync('ed25519');
+    const peer={keyId:'mbp-key',nodeId:'mbp',publicKey:keys.publicKey,audience:'central',operations:EXECUTOR_OPERATIONS,workspaces:[],capabilities:['steward:main']};
+    gateway=new RemoteGateway({role:'planner',nodeId:'central',ledger,store:stores[0],verifier:new IdentityVerifier({audience:'central',peers:[peer]}),steward:(method,args,nodeId)=>invokeStewardRemote(s,method,args,nodeId)});
+    client=new RemoteClient({endpoint:'https://isolated.invalid/commands',nodeId:'mbp',keyId:peer.keyId,audience:'central',privateKey:keys.privateKey,store:stores[1],fetch:async(_url,options)=>new Response(JSON.stringify(await gateway.handle(options.body)))});
+    const remote=new RemoteLedgerClient(client,'mbp');
+    worker=new ExecutorWorker({ledger:remote,store:stores[2],provider:nativeExecutionAdapter(executor.ctx.taskSystem.native,{provider:'test-offline',models:[{model:'script',reasoningEfforts:[]}],capabilities:[]}),projectRoot:()=>executor.dir,policy:{role:'executor',nodeId:'mbp',capabilities:[],workspaces:[]}});
+    await remote.stewardCall('send',[{conversationId:'main',commandId:'from-mbp',text:'Execute the bounded task on an eligible device.',target:{kind:'workbench'}}]);
+    const initial=await until(s,value=>value.messages.some(message=>message.commandId==='from-mbp'&&message.state.kind==='completed'));
+    const original=initial.messages.find(message=>message.commandId==='from-mbp');
+    assert.equal(original.originNodeId,'mbp');assert.equal(original.source.nodeId,'central');
+    const [run]=ledger.snapshot().runs;assert.ok(run,'the real steward tool creates one central run');assert.equal(run.route.nodeId,'mbp');assert.equal(run.dispatchOrigin.stewardMessageId,original.id);
+    const [executed]=await worker.pollOnce(1);assert.equal(executed.status,'fulfilled');assert.equal(executed.value.state,'acknowledged');
+    assert.equal(ledger.getRun(run.runId).state,'succeeded');assert.equal(executor.adapter.requests.length,1);
+    const attempt=ledger.snapshot().attempts.find(item=>item.runId===run.runId);assert.ok(attempt.sessionId);
+    assert.ok(await executor.ctx.sessionPersistence.stat(SessionId(attempt.sessionId)));assert.ok(!await central.ctx.sessionPersistence.stat(SessionId(attempt.sessionId)));
+    assert.equal(executor.ledger.snapshot().tasks.length,0,'execution does not fork the central business ledger');
+    central.ctx.taskSystem.tick();
+    const finished=await until(s,value=>value.messages.some(message=>message.text==='The local execution finished and this is the shared result.'));
+    const result=finished.messages.find(message=>message.text==='The local execution finished and this is the shared result.');assert.equal(result.replyTo,original.id);
+    const fromMbp=await remote.stewardCall('reconcile',[{conversationId:'main'}]);
+    assert.deepEqual(fromMbp.messages.map(message=>message.id),finished.messages.map(message=>message.id),'the local entry reads the exact central message identities');
+    assert.equal((await worker.pollOnce(1)).length,0);assert.equal(executor.adapter.requests.length,1);
+  } finally {
+    await worker?.dispose();await client?.dispose();await gateway?.dispose();for(const store of stores)store.close();
+    await executor.dispose();await central.dispose();
+  }
+});

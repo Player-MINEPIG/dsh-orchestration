@@ -36,10 +36,17 @@ test('mounted signed loopback listener and executor execute and reconnect withou
     await executor.ctx.remoteExecution.heartbeatNow();
     assert.equal(ledger.nodeStatuses()[0].state,'online');
     const task=ledger.createTask('signed-task',{title:'Signed native fixture',workspaceId:'workspace',policy:{allowedNodeIds:['worker'],allowedWorkspaceIds:['workspace'],allowedTools:[]}}).value;
-    const run=ledger.createRun('signed-run',{taskId:task.taskId,route:{nodeId:'worker',workspaceId:'workspace',requiredCapabilities:['fixture'],provider:'test-offline',model:'script'}}).value;
+    const origin={kind:'session',nodeId:'planner',sessionId:'canonical-steward',executionNodeId:'worker'};
+    const run=ledger.withDispatchOrigin(origin,()=>ledger.createRun('signed-run',{taskId:task.taskId,route:{nodeId:'worker',workspaceId:'workspace',requiredCapabilities:['fixture'],provider:'test-offline',model:'script'}}).value);
     const [result]=await executor.ctx.remoteExecution.nativeWorker.pollOnce(1);
     assert.equal(result.status,'fulfilled');assert.equal(result.value.state,'acknowledged');
     assert.equal(ledger.getRun(run.runId).state,'succeeded');assert.equal(executor.adapter.requests.length,1);
+    const attempt=ledger.snapshot().attempts.find(item=>item.runId===run.runId);
+    assert.ok(attempt.sessionId,'the actual executor session is bound in the central ledger');
+    const persisted=await executor.ctx.sessionPersistence.open(SessionId(attempt.sessionId),'read');
+    assert.equal(persisted.header.cwd,executor.dir);await persisted.close();
+    assert.ok(!await authority.ctx.sessionPersistence.stat(SessionId(attempt.sessionId)),'the workload session is not created on the central host');
+    assert.deepEqual(ledger.getRun(run.runId).dispatchOrigin,origin);
     await clientFiber.dispose();clientFiber=undefined;await serverFiber.dispose();serverFiber=undefined;
     serverFiber=await authority.ctx.plugin(remotePlugin,serverConfig);await serverFiber.await();
     clientFiber=await executor.ctx.plugin(remotePlugin,clientConfig);await clientFiber.await();

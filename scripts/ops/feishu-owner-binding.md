@@ -1,0 +1,15 @@
+# One-time Feishu owner metadata capture
+
+Use this temporary operations module only when the configured app cannot read its new owner's direct-chat metadata through existing permitted APIs. It observes the official `satori/receive` event before IM admission. The current IM core awaits its receive listeners, then emits ordinary message observers. The adapter supplies `session.type`, `session.bot.platform/config.appId/id`, and `session.message.chat/sender/id/time/content`. Text elements store their text in `attrs.content`.
+
+The module grants no access and sends no message. It accepts only the configured app's direct message with an exact fresh challenge and writes the matching identity metadata once. Existing IM admission and task dispatch continue independently. Do not send other data through this helper.
+
+1. Use the verified dev copy of `feishu-owner-binding.mjs` on AWS. Check the live host is idle before any required reload. Create `/home/ubuntu/.dsh/support` with owner-only access. Preserve the current Cordis patch and any existing output as a dated operator backup.
+2. Generate a new random challenge with at least 16 random hexadecimal characters. Keep its full phrase in the operator's private session only. Set `issuedAt` and `expiresAt` to integer epoch milliseconds, at most ten minutes apart. Compute SHA-256 of the configured app ID and of the full challenge phrase. Never commit a live challenge, app credential, or binding record.
+3. Temporarily add one official Cordis plugin row with `name: file:///absolute/verified/path/feishu-owner-binding.mjs` and config containing only `appIdHash`, `challengeHash`, `issuedAt`, and `expiresAt`. Load it through the supported idle config reload path. Ask the owner to send the exact phrase in a private chat with the identified bot after loading succeeds.
+4. Read only `/home/ubuntu/.dsh/support/feishu-owner-binding.json`. It contains bot, direct-chat, sender and message identifiers plus timestamps. Confirm the result with the owner before configuring exact `users`/`chats` admission and the task plugin's owner binding. The module never treats capture as authorization.
+5. Remove the temporary plugin row and reload that row. Delete the temporary challenge/config and module copy after removing its live reference. Remove the capture file after storing only the required approved binding in protected configuration. Preserve the rollback backup privately. At expiry or capture the receive listener stops automatically, but operators must still remove the temporary deployment.
+
+A missing file after expiry proves no match was captured. It does not establish whether the adapter is connected or whether a message was delivered. Do not broaden IM sources to compensate. The output path is fixed and the exclusive file creation refuses overwrite or an existing symlink.
+
+Run `node --test scripts/ops/feishu-owner-binding.test.mjs` to check the exact-match, direct-chat, application, expiry and timestamp boundaries. Real pairing still requires one owner-originated message and confirmation.

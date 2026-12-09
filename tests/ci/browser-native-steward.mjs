@@ -47,12 +47,12 @@ export async function testNativeSteward(browser, { output } = {}) {
     if (output) await page.screenshot({ path: join(output, 'native-steward-pending-startup.png'), fullPage: true });
     startupFailure = 'executor';
     await reloadSteward();
-    await startup.getByRole('alert').filter({ hasText: '本机未提供中央规划服务' }).waitFor();
+    await startup.getByRole('alert').filter({ hasText: '中央管家连接不可用' }).waitFor();
     releaseStartup();
     assert.equal(await startup.getByText('正在恢复管家…', { exact: true }).count(), 0);
     const deniedReads = startupReads;
     await page.waitForTimeout(1700);
-    assert.equal(startupReads, deniedReads, 'An executor role rejection waits for an explicit reconnect');
+    assert.ok(startupReads > deniedReads, 'A disconnected central steward retries its read without creating a local conversation');
     assert.equal(calls.length, 0, 'Startup recovery never sends a user request');
     if (output) await page.screenshot({ path: join(output, 'native-steward-executor-startup.png'), fullPage: true });
     assert.equal(await startup.getByRole('link', { name: '打开中央管家', exact: true }).count(), 0, 'An unconfigured executor retains manual central-node guidance');

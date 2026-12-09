@@ -84,3 +84,17 @@ test('project session poll receipts expire while admissions and placement writes
   for(const key of ['poll','read']){assert.equal(store.receipt('worker',key),undefined);assert.equal(store.outbound(key),undefined);}
   for(const key of ['write','placement']){assert.equal(store.receipt('worker',key).state,'done');assert.equal(store.outbound(key).state,'done');}
 });
+
+
+test('central steward polling receipts expire after one minute while sends and resolution remain durable',t=>{
+ const s=new RecoveryStore(join(directory(t),'steward.sqlite'));t.after(()=>s.close());
+ const read={...envelope(1,'steward','read'),payload:{method:'reconcile',args:[{conversationId:'main'}]}};
+ s.admit(read,1000);s.complete('worker','read',{messages:[]});
+ s.saveOutbound('read',{operation:'steward',payload:read.payload,state:'done',receipt:{messages:[]}},1000);
+ s.admit({...envelope(2,'steward','send'),payload:{method:'send',args:[{conversationId:'main',text:'hello'}]}},1000);s.uncertain('worker','send');
+ s.saveOutbound('send',{operation:'steward',payload:{method:'send'},state:'uncertain'},1000);
+ assert.equal(s.receipt('worker','read',60999).state,'done');
+ s.admit(envelope(3,'listWork','next'),61001);s.saveOutbound('next',{operation:'listWork',state:'done'},61001);
+ assert.equal(s.receipt('worker','read'),undefined);assert.equal(s.outbound('read'),undefined);
+ assert.equal(s.receipt('worker','send').state,'uncertain');assert.equal(s.outbound('send').state,'uncertain');
+});

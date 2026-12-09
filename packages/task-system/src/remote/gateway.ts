@@ -1,3 +1,4 @@
+import { validateStewardRemote, STEWARD_CONVERSATION_CAPABILITY, type StewardRemoteMethod } from "../steward-remote.js";
 import { demandReadMethods, type DemandReadMethod } from "../demand-reads.js";
 import { parseDemandRead } from "../demand-read-inputs.js";
 import { sessionContinuation, CheckinRefs } from "./ports.js";
@@ -251,6 +252,8 @@ function delegation(input: Record<string, Json>): void {
 export function validatePayload(envelope: CommandEnvelope): void {
   const p = envelope.payload;
   switch (envelope.operation) {
+    case "steward":
+      fields(p, ["method", "args"]); validateStewardRemote(p.method, p.args); break;
     case "projectCollaborate":
       fields(p, ["input"]);
       try {
@@ -690,6 +693,7 @@ export function validatePayload(envelope: CommandEnvelope): void {
   }
 }
 export interface GatewayOptions {
+  steward?: (method: StewardRemoteMethod, args: unknown[], nodeId: string) => Promise<unknown>;
   role: Role;
   nodeId: string;
   verifier: RequestVerifier;
@@ -815,6 +819,11 @@ export class RemoteGateway {
         );
       let result: unknown;
       switch (envelope.operation) {
+        case "steward":
+          insist(this.options.steward, "STEWARD_UNAVAILABLE", 503);
+          result = await this.options.steward(p.method as StewardRemoteMethod, p.args as unknown[], peer.nodeId);
+          if (["send","resolve"].includes(String(p.method)) && Array.isArray(p.args) && isRecord(p.args[0])) result = {stewardReceipt:{conversationId:"main",commandId:p.args[0].commandId}};
+          break;
         case "executionModelView": {
           if(p.read!==undefined) {
             insist(ledger.readExecutionModels,"EXECUTION_CATALOG_UNSUPPORTED",503);
@@ -1495,6 +1504,7 @@ export class RemoteGateway {
       );
       return;
     }
+    if (e.operation === "steward") { insist(peer.capabilities.includes(STEWARD_CONVERSATION_CAPABILITY), "STEWARD_CONVERSATION_DENIED", 403); return; }
     if (e.operation === "receipt" || e.operation === "listWork") return;
     if (
       e.operation === "heartbeat" ||
