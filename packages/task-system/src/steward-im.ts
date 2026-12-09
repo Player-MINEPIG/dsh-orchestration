@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis';
 import { createHash } from 'node:crypto';
-import type { StewardSnapshot } from './steward-contracts.js';
+import type { StewardSnapshot, StewardSend } from './steward-contracts.js';
 import { deploymentPolicy } from './deployment.js';
 import type { TaskSystemService } from './dsh-plugin.js';
 import { invokeStewardRemote, type StewardRemoteMethod } from './steward-remote.js';
@@ -14,6 +14,43 @@ interface ImEvent {
 type Outcome = {kind: 'handled'; by: string} | {kind: 'ignored'};
 export interface StewardImPort { call(method: StewardRemoteMethod, args: unknown[]): Promise<unknown> }
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+type PendingQuestion = StewardSnapshot['router'][number];
+export const stewardImQuestionId = (question: PendingQuestion): string => digest(JSON.stringify([question.questionId,question.question,question.options])).slice(0,10);
+const pendingQuestions = (snapshot: StewardSnapshot) => (snapshot.router ?? []).filter(row=>row.phase==='clarifying' && !row.parent);
+function questionText(question: PendingQuestion): string {
+  const id=stewardImQuestionId(question);
+  const options=question.options ?? [];
+  return [`待确认 ${id}`,`原请求 ${question.text.slice(0,120)}${question.text.length>120?'…':''}`,question.question,
+    ...options.map((option,index)=>`${index+1}. ${option.label.slice(0,100)}\n回复 /choose ${id} ${index+1}`),
+    options.some(option=>option.action==='create-topic')?`也可回复 /new ${id} 新开普通话题。`:'',
+    '发送 /continue 内容 可明确续接最近中央话题。'].filter(Boolean).join('\n');
+}
+const help='发送普通文字与中央管家对话。/history 查看记录和待确认请求，/new 标识 新开该请求的话题，/choose 标识 序号 选择网页提供的去向，/continue 内容 续接最近中央话题。此入口不执行本机会话的停止、清空或重置命令。';
+async function actionInput(text: string, commandId: string, snapshot: StewardSnapshot, port: StewardImPort): Promise<{input?: StewardSend; snapshot?: StewardSnapshot; notice?: string}> {
+  if(snapshot.commandMessage) return {snapshot};
+  const create=/^(?:\/new|新开普通话题)(?:\s+([a-f0-9]{10}))?$/i.exec(text);
+  const choose=/^(?:\/choose|选择)\s+([a-f0-9]{10})\s+([1-4])$/i.exec(text);
+  const continued=/^(?:\/continue|继续最近话题)\s+([\s\S]+)$/i.exec(text);
+  const frozen=snapshot.router?.find(row=>row.commandId===commandId);
+  const expectedText=continued?.[1]?.trim() ?? text;
+  if(frozen) return frozen.original.text===expectedText ? {input:frozen.original} : {notice:'同一消息的内容已变化，请发送一条新消息。'};
+  if(continued){
+    const latest=snapshot.topicActivity?.latestMessage;
+    if(!latest)return {notice:'中央管家尚无最近话题。请先发送普通文字，再按待确认提示选择。'};
+    return {input:{conversationId:'main',commandId,text:continued[1]!.trim(),target:latest.scope}};
+  }
+  if(!create&&!choose)return {notice:help};
+  const id=create?.[1]??choose?.[1];
+  const questions=id?(snapshot.router??[]).filter(row=>!row.parent && stewardImQuestionId(row)===id):pendingQuestions(snapshot);
+  if(questions.length!==1)return {notice:questions.length>1?'有多条待确认请求，请使用 /history 中的标识明确选择。':'此标识不存在或选项已更新，请用 /history 核对最新提示。'};
+  const question=questions[0]!;
+  if(question.phase==='resolved') return {snapshot:await port.call('reconcile',[{conversationId:'main',commandId:question.commandId,limit:50}]) as StewardSnapshot};
+  if(question.phase!=='clarifying')return {notice:'这条请求仍在处理，请稍后用 /history 查看。'};
+  const option=create?question.options.find(option=>option.action==='create-topic'):question.options[Number(choose![2])-1];
+  if(!option)return {notice:'原问题没有提供这个选项，请用 /history 核对。'};
+  return {input:{conversationId:'main',commandId,text,routeQuestionId:question.questionId,target:option.target,
+    ...(option.recipient?{recipient:option.recipient}:{}),...(option.action==='create-topic'?{routeCreateTopic:true}:{}),}};
+}
 /** One explicitly bound owner private chat shares the central conversation. */
 export async function routeStewardIm(event: ImEvent, next: () => Promise<unknown>, bindings: StewardImBinding[], port: StewardImPort, options: {pollMs?: number; waitMs?: number; signal?: AbortSignal} = {}): Promise<unknown> {
   const m = event.message;
@@ -22,19 +59,28 @@ export async function routeStewardIm(event: ImEvent, next: () => Promise<unknown
   const commandId = `im-${digest(m.key)}`;
   const reply = (text: string, suffix: string) => event.reply(text, {operationId:`central-steward:${commandId}:${suffix}`});
   try {
-    if (m.command) {
-      if (['history','历史','help','帮助'].includes(m.command.name)) {
-        const snapshot = await port.call('reconcile',[{conversationId:'main',limit:12}]) as StewardSnapshot;
-        await reply(snapshot.messages.map(row => `${row.role === 'user' ? '你' : '管家'} · ${row.text.slice(0,1200)}`).join('\n\n') || '中央管家还没有消息。','history');
-      } else await reply('此私聊连接中央管家。发送普通消息即可继续对话，/history 查看最近记录。此入口不执行本机会话的停止、清空或重置命令。','command');
-      return outcome;
+    const text=m.text.trim();
+    const history=m.command && ['history','历史','help','帮助'].includes(m.command.name);
+    const action=/^(?:\/(?:new|choose|continue)(?:\s|$)|新开普通话题(?:\s|$)|选择\s|继续最近话题(?:\s|$))/.test(text);
+    if(history){
+      const snapshot=await port.call('reconcile',[{conversationId:'main',limit:12}]) as StewardSnapshot;
+      const messages=snapshot.messages.map(row=>`${row.role==='user'?'你':'管家'} · ${row.text.slice(0,400)}${row.text.length>400?'…（完整内容在中央管家）':''}`).join('\n\n');
+      const pending=pendingQuestions(snapshot).map(questionText).join('\n\n');
+      await reply([messages,pending].filter(Boolean).join('\n\n') || '中央管家还没有消息。','history');return outcome;
     }
-    if (!m.text.trim()) { await reply('此入口目前支持文字，请发送文字消息。','unsupported'); return outcome; }
-    let snapshot = await port.call('send',[{conversationId:'main',commandId,text:m.text,routingMode:'auto'}]) as StewardSnapshot;
+    if(m.command&&!action){await reply(help,'command');return outcome;}
+    if(!text){await reply('此入口目前支持文字，请发送文字消息。','unsupported');return outcome;}
+    let snapshot: StewardSnapshot;
+    if(action){
+      const view=await port.call('reconcile',[{conversationId:'main',commandId,limit:50}]) as StewardSnapshot;
+      const prepared=await actionInput(text,commandId,view,port);
+      if(prepared.notice){await reply(prepared.notice,'choice');return outcome;}
+      snapshot=prepared.snapshot ?? await port.call('send',[prepared.input!]) as StewardSnapshot;
+    } else snapshot=await port.call('send',[{conversationId:'main',commandId,text:m.text,routingMode:'auto'}]) as StewardSnapshot;
     const own = snapshot.commandMessage ?? snapshot.messages.find(row => row.commandId === commandId && row.role === 'user');
     if (!own) {
       const clarification=snapshot.router?.find(row=>row.commandId===commandId && row.phase==='clarifying');
-      if(clarification){await reply(clarification.question || '请在中央管家确认这条消息的话题。','clarification');return outcome;}
+      if(clarification){await reply(questionText(clarification),'clarification');return outcome;}
       throw new Error('中央管家未确认此消息，请稍后重试。');
     }
     const until = Date.now() + (options.waitMs ?? 90000);

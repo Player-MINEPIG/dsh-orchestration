@@ -822,7 +822,7 @@ export class RemoteGateway {
         case "steward":
           insist(this.options.steward, "STEWARD_UNAVAILABLE", 503);
           result = await this.options.steward(p.method as StewardRemoteMethod, p.args as unknown[], peer.nodeId);
-          if (["send","resolve"].includes(String(p.method)) && Array.isArray(p.args) && isRecord(p.args[0])) result = {stewardReceipt:{conversationId:"main",commandId:p.args[0].commandId}};
+          if (["send","resolve"].includes(String(p.method)) && Array.isArray(p.args) && isRecord(p.args[0])) result = {stewardReceipt:{conversationId:"main",commandId:isRecord(result) && isRecord(result.commandMessage) && typeof result.commandMessage.commandId === "string" ? result.commandMessage.commandId : p.args[0].commandId}};
           break;
         case "executionModelView": {
           if(p.read!==undefined) {

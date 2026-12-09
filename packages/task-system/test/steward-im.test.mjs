@@ -40,6 +40,40 @@ test('official Cordis waterfall consumes bound commands before older command lis
 
 
 test('central routing clarification is delivered as the actual question without an offline claim',async()=>{
- const f=fixture();await routeStewardIm(f.event,()=>assert.fail(),[binding],{call:async(_method,args)=>({messages:[],commandMessage:null,router:[{commandId:args[0].commandId,phase:'clarifying',question:'这条消息是否继续昨天的话题？'}]})});
- assert.equal(f.replies[0].text,'这条消息是否继续昨天的话题？');
+ const f=fixture();await routeStewardIm(f.event,()=>assert.fail(),[binding],{call:async(_method,args)=>({messages:[],commandMessage:null,router:[{commandId:args[0].commandId,phase:'clarifying',questionId:'question',text:'原请求',options:[],question:'这条消息是否继续昨天的话题？'}]})});
+ assert.match(f.replies[0].text,/这条消息是否继续昨天的话题？/);
+});
+
+const question=(id='pending-1',options=[{label:'新开普通话题',target:{kind:'workbench'},action:'create-topic'}])=>({commandId:id,questionId:'question-'+id,phase:'clarifying',parent:null,text:'需要保留的原始长请求',question:'要新开普通话题吗？',options,original:{conversationId:'main',commandId:id,text:'需要保留的原始长请求',routingMode:'auto'}});
+const answer=()=>({commandMessage:{id:'original-user',commandId:'pending-1',state:{kind:'completed'}},messages:[{id:'central-answer',role:'assistant',replyTo:'original-user',text:'中央原请求已继续'}],router:[]});
+
+test('private text can select the same offered new-topic action without model routing',async()=>{
+ const {stewardImQuestionId}=await import('../dist/steward-im.js');const q=question(),id=stewardImQuestionId(q),calls=[];
+ const f=fixture({text:`/new ${id}`,command:{name:'new'}});
+ await routeStewardIm(f.event,()=>assert.fail(),[binding],{call:async(method,args)=>{calls.push({method,args});return method==='reconcile'?{messages:[],commandMessage:null,router:[q]}:answer();}});
+ const sent=calls.find(row=>row.method==='send').args[0];assert.equal(sent.routeQuestionId,q.questionId);assert.equal(sent.routeCreateTopic,true);assert.deepEqual(sent.target,{kind:'workbench'});assert.equal(sent.routingMode,undefined);assert.equal(f.replies[0].text,'中央原请求已继续');
+});
+
+test('multiple pending questions require a stable explicit reference and history lists their actual options',async()=>{
+ const a=question('a'),b=question('b'),f=fixture({text:'新开普通话题'});let sends=0;
+ const port={call:async(method)=>{if(method==='send')sends++;return {messages:[],commandMessage:null,router:[a,b]};}};
+ await routeStewardIm(f.event,()=>assert.fail(),[binding],port);assert.equal(sends,0);assert.match(f.replies[0].text,/多条待确认/);
+ f.event.message.text='/history';f.event.message.command={name:'history'};await routeStewardIm(f.event,()=>assert.fail(),[binding],port);
+ const {stewardImQuestionId}=await import('../dist/steward-im.js');assert.ok(f.replies[1].text.includes(stewardImQuestionId(a)));assert.ok(f.replies[1].text.includes(stewardImQuestionId(b)));assert.match(f.replies[1].text,/需要保留的原始长请求/);assert.match(f.replies[1].text,/\/choose/);
+});
+
+test('selecting an existing offered target passes its exact recipient and rejects a changed option reference',async()=>{
+ const {stewardImQuestionId}=await import('../dist/steward-im.js');const q=question('existing',[{label:'项目A · 承接会话',target:{kind:'project',projectId:'A'},recipient:{id:'seat',token:'verified-version'}}]);
+ const id=stewardImQuestionId(q),f=fixture({text:`选择 ${id} 1`});let sent;
+ await routeStewardIm(f.event,()=>assert.fail(),[binding],{call:async(method,args)=>{if(method==='send'){sent=args[0];return answer();}return {messages:[],commandMessage:null,router:[q]};}});
+ assert.deepEqual(sent.recipient,q.options[0].recipient);assert.deepEqual(sent.target,q.options[0].target);
+ q.options[0].recipient.token='new-version';sent=undefined;
+ await routeStewardIm(f.event,()=>assert.fail(),[binding],{call:async()=>({messages:[],commandMessage:null,router:[q]})});assert.equal(sent,undefined);assert.match(f.replies.at(-1).text,/选项已更新/);
+});
+
+test('explicit continuation freezes the recent central topic and duplicate deliveries reuse canonical admission',async()=>{
+ const f=fixture({text:'/continue 继续中央正在讨论的内容',command:{name:'continue'}});let sent,sends=0;
+ const port={call:async(method,args)=>{if(method==='send'){sends++;sent=args[0];return answer();}return {messages:[],commandMessage:sends?answer().commandMessage:null,topicActivity:{latestMessage:{scope:{kind:'workbench',topicId:'central-topic'}}},router:[]};}};
+ await routeStewardIm(f.event,()=>assert.fail(),[binding],port);assert.equal(sent.text,'继续中央正在讨论的内容');assert.deepEqual(sent.target,{kind:'workbench',topicId:'central-topic'});assert.equal(sent.routeQuestionId,undefined);
+ await routeStewardIm(f.event,()=>assert.fail(),[binding],port);assert.equal(sends,1);
 });
