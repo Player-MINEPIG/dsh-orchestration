@@ -74,9 +74,90 @@ function createStewardClient(React) {
         h("label",null,"工作流根任务 ID",h("input",{"aria-label":"验收根任务ID",value:rootTask,onChange:event=>setRootTask(event.target.value)})),h("label",null,"修复任务 ID（逗号或换行分隔）",h("input",{"aria-label":"修复任务ID",value:repairs,onChange:event=>setRepairs(event.target.value)})),h("label",null,"已声明后续任务 ID（可空）",h("input",{"aria-label":"后续任务ID",value:downstream,onChange:event=>setDownstream(event.target.value)})),h("label",null,"验收要求",h("textarea",{"aria-label":"验收要求",value:instruction,onChange:event=>setInstruction(event.target.value)})),
         h("button",{disabled:working||!!pending||!rootTask.trim()||!ids(repairs).length||!instruction.trim(),onClick:()=>run("stewardGateArm",{conversationId,commandId:crypto.randomUUID(),instruction,gate:{gateId:crypto.randomUUID(),projectId,workstreamTaskId:rootTask.trim(),upstreamTaskIds:ids(repairs),downstreamTaskIds:ids(downstream),upstreamSteps:[],downstreamSteps:[]}})},"确认设置验收点")));
   }
-  const styles = `
-
-.steward{height:100%;box-sizing:border-box;display:flex;flex-direction:column;max-width:980px;margin:auto;padding:24px;color:var(--dsw-alias-label-primary,#ddd);font:14px/1.6 system-ui}.steward header{display:flex;justify-content:space-between;gap:20px;align-items:center}.steward h1{font-size:22px;margin:0}.steward small,.steward .muted{color:var(--dsw-alias-label-secondary,#888)}.steward:not(.steward-native) button:not(.steward-icon-button),.steward-routing button,.steward-meta button:not(.steward-icon-button),.steward select,.steward textarea{font:inherit;color:inherit;background:var(--dsw-alias-bg-base,#25272b);border:1px solid var(--dsw-alias-border-l2,#555);border-radius:8px;padding:7px 11px}.steward:not(.steward-native) button{cursor:pointer}.steward button:disabled{opacity:.5;cursor:default}.steward-log{flex:1;min-height:180px;overflow:auto;padding:20px 0}.steward-message{padding:14px 17px;border:1px solid var(--dsw-alias-border-l2,#444);border-radius:12px;margin:12px 0;overflow-wrap:anywhere}.steward-message[data-role=user]{margin-left:12%;background:#398c8c12}.steward-message[data-role=notification]{border-left:3px solid #c4a25e}.steward-message p{white-space:pre-wrap;margin:9px 0}.steward-meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:12px}.steward-meta button:not(.steward-icon-button){padding:1px 8px;font-size:12px}.steward form{display:flex;flex-direction:column;gap:9px;padding-top:12px;border-top:1px solid var(--dsw-alias-border-l2,#444)}.steward textarea{min-height:90px;resize:vertical}.steward-controls{display:flex;justify-content:space-between;gap:10px;align-items:center}.steward-alert{padding:10px 13px;border:1px solid #bd8e57;border-radius:8px;margin:9px 0;background:#bd8e5711}.steward details{font-size:12px}.steward-native{max-width:none;padding:12px 20px}.steward-native header{padding-bottom:8px}.steward-native .steward-routing{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.steward-native .steward-routing small{width:100%}.steward-native .steward-meta{padding:4px 0 12px}.steward pre{white-space:pre-wrap;overflow-wrap:anywhere}@media(max-width:640px){.steward{padding:14px}.steward header{align-items:flex-start}.steward-message[data-role=user]{margin-left:4%}.steward-controls{align-items:stretch;flex-direction:column}}`;
+  const styles = ".steward-message-header{display:flex;flex-direction:column;gap:6px;max-width:100%;min-width:0}.steward-message-header[data-align=right]{align-items:flex-end}.steward-message-header[data-align=left]{align-items:flex-start}.steward-message-header[data-align=left] .steward-header-strip{margin-left:-6px}.steward-message-header[data-align=right] .steward-header-strip{margin-right:-6px}.steward-header-strip{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-width:0;height:24px;padding:0 8px 0 6px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--dsw-alias-label-tertiary,#8c909c);font:12px/20px inherit;white-space:nowrap;overflow:hidden;cursor:pointer;text-align:left;transition:background 120ms ease,color 120ms ease,border-color 120ms ease}.steward-header-strip:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.06));color:var(--dsw-alias-label-secondary,#c4c8d2)}.steward-header-strip[aria-expanded=true]{background:var(--dsw-alias-bg-layer-1,rgba(255,255,255,.05));border-color:var(--dsw-alias-border-l3,rgba(255,255,255,.1));color:var(--dsw-alias-label-secondary,#c4c8d2)}.steward-header-strip:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#7aaaff);outline-offset:2px}.steward-message-scope{display:inline-flex;align-items:center;gap:5px;min-width:0;flex:0 1 auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;color:inherit}.steward-topic-pill{display:inline-block;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0;font-weight:500;color:var(--dsw-alias-label-secondary,#c4c8d2)}.steward-scope-meta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--dsw-alias-label-tertiary,#8c909c)}.steward-header-ref-inline{display:inline-flex;align-items:center;gap:4px;min-width:0;flex:0 1 auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding-left:7px;border-left:1px solid var(--dsw-alias-border-l3,rgba(255,255,255,.14));color:var(--dsw-alias-label-secondary,#aeb2be)}.steward-header-ref-icon{flex-shrink:0;display:inline-flex;align-items:center;opacity:.8}.steward-header-ref-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.steward-header-chevron{flex-shrink:0;display:inline-flex;align-items:center;opacity:.65;transition:transform 140ms ease,opacity 140ms ease}.steward-header-strip[aria-expanded=true] .steward-header-chevron{transform:rotate(180deg);opacity:1}.steward-header-detail{box-sizing:border-box;width:fit-content;max-width:min(560px,100%);min-width:min(240px,100%);padding:10px 12px;border-radius:var(--dsw-radius-md,10px);background:var(--dsw-alias-bg-layer-1,rgba(255,255,255,.04));border:1px solid var(--dsw-alias-border-l3,rgba(255,255,255,.1));display:flex;flex-direction:column;gap:8px;font-size:12.5px;line-height:1.55;color:var(--dsw-alias-label-secondary,#c4c8d2);text-align:left}.steward-header-detail-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;color:var(--dsw-alias-label-tertiary,#8c909c)}.steward-header-detail-meta strong{color:var(--dsw-alias-label-primary,#eceef2);font-weight:500}.steward-detail-link{border:0;background:transparent;color:var(--dsw-alias-text-brand,#6d96f0);padding:0;font:inherit;cursor:pointer;text-decoration:none}.steward-detail-link:hover{text-decoration:underline;text-underline-offset:2px}.steward-ref-card{padding:8px 10px;border-radius:8px;background:var(--dsw-alias-bg-base,rgba(0,0,0,.18));border-left:2px solid var(--dsw-alias-text-brand,#6d96f0);display:flex;flex-direction:column;gap:4px;min-width:0}.steward-ref-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--dsw-alias-label-tertiary,#8c909c)}.steward-ref-card-body{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;color:var(--dsw-alias-label-primary,#dde0e8);font-size:12.5px;line-height:1.55}.steward-provenance-details{border-top:1px solid var(--dsw-alias-border-l3,rgba(255,255,255,.08));padding-top:6px;font-size:12px;color:var(--dsw-alias-label-tertiary,#8c909c)}.steward-provenance-details summary{cursor:pointer;user-select:none;width:fit-content;color:var(--dsw-alias-label-secondary,#b6bac6)}.steward-provenance-details p{margin:4px 0}.steward-provenance-details pre{margin:6px 0 0;padding:8px;border-radius:6px;background:var(--dsw-alias-bg-base,rgba(0,0,0,.22));font-size:11.5px;max-height:180px;overflow:auto}.steward-icon-row{display:flex;align-items:center;gap:4px;min-height:28px}.steward-icon-row[data-align=right]{justify-content:flex-end;margin-right:-6px}.steward-icon-row[data-align=left]{justify-content:flex-start;margin-left:-6px}.steward-icon-button{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;background:transparent;color:var(--dsw-alias-label-tertiary,#8c909c);cursor:pointer;border-radius:var(--dsw-radius-sm,6px);transition:background 100ms ease,color 100ms ease}.steward-icon-button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.08));color:var(--dsw-alias-label-primary,#eceef2)}.steward-icon-button:disabled{opacity:.4;cursor:default}.steward-icon-button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#7aaaff);outline-offset:2px}.steward-icon-button[data-copied=true]{color:#4cc38a}.steward-context-menu{position:fixed;z-index:1200;min-width:192px;max-width:260px;padding:5px;border-radius:var(--dsw-radius-md,10px);background:var(--dsw-alias-bg-layer-2,#232429);border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.12));box-shadow:var(--dsw-elevation-medium,0 12px 32px rgba(0,0,0,.42));display:flex;flex-direction:column;gap:2px;font:13px/1.4 system-ui,-apple-system,BlinkMacSystemFont,sans-serif;color:var(--dsw-alias-label-primary,#eceef2);user-select:none}.steward-menu-item{display:flex;align-items:center;gap:9px;width:100%;padding:7px 10px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background 90ms ease}.steward-menu-item:hover:not(:disabled),.steward-menu-item:focus-visible{background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.08));outline:none}.steward-menu-item:disabled{opacity:.45;cursor:default}.steward-menu-item svg{flex-shrink:0;color:var(--dsw-alias-label-tertiary,#9aa0ae)}.steward-menu-sep{height:1px;margin:3px 6px;background:var(--dsw-alias-border-l3,rgba(255,255,255,.09))}.steward-composer-context{font-size:12px;color:var(--dsw-alias-label-secondary,#aeb2be);display:flex;flex-direction:column;gap:6px}.steward-context-chip{display:flex;flex-direction:column;gap:6px;padding:6px 10px;border-radius:10px;background:var(--dsw-alias-bg-layer-1,rgba(255,255,255,.05));border:1px solid var(--dsw-alias-border-l3,rgba(255,255,255,.09))}.steward-context-chip-row{display:flex;align-items:center;gap:8px;min-width:0;height:22px}.steward-context-chip-toggle{flex:1 1 auto;min-width:0;display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:inherit;font:inherit;padding:0;cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden}.steward-context-chip-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1 1 auto}.steward-context-chip-close{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary,#8c909c);cursor:pointer;font-size:15px;line-height:1}.steward-context-chip-close:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.08));color:var(--dsw-alias-label-primary,#eceef2)}.steward-context-chip-body{padding-top:6px;border-top:1px solid var(--dsw-alias-border-l3,rgba(255,255,255,.08));display:flex;flex-direction:column;gap:6px}.steward-context-chip-body p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:140px;overflow:auto;color:var(--dsw-alias-label-primary,#dde0e8)}.steward-context-chip-body textarea{width:100%;box-sizing:border-box;min-height:68px;max-height:150px;resize:vertical;padding:8px 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.12));background:var(--dsw-alias-bg-base,rgba(0,0,0,.2));color:var(--dsw-alias-label-primary,#eceef2);font:inherit}.steward-message-flash{animation:stewardFlash 1.4s ease}@keyframes stewardFlash{0%{box-shadow:0 0 0 2px var(--dsw-alias-text-brand,#6d96f0)}100%{box-shadow:0 0 0 0 transparent}}.steward{height:100%;box-sizing:border-box;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base,#161618);color:var(--dsw-alias-label-primary,#eceef2);font:14.5px/1.65 system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}.steward *{box-sizing:border-box}.steward-topbar{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 24px;min-height:52px;border-bottom:1px solid var(--dsw-alias-border-l3,rgba(255,255,255,.08));background:var(--dsw-alias-bg-base,#161618);position:relative;z-index:10}.steward-topbar-left{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}.steward h1{font-size:16px;font-weight:600;letter-spacing:-.01em;margin:0;color:var(--dsw-alias-label-primary,#f0f2f6)}.steward-status-pill{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:999px;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary,#aeb2be);background:var(--dsw-alias-bg-layer-1,rgba(255,255,255,.05));border:1px solid var(--dsw-alias-border-l3,rgba(255,255,255,.08));white-space:nowrap}.steward-status-dot{width:6px;height:6px;border-radius:999px;background:#3fb984;flex-shrink:0}.steward-topbar-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}.steward-topbar-popover{position:relative}.steward-topbar-popover summary{list-style:none;display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:8px;font-size:12.5px;color:var(--dsw-alias-label-secondary,#aeb2be);cursor:pointer;border:1px solid transparent;transition:background 120ms ease,color 120ms ease}.steward-topbar-popover summary::-webkit-details-marker{display:none}.steward-topbar-popover summary:hover,.steward-topbar-popover[open] summary{background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.07));color:var(--dsw-alias-label-primary,#eceef2)}.steward-topbar-popover-card{position:absolute;right:0;top:calc(100% + 6px);width:min(380px,calc(100vw - 32px));max-height:60vh;overflow:auto;padding:14px 16px;border-radius:12px;background:var(--dsw-alias-bg-layer-2,#222328);border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.12));box-shadow:var(--dsw-elevation-medium,0 12px 32px rgba(0,0,0,.4));z-index:50;font-size:12.5px;line-height:1.6;color:var(--dsw-alias-label-secondary,#c4c8d2)}.steward-topbar-popover-card p{margin:5px 0}.steward-pill-btn{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:8px;border:1px solid var(--dsw-alias-border-l3,rgba(255,255,255,.12));background:transparent;color:var(--dsw-alias-label-secondary,#c4c8d2);font:12.5px/1.4 inherit;cursor:pointer;transition:background 120ms ease,color 120ms ease}.steward-pill-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.07));color:var(--dsw-alias-label-primary,#eceef2)}.steward-pill-btn:disabled{opacity:.45;cursor:default}.steward-aux-bar{max-width:min(var(--dsh-chat-content-width,760px),100%);width:100%;margin:0 auto;padding:0 24px}.steward-aux-bar details{margin:6px 0;font-size:12.5px;color:var(--dsw-alias-label-secondary,#b6bac6)}.steward-aux-bar details summary{cursor:pointer;width:fit-content;padding:3px 0}.steward-aux-bar button,.steward-alert button{font:12.5px/1.4 inherit;color:var(--dsw-alias-label-primary,#eceef2);background:var(--dsw-alias-bg-layer-1,rgba(255,255,255,.07));border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.14));border-radius:8px;padding:5px 11px;cursor:pointer}.steward-aux-bar button:hover:not(:disabled),.steward-alert button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.12))}.steward-aux-bar select,.steward-aux-bar input[type=text],.steward-aux-bar textarea,.steward-alert select,.steward-alert input,.steward-alert textarea{font:inherit;color:inherit;background:var(--dsw-alias-bg-base,#18191d);border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.15));border-radius:8px;padding:6px 10px}.steward-alert{padding:10px 14px;border:1px solid rgba(208,162,92,.4);border-radius:10px;margin:8px 0;background:rgba(208,162,92,.09);font-size:13px;line-height:1.55}.steward-alert p{margin:4px 0}.steward-log{flex:1;min-height:160px;overflow-y:auto;overflow-x:hidden;padding:12px 0 24px}.steward-stream{max-width:min(var(--dsh-chat-content-width,760px),100%);width:100%;margin:0 auto;padding:0 24px;display:flex;flex-direction:column;gap:20px}.steward-load-older{display:flex;justify-content:center;padding:4px 0}.steward-empty{padding:56px 16px;text-align:center;color:var(--dsw-alias-label-tertiary,#8c909c);font-size:14px}.steward-empty strong{display:block;font-size:18px;font-weight:500;color:var(--dsw-alias-label-primary,#e2e5ed);margin-bottom:6px}.steward-message{display:flex;flex-direction:column;gap:6px;min-width:0;overflow-wrap:anywhere;border-radius:14px}.steward-message[data-role=user]{align-items:flex-end}.steward-message[data-role=assistant]{align-items:flex-start}.steward-message[data-role=notification]{align-items:stretch}@media (hover:hover){.steward-message[data-actions-reveal=hover] .steward-icon-row{opacity:0;transition:opacity 100ms ease}.steward-message[data-actions-reveal=hover]:hover .steward-icon-row,.steward-message[data-actions-reveal=hover]:focus-within .steward-icon-row{opacity:1}}.steward-bubble-user{max-width:min(calc(var(--dsh-chat-content-width,748px) * .702),82%);padding:10px 16px;border-radius:var(--dsw-radius-xl,18px);background:var(--dsw-specific-bubble,var(--dsw-alias-bg-layer-1,rgba(255,255,255,.075)));color:var(--dsw-alias-label-primary,#f0f2f6)}.steward-bubble-user p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px;line-height:1.65}.steward-bubble-assistant{width:100%;max-width:100%;padding:2px 0;color:var(--dsw-alias-label-primary,#e8ebf2);font-size:14.5px;line-height:1.72}.steward-bubble-notification{width:100%;padding:12px 15px;border-radius:12px;background:var(--dsw-alias-bg-layer-1,rgba(255,255,255,.04));border:1px solid var(--dsw-alias-border-l3,rgba(255,255,255,.08));border-left:3px solid #c9a45c;color:var(--dsw-alias-label-primary,#e8ebf2);font-size:14px;line-height:1.65}.steward-para{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}.steward-para:last-child{margin-bottom:0}.steward-md-heading{margin:12px 0 6px;font-weight:600;line-height:1.4;color:var(--dsw-alias-label-primary,#f3f5f9)}.steward-md-heading:first-child{margin-top:0}.steward-md-list{margin:6px 0 10px;padding-left:20px}.steward-md-list:last-child{margin-bottom:0}.steward-md-list li{margin:3px 0}.steward-inline-code{padding:1px 5px;border-radius:5px;background:var(--dsw-alias-bg-layer-1,rgba(255,255,255,.08));font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9em}.steward-code-block{margin:8px 0 10px;padding:12px 14px;border-radius:10px;background:var(--dsw-alias-bg-layer-1,rgba(0,0,0,.28));border:1px solid var(--dsw-alias-border-l3,rgba(255,255,255,.08));overflow:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;line-height:1.55}.steward-code-block:last-child{margin-bottom:0}.steward-msg-note{margin:2px 0 0;font-size:12px;color:var(--dsw-alias-label-tertiary,#8c909c)}.steward-jump-latest{display:flex;justify-content:center;padding:6px 0}.steward-composer-shell{flex-shrink:0;padding:8px 24px 18px;background:linear-gradient(to top,var(--dsw-alias-bg-base,#161618) 82%,transparent)}.steward-composer-form{max-width:min(var(--dsh-chat-content-width,760px),100%);width:100%;margin:0 auto;display:flex;flex-direction:column;gap:0;border-radius:var(--dsw-radius-panel,18px);background:var(--dsw-specific-input-major,var(--dsw-alias-bg-layer-1,#1f2025));border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.12));box-shadow:var(--dsw-elevation-soft,0 6px 24px rgba(0,0,0,.22));transition:border-color 140ms ease,box-shadow 140ms ease}.steward-composer-form:focus-within{border-color:var(--dsw-alias-border-l1,rgba(255,255,255,.22))}.steward-composer-dock{padding:8px 12px 0}.steward-composer-input{width:100%;min-height:46px;max-height:200px;padding:12px 16px 6px;border:0;background:transparent;color:var(--dsw-alias-label-primary,#f0f2f6);font:14.5px/1.6 inherit;resize:none;outline:none}.steward-composer-input::placeholder{color:var(--dsw-alias-label-tertiary,#7d8290)}.steward-composer-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px 9px 12px}.steward-composer-left{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 auto}.steward-topic-select{max-width:240px;min-width:0;height:30px;padding:0 10px;border-radius:8px;border:1px solid transparent;background:var(--dsw-alias-bg-base,rgba(255,255,255,.04));color:var(--dsw-alias-label-secondary,#c4c8d2);font:12.5px/1 inherit;cursor:pointer;outline:none;transition:background 120ms ease,border-color 120ms ease,color 120ms ease}.steward-topic-select:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.08));color:var(--dsw-alias-label-primary,#f0f2f6)}.steward-topic-select:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#7aaaff);outline-offset:2px}.steward-topic-select:disabled{opacity:.55;cursor:default}.steward-composer-hint{font-size:12px;color:var(--dsw-alias-label-tertiary,#7d8290);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.steward-send-btn{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:999px;background:var(--dsw-alias-button-info-fill,#4d6bfe);color:#fff;cursor:pointer;transition:opacity 120ms ease,transform 100ms ease}.steward-send-btn:hover:not(:disabled){opacity:.92}.steward-send-btn:active:not(:disabled){transform:scale(.96)}.steward-send-btn:disabled{opacity:.35;cursor:default}.steward-send-btn:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#7aaaff);outline-offset:2px}.steward pre{white-space:pre-wrap;overflow-wrap:anywhere}@media(max-width:640px){.steward-topbar{padding:10px 14px}.steward-stream,.steward-aux-bar{padding:0 14px}.steward-composer-shell{padding:8px 14px 14px}.steward-bubble-user{max-width:92%}.steward-composer-hint{display:none}}";
+  const nativeStyles = ".steward-message-header{display:flex;flex-direction:column;gap:6px;max-width:100%;min-width:0}.steward-message-header[data-align=right]{align-items:flex-end}.steward-message-header[data-align=left]{align-items:flex-start}.steward-message-header[data-align=left] .steward-header-strip{margin-left:-6px}.steward-message-header[data-align=right] .steward-header-strip{margin-right:-6px}.steward-header-strip{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-width:0;height:24px;padding:0 8px 0 6px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--dsw-alias-label-tertiary,#8c909c);font:12px/20px inherit;white-space:nowrap;overflow:hidden;cursor:pointer;text-align:left;transition:background 120ms ease,color 120ms ease,border-color 120ms ease}.steward-header-strip:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.06));color:var(--dsw-alias-label-secondary,#c4c8d2)}.steward-header-strip[aria-expanded=true]{background:var(--dsw-alias-bg-layer-1,rgba(255,255,255,.05));border-color:var(--dsw-alias-border-l3,rgba(255,255,255,.1));color:var(--dsw-alias-label-secondary,#c4c8d2)}.steward-header-strip:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#7aaaff);outline-offset:2px}.steward-message-scope{display:inline-flex;align-items:center;gap:5px;min-width:0;flex:0 1 auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;color:inherit}.steward-topic-pill{display:inline-block;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0;font-weight:500;color:var(--dsw-alias-label-secondary,#c4c8d2)}.steward-scope-meta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;color:var(--dsw-alias-label-tertiary,#8c909c)}.steward-header-ref-inline{display:inline-flex;align-items:center;gap:4px;min-width:0;flex:0 1 auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding-left:7px;border-left:1px solid var(--dsw-alias-border-l3,rgba(255,255,255,.14));color:var(--dsw-alias-label-secondary,#aeb2be)}.steward-header-ref-icon{flex-shrink:0;display:inline-flex;align-items:center;opacity:.8}.steward-header-ref-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.steward-header-chevron{flex-shrink:0;display:inline-flex;align-items:center;opacity:.65;transition:transform 140ms ease,opacity 140ms ease}.steward-header-strip[aria-expanded=true] .steward-header-chevron{transform:rotate(180deg);opacity:1}.steward-header-detail{box-sizing:border-box;width:fit-content;max-width:min(560px,100%);min-width:min(240px,100%);padding:10px 12px;border-radius:var(--dsw-radius-md,10px);background:var(--dsw-alias-bg-layer-1,rgba(255,255,255,.04));border:1px solid var(--dsw-alias-border-l3,rgba(255,255,255,.1));display:flex;flex-direction:column;gap:8px;font-size:12.5px;line-height:1.55;color:var(--dsw-alias-label-secondary,#c4c8d2);text-align:left}.steward-header-detail-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;color:var(--dsw-alias-label-tertiary,#8c909c)}.steward-header-detail-meta strong{color:var(--dsw-alias-label-primary,#eceef2);font-weight:500}.steward-detail-link{border:0;background:transparent;color:var(--dsw-alias-text-brand,#6d96f0);padding:0;font:inherit;cursor:pointer;text-decoration:none}.steward-detail-link:hover{text-decoration:underline;text-underline-offset:2px}.steward-ref-card{padding:8px 10px;border-radius:8px;background:var(--dsw-alias-bg-base,rgba(0,0,0,.18));border-left:2px solid var(--dsw-alias-text-brand,#6d96f0);display:flex;flex-direction:column;gap:4px;min-width:0}.steward-ref-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--dsw-alias-label-tertiary,#8c909c)}.steward-ref-card-body{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;color:var(--dsw-alias-label-primary,#dde0e8);font-size:12.5px;line-height:1.55}.steward-provenance-details{border-top:1px solid var(--dsw-alias-border-l3,rgba(255,255,255,.08));padding-top:6px;font-size:12px;color:var(--dsw-alias-label-tertiary,#8c909c)}.steward-provenance-details summary{cursor:pointer;user-select:none;width:fit-content;color:var(--dsw-alias-label-secondary,#b6bac6)}.steward-provenance-details p{margin:4px 0}.steward-provenance-details pre{margin:6px 0 0;padding:8px;border-radius:6px;background:var(--dsw-alias-bg-base,rgba(0,0,0,.22));font-size:11.5px;max-height:180px;overflow:auto}.steward-icon-row{display:flex;align-items:center;gap:4px;min-height:28px}.steward-icon-row[data-align=right]{justify-content:flex-end;margin-right:-6px}.steward-icon-row[data-align=left]{justify-content:flex-start;margin-left:-6px}.steward-icon-button{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;background:transparent;color:var(--dsw-alias-label-tertiary,#8c909c);cursor:pointer;border-radius:var(--dsw-radius-sm,6px);transition:background 100ms ease,color 100ms ease}.steward-icon-button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.08));color:var(--dsw-alias-label-primary,#eceef2)}.steward-icon-button:disabled{opacity:.4;cursor:default}.steward-icon-button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#7aaaff);outline-offset:2px}.steward-icon-button[data-copied=true]{color:#4cc38a}.steward-context-menu{position:fixed;z-index:1200;min-width:192px;max-width:260px;padding:5px;border-radius:var(--dsw-radius-md,10px);background:var(--dsw-alias-bg-layer-2,#232429);border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.12));box-shadow:var(--dsw-elevation-medium,0 12px 32px rgba(0,0,0,.42));display:flex;flex-direction:column;gap:2px;font:13px/1.4 system-ui,-apple-system,BlinkMacSystemFont,sans-serif;color:var(--dsw-alias-label-primary,#eceef2);user-select:none}.steward-menu-item{display:flex;align-items:center;gap:9px;width:100%;padding:7px 10px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background 90ms ease}.steward-menu-item:hover:not(:disabled),.steward-menu-item:focus-visible{background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.08));outline:none}.steward-menu-item:disabled{opacity:.45;cursor:default}.steward-menu-item svg{flex-shrink:0;color:var(--dsw-alias-label-tertiary,#9aa0ae)}.steward-menu-sep{height:1px;margin:3px 6px;background:var(--dsw-alias-border-l3,rgba(255,255,255,.09))}.steward-composer-context{font-size:12px;color:var(--dsw-alias-label-secondary,#aeb2be);display:flex;flex-direction:column;gap:6px}.steward-context-chip{display:flex;flex-direction:column;gap:6px;padding:6px 10px;border-radius:10px;background:var(--dsw-alias-bg-layer-1,rgba(255,255,255,.05));border:1px solid var(--dsw-alias-border-l3,rgba(255,255,255,.09))}.steward-context-chip-row{display:flex;align-items:center;gap:8px;min-width:0;height:22px}.steward-context-chip-toggle{flex:1 1 auto;min-width:0;display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:inherit;font:inherit;padding:0;cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden}.steward-context-chip-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1 1 auto}.steward-context-chip-close{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary,#8c909c);cursor:pointer;font-size:15px;line-height:1}.steward-context-chip-close:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.08));color:var(--dsw-alias-label-primary,#eceef2)}.steward-context-chip-body{padding-top:6px;border-top:1px solid var(--dsw-alias-border-l3,rgba(255,255,255,.08));display:flex;flex-direction:column;gap:6px}.steward-context-chip-body p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:140px;overflow:auto;color:var(--dsw-alias-label-primary,#dde0e8)}.steward-context-chip-body textarea{width:100%;box-sizing:border-box;min-height:68px;max-height:150px;resize:vertical;padding:8px 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.12));background:var(--dsw-alias-bg-base,rgba(0,0,0,.2));color:var(--dsw-alias-label-primary,#eceef2);font:inherit}.steward-message-flash{animation:stewardFlash 1.4s ease}@keyframes stewardFlash{0%{box-shadow:0 0 0 2px var(--dsw-alias-text-brand,#6d96f0)}100%{box-shadow:0 0 0 0 transparent}}.steward-session [data-steward-router-composer] [data-conversation-content],.steward-session [data-steward-router-composer] [data-conversation-content]>div{overflow:visible}.steward-session{color:var(--dsw-alias-label-primary);font:14px/1.6 system-ui,-apple-system,BlinkMacSystemFont,sans-serif}.steward-native-title-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.steward-settings-button{font:13px/1.4 inherit;color:var(--dsw-alias-label-secondary,#b6bac6);min-height:32px;padding:4px 10px;background:transparent;border:1px solid var(--dsw-alias-border-l3,rgba(255,255,255,.12));border-radius:8px;cursor:pointer;transition:background 120ms ease,color 120ms ease}.steward-settings-button:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.08));color:var(--dsw-alias-label-primary,#eceef2)}.steward-settings-button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#7aaaff);outline-offset:3px}.steward-native-title-row>.steward-sidebar-toggle{margin-left:auto;flex-shrink:0}.steward-native-heading [role=tablist]{display:flex;gap:22px;padding-top:10px}.steward-native-heading [role=tab]{font:13.5px/1.4 inherit;background:transparent;border:0;padding:0 0 9px;color:var(--dsw-alias-label-caption,#8c909c);cursor:pointer;transition:color 120ms ease}.steward-native-heading [role=tab]:hover{color:var(--dsw-alias-label-primary,#eceef2)}.steward-native-heading [role=tab][aria-selected=true]{color:var(--dsw-alias-text-brand,#618be8);border-bottom:2px solid currentColor;font-weight:500}.steward-native-heading{padding:12px 24px 0;border-bottom:1px solid var(--dsw-alias-border-l3)}.steward-scope-caption{font-size:12px;color:var(--dsw-alias-label-caption)}.steward-native-user{align-self:stretch;margin:14px 0;display:flex;flex-direction:column;align-items:stretch;gap:6px}.steward-native-user>.steward-icon-row{justify-content:flex-end}.steward-native-assistant-header{align-self:stretch;display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:100%}.steward-session [data-chat-flow-kind=steward-assistant-header]{margin-bottom:0!important}.steward-session [data-chat-flow-kind=steward-assistant-header]+[data-chat-flow-kind=assistant-step]{margin-top:6px!important}@media (hover:hover){.steward-native-user[data-actions-reveal=hover] .steward-icon-row{opacity:0;transition:opacity 80ms}.steward-native-user[data-actions-reveal=hover]:hover .steward-icon-row,.steward-native-user[data-actions-reveal=hover]:focus-within .steward-icon-row{opacity:1;transition:none}}.steward-routing-row{display:flex;align-items:center;gap:8px;color:var(--dsw-alias-label-caption);padding:10px 0}.steward-routing-recovery{margin:12px 0;color:var(--dsw-alias-label-caption)}.steward-recovery-actions{display:flex;gap:12px;flex-wrap:wrap}.steward-recovery-actions button{border:0;background:transparent;color:inherit;cursor:pointer;font:inherit}.steward-routing-recovery:has(.steward-route-clarification){color:var(--dsw-alias-label-primary,#ddd)}.steward-route-clarification{display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:0}.steward-route-clarification .steward-route-note{display:block;margin:0;color:var(--dsw-alias-label-secondary,#b3b6bb);font-size:12px;line-height:1.6}.steward-route-clarification p{margin:0}.steward-route-options{display:flex;flex-wrap:wrap;gap:10px;max-width:100%;min-width:0}.steward-session .steward-route-clarification button{box-sizing:border-box;min-height:44px;max-width:100%;padding:9px 14px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary,#ddd) 50%,var(--dsw-alias-bg-base,#151517));border-radius:8px;background:var(--dsw-alias-bg-layer-1,#232324);color:var(--dsw-alias-label-primary,#ddd);font:inherit;font-weight:500;line-height:1.5;text-align:left;white-space:normal;overflow-wrap:anywhere;cursor:pointer}.steward-session .steward-route-clarification button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-solid,#353638);border-color:var(--dsw-alias-label-primary,#ddd)}.steward-session .steward-route-clarification button:active:not(:disabled){background:var(--dsw-alias-interactive-bg-active,#ffffff24)}.steward-session .steward-route-clarification button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#7aaaff);outline-offset:3px}.steward-session .steward-route-clarification button:disabled{color:var(--dsw-alias-label-secondary,#b3b6bb);border-color:var(--dsw-alias-border-l4,#555);background:var(--dsw-alias-bg-base,#151517);cursor:default}.steward-session .steward-route-clarification .steward-route-explain{background:transparent;font-weight:400}.steward-route-free-answer{display:flex;flex-wrap:wrap;align-items:center;gap:10px;color:var(--dsw-alias-label-secondary,#b3b6bb);font-size:12px}.steward-session [data-chat-flow-kind=steward-routing]:empty{display:none}.steward-send-topic,.steward-browse-control button{font:13px/1.4 inherit;background:transparent;color:var(--dsw-alias-label-secondary,#c4c8d2);border:0;border-radius:7px;padding:4px 8px;cursor:pointer;transition:background 100ms ease,color 100ms ease}.steward-send-topic:hover,.steward-browse-control button:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.07));color:var(--dsw-alias-label-primary,#eceef2)}.steward-browse-control{display:flex;align-items:center;gap:4px}.steward-latest{font-size:11px;color:#388c73}.steward-pending{padding:8px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px}.steward-pending p{margin:4px 0}.steward-session [data-steward-unified-chat]{padding:0 16px}";
+  function renderInlineText(text, keyPrefix) {
+    if (!/`|\*\*/.test(text)) return text;
+    const parts = [];
+    const regex = /(`[^`\n]+`|\*\*[^*\n]+\*\*)/g;
+    let last = 0, match, idx = 0;
+    while ((match = regex.exec(text)) !== null) {
+      if (match.index > last) parts.push(text.slice(last, match.index));
+      const token = match[0];
+      if (token.startsWith('`')) parts.push(h('code', { key: `${keyPrefix}-c${idx++}`, className: 'steward-inline-code' }, token.slice(1, -1)));
+      else parts.push(h('strong', { key: `${keyPrefix}-b${idx++}` }, token.slice(2, -2)));
+      last = match.index + token.length;
+    }
+    if (last < text.length) parts.push(text.slice(last));
+    return parts.length === 1 ? parts[0] : parts;
+  }
+  function renderRichText(text) {
+    const raw = String(text ?? '');
+    if (!raw) return null;
+    if (!/(```|\n\n|^\s*(?:#{1,3}\s|[-*]\s|\d+\.\s)|`[^`\n]+`|\*\*[^*\n]+\*\*)/m.test(raw)) {
+      return h('p', { className: 'steward-para' }, raw);
+    }
+    const blocks = [];
+    const fence = /```[^\n]*\n([\s\S]*?)```/g;
+    let cursor = 0, match, key = 0;
+    const pushText = chunk => {
+      for (const part of chunk.split(/\n{2,}/)) {
+        const trimmed = part.trim();
+        if (!trimmed) continue;
+        const lines = trimmed.split('\n');
+        if (lines.length === 1 && /^#{1,3}\s+/.test(trimmed)) {
+          const level = trimmed.match(/^(#{1,3})\s+/)[1].length;
+          blocks.push(h(`h${level + 2}`, { key: `b-${key++}`, className: 'steward-md-heading' }, renderInlineText(trimmed.slice(level + 1), `h${key}`)));
+        } else if (lines.every(line => /^\s*[-*]\s+/.test(line))) {
+          blocks.push(h('ul', { key: `b-${key++}`, className: 'steward-md-list' }, lines.map((line, i) => h('li', { key: i }, renderInlineText(line.replace(/^\s*[-*]\s+/, ''), `u${key}-${i}`)))));
+        } else if (lines.every(line => /^\s*\d+\.\s+/.test(line))) {
+          blocks.push(h('ol', { key: `b-${key++}`, className: 'steward-md-list' }, lines.map((line, i) => h('li', { key: i }, renderInlineText(line.replace(/^\s*\d+\.\s+/, ''), `o${key}-${i}`)))));
+        } else {
+          blocks.push(h('p', { key: `b-${key++}`, className: 'steward-para' }, renderInlineText(trimmed, `p${key}`)));
+        }
+      }
+    };
+    while ((match = fence.exec(raw)) !== null) {
+      if (match.index > cursor) pushText(raw.slice(cursor, match.index));
+      blocks.push(h('pre', { key: `b-${key++}`, className: 'steward-code-block' }, h('code', null, match[1].replace(/\n$/, ''))));
+      cursor = match.index + match[0].length;
+    }
+    if (cursor < raw.length) pushText(raw.slice(cursor));
+    return blocks.length ? blocks : h('p', { className: 'steward-para' }, raw);
+  }
+  function StewardContextMenu({ menu, onClose, items }) {
+    const ref = React.useRef(null);
+    const [pos, setPos] = React.useState({ left: menu.x, top: menu.y });
+    React.useLayoutEffect(() => {
+      setPos({ left: menu.x, top: menu.y });
+      const el = ref.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const pad = 8;
+      const left = Math.max(pad, Math.min(menu.x, window.innerWidth - rect.width - pad));
+      const top = Math.max(pad, Math.min(menu.y, window.innerHeight - rect.height - pad));
+      setPos({ left, top });
+    }, [menu.x, menu.y]);
+    React.useEffect(() => {
+      const onPointerDown = event => { if (ref.current && !ref.current.contains(event.target)) onClose(); };
+      const onKeyDown = event => { if (event.key === 'Escape') { event.preventDefault(); onClose(); } };
+      const onScrollOrResize = () => onClose();
+      window.addEventListener('pointerdown', onPointerDown, true);
+      window.addEventListener('keydown', onKeyDown, true);
+      window.addEventListener('resize', onScrollOrResize);
+      window.addEventListener('scroll', onScrollOrResize, true);
+      return () => {
+        window.removeEventListener('pointerdown', onPointerDown, true);
+        window.removeEventListener('keydown', onKeyDown, true);
+        window.removeEventListener('resize', onScrollOrResize);
+        window.removeEventListener('scroll', onScrollOrResize, true);
+      };
+    }, [onClose]);
+    return h('div', { ref, role: 'menu', 'aria-label': '消息操作', className: 'steward-context-menu', style: { left: `${pos.left}px`, top: `${pos.top}px` }, onContextMenu: event => event.preventDefault() },
+      items.map((item, idx) => item.separator
+        ? h('div', { key: `sep-${idx}`, className: 'steward-menu-sep', role: 'separator' })
+        : h('button', { key: item.id, type: 'button', role: 'menuitem', className: 'steward-menu-item', disabled: !!item.disabled, onClick: () => { onClose(); item.onSelect(); } }, item.icon, h('span', null, item.label))));
+  }
   function NativeConversation({ nativeClient, view, handle, renderSlot, SessionProvider }) {
     const container = React.useRef(null), state = React.useRef(view), listeners = React.useRef(new Set());
     state.current = view;
@@ -430,13 +511,189 @@ function createStewardClient(React) {
       snapshot?.topicActivity?.latestMessage && scopeKey(sourceScope) === scopeKey(latestScope) && h('span', { className: 'steward-latest', title: '最新消息所属话题' }, '● 最新'),
       h('button',{type:'button','aria-label':'话题总览',onClick:()=>setOverview(true)},'话题总览'),
       inspectionScope && h('button', { type: 'button', 'aria-label': '回到最新话题', title: '回到最新话题并继续自动跟随', onClick: () => {setOverview(false);chooseBrowse('latest');} }, '↶'));
-    const paths = { copy: 'M9 9h11v11H9z M4 15V4h11', reply: 'M9 6 3 12l6 6 M3 12h10a7 7 0 0 1 7 7', quote: 'M4 5h7v7H7l-3 6v-6z M14 5h7v7h-4l-3 6v-6z', source: 'M14 3h7v7 M21 3l-12 12 M10 5H4v16h16v-6', correct: 'M4 7h16 M16 3l4 4-4 4 M20 17H4 M8 13l-4 4 4 4' };
-    const icon = kind => h('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }, h('path', { d: paths[kind] }));
-    const action = (name, kind, onClick) => h('button', { type: 'button', className: 'steward-icon-button', 'aria-label': name, title: name, onClick }, icon(kind));
-    const renderActions = (message, copy) => h(React.Fragment, null,
-      h('span', { className: 'steward-message-scope', title: `原会话 ${message.source.sessionId}`, 'data-message-id': copy ? undefined : message.id, 'data-role': message.role, 'data-scope': scopeKey(message.scope) }, label(message.scope), message.route && h('span', { title: message.route.notice, 'data-route-reason': message.route.reason }, ` · ${message.route.notice}`), message.creationContext && h('span', { title: '仅承接这一项未完成创建请求及相关追问；旧消息保留原来源。' }, ' · 已承接建项上下文'), message.role === 'user' && ` · ${stateLabels[stateKind(message.state)] ?? '待核实'}`),
-      copy && action('复制', 'copy', () => { void navigator.clipboard.writeText(message.text).catch(failure => setError(failure.message)); }),
-      action('回复', 'reply', () => chooseReply(message)), action('引用', 'quote', () => chooseQuote(message)), action('跳转原会话', 'source', () => openSession(message.source.sessionId)), action('纠正这条消息的归属', 'correct', () => openCorrection(message)));
+    const [expandedHeaders, setExpandedHeaders] = React.useState({});
+    const [composerRefExpanded, setComposerRefExpanded] = React.useState(false);
+    const [copiedId, setCopiedId] = React.useState(null);
+    const [contextMenu, setContextMenu] = React.useState(null);
+    React.useEffect(() => { setComposerRefExpanded(false); }, [reply?.id, quote?.messageId]);
+    React.useEffect(() => {
+      if (!copiedId) return;
+      const t = setTimeout(() => setCopiedId(null), 1400);
+      return () => clearTimeout(t);
+    }, [copiedId]);
+    const toggleHeader = id => setExpandedHeaders(old => ({ ...old, [id]: !old[id] }));
+    const jumpToMessage = id => {
+      const target = document.querySelector(`[data-message-id="${CSS.escape(id)}"]`);
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.classList.remove('steward-message-flash');
+      void target.offsetWidth;
+      target.classList.add('steward-message-flash');
+      setTimeout(() => target.classList.remove('steward-message-flash'), 1500);
+    };
+    const copyMessageText = (message, customText) => {
+      const value = customText || message.text;
+      void navigator.clipboard.writeText(value).then(() => setCopiedId(message.id)).catch(failure => setError(failure.message));
+    };
+    const chooseQuoteWithSelection = (message, explicitSelection, clearTarget = false) => {
+      setRouteQuestion(null);
+      const selectedText = explicitSelection !== undefined ? explicitSelection : (globalThis.getSelection?.().toString() ?? '');
+      const excerpt = selectedText.trim() && message.text.includes(selectedText) ? selectedText.slice(0, 2000) : message.text.slice(0, 2000);
+      setQuote({ messageId: message.id, expectedRevision: message.revision, excerpt, scope: message.scope });
+      setReply(null);
+      if (clearTarget) { setSelectedRecipient(null); setSelected(''); }
+      setError('');
+    };
+    const paths = {
+      copy: 'M9 9h10v10H9z M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
+      check: 'M5 13l4 4L19 7',
+      reply: 'M9 7 4 12l5 5 M4 12h11a5 5 0 0 1 5 5v1',
+      quote: 'M5 7h6v6H8l-3 5v-5z M14 7h6v6h-3l-3 5v-5z',
+      source: 'M14 4h6v6 M20 4 10 14 M10 6H5a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5',
+      correct: 'M4 8h16 M16 4l4 4-4 4 M20 16H4 M8 12l-4 4 4 4',
+      chevron: 'M6 9l6 6 6-6',
+      info: 'M12 16v-4 M12 8h.01 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',
+      resolve: 'M9 12l2 2 4-4 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',
+      send: 'M12 19V5 M5 12l7-7 7 7',
+    };
+    const icon = (kind, size = 15) => h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.65, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }, h('path', { d: paths[kind] }));
+    const action = (name, kind, onClick, extraProps = {}) => h('button', { type: 'button', className: 'steward-icon-button', 'aria-label': name, title: name, onClick, ...extraProps }, icon(kind));
+    const singleLine = value => String(value ?? '').replace(/\s+/g, ' ').trim();
+    const resolveParent = message => message.replyTo && (snapshot?.messages?.find(item => item.id === message.replyTo) ?? snapshot?.references?.find(item => item.id === message.replyTo));
+    const renderMessageHeader = (message, options = {}) => {
+      const align = options.align ?? (message.role === 'user' ? 'right' : 'left');
+      const expanded = !!expandedHeaders[message.id];
+      const topicTitle = label(message.scope);
+      const state = stateKind(message.state);
+      const stateText = message.role === 'user' ? (stateLabels[state] ?? '待核实') : '';
+      const parent = resolveParent(message);
+      const quoteRef = message.quote;
+      const hasRef = !!(message.replyTo || quoteRef);
+      const timeText = message.createdAt ? new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+      const refInlineText = message.replyTo
+        ? (parent ? `回复 ${label(parent.scope)}：${singleLine(parent.text ?? parent.preview)}` : '回复较早的消息')
+        : quoteRef
+          ? `引用 ${label(quoteRef.scope)}：${singleLine(quoteRef.excerpt)}`
+          : '';
+      const scopeTooltip = [topicTitle, message.route?.notice, message.creationContext ? '已承接建项上下文' : '', stateText, message.source?.sessionId ? `原会话 ${message.source.sessionId}` : ''].filter(Boolean).join(' · ');
+      const parentInLog = parent && snapshot?.messages?.some(item => item.id === parent.id);
+      return h('div', { className: 'steward-message-header', 'data-align': align, 'data-expanded': expanded ? 'true' : 'false' },
+        h('button', {
+          type: 'button',
+          className: 'steward-header-strip',
+          'aria-expanded': expanded,
+          'aria-label': expanded ? '收起话题与引用详情' : '展开话题与引用详情',
+          title: refInlineText ? `${scopeTooltip} · ${refInlineText}` : scopeTooltip,
+          onClick: () => toggleHeader(message.id),
+        },
+          h('span', { className: 'steward-message-scope', title: message.source?.sessionId ? `原会话 ${message.source.sessionId}` : topicTitle, ...(stateText ? { 'data-state': state } : {}) },
+            topicTitle,
+            message.route && h('span', { className: 'steward-scope-meta', title: message.route.notice, 'data-route-reason': message.route.reason }, ` · ${message.route.notice}`),
+            message.creationContext && h('span', { className: 'steward-scope-meta', title: '仅承接这一项未完成创建请求及相关追问；旧消息保留原来源。' }, ' · 已承接建项上下文'),
+            stateText ? ` · ${stateText}` : null),
+          hasRef && h('span', { className: 'steward-header-ref-inline' },
+            h('span', { className: 'steward-header-ref-icon' }, icon(message.replyTo ? 'reply' : 'quote', 12)),
+            h('span', { className: 'steward-header-ref-text' }, refInlineText)),
+          h('span', { className: 'steward-header-chevron', 'aria-hidden': true }, icon('chevron', 12))),
+        expanded && h('div', { className: 'steward-header-detail', role: 'region', 'aria-label': '话题与引用详情' },
+          h('div', { className: 'steward-header-detail-meta' },
+            h('strong', null, topicTitle),
+            timeText && h('time', { dateTime: message.createdAt }, timeText),
+            stateText && h('span', { 'data-state': state }, stateText),
+            message.route?.notice && h('span', { 'data-route-reason': message.route.reason }, message.route.notice),
+            message.creationContext && h('span', null, '已承接建项上下文'),
+            message.source?.sessionId && !snapshot?.remoteSteward && h('button', { type: 'button', className: 'steward-detail-link', onClick: () => openSession(message.source.sessionId) }, '打开原会话')),
+          message.replyTo && h('div', { className: 'steward-ref-card', 'data-ref-kind': 'reply' },
+            h('div', { className: 'steward-ref-card-head' },
+              h('span', null, parent ? `回复 · ${label(parent.scope)}` : '回复 · 较早的消息'),
+              parentInLog && h('button', { type: 'button', className: 'steward-detail-link', onClick: () => jumpToMessage(parent.id) }, '定位原消息')),
+            h('p', { className: 'steward-ref-card-body' }, parent ? (parent.text ?? parent.preview) : `原消息 ID：${message.replyTo}`)),
+          quoteRef && h('div', { className: 'steward-ref-card', 'data-ref-kind': 'quote' },
+            h('div', { className: 'steward-ref-card-head' }, h('span', null, `引用自 · ${label(quoteRef.scope)}`)),
+            h('p', { className: 'steward-ref-card-body' }, quoteRef.excerpt)),
+          options.showProvenance && h('details', { className: 'steward-provenance-details' },
+            h('summary', null, '本条依据'),
+            h('p', null, `范围：${topicTitle}`),
+            h('p', null, `消息：${message.id}`),
+            message.replyTo && h('p', null, `被回复消息：${message.replyTo}`),
+            message.source && h('p', null, `原会话：${message.source.nodeId ?? 'local'} / ${message.source.sessionId} · 第 ${message.source.generation ?? 0} 代`),
+            message.quote && h('pre', null, JSON.stringify(message.quote, null, 2)),
+            message.manifest && h('pre', null, JSON.stringify(message.manifest, null, 2)))));
+    };
+    const renderActions = (message, copy, options = {}) => {
+      const state = stateKind(message.state);
+      const isFallback = !!options.fallback;
+      const canResolve = message.role === 'user' && ['accepted', 'admitted', 'needs-reconciliation'].includes(state);
+      const isCopied = copiedId === message.id;
+      return h(React.Fragment, null,
+        copy && action('复制', isCopied ? 'check' : 'copy', () => copyMessageText(message), isCopied ? { 'data-copied': 'true' } : {}),
+        action('回复', 'reply', () => chooseReply(message), isFallback ? { disabled: busy } : {}),
+        action('引用', 'quote', () => chooseQuoteWithSelection(message, undefined, isFallback), isFallback ? { disabled: busy } : {}),
+        (!isFallback || message.source?.sessionId) && action('跳转原会话', 'source', () => openSession(message.source.sessionId)),
+        !isFallback && action('纠正这条消息的归属', 'correct', () => openCorrection(message)),
+        isFallback && canResolve && action('结束等待并继续', 'resolve', () => setRecovery({ conversationId, messageId: message.id, commandId: crypto.randomUUID(), expectedRevision: message.revision, expectedState: state, confirm: true }), { disabled: busy || !!recovery }),
+        isFallback && action(expandedHeaders[message.id] ? '收起话题与依据' : '查看话题与依据', 'info', () => toggleHeader(message.id)));
+    };
+    const openContextMenu = (event, message) => {
+      if (event.shiftKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const selectedText = globalThis.getSelection?.()?.toString?.() ?? '';
+      setContextMenu({ x: event.clientX, y: event.clientY, message, selectedText });
+    };
+    const renderContextMenu = () => {
+      if (!contextMenu?.message) return null;
+      const { message, selectedText } = contextMenu;
+      const isFallback = !nativeClient;
+      const hasSel = !!(selectedText.trim() && message.text?.includes(selectedText));
+      const state = stateKind(message.state);
+      const canResolve = message.role === 'user' && ['accepted', 'admitted', 'needs-reconciliation'].includes(state);
+      const items = [
+        { id: 'reply', label: '回复', icon: icon('reply', 15), disabled: isFallback && busy, onSelect: () => chooseReply(message) },
+        { id: 'quote', label: hasSel ? '引用选中内容' : '引用', icon: icon('quote', 15), disabled: isFallback && busy, onSelect: () => chooseQuoteWithSelection(message, selectedText, isFallback) },
+        { id: 'copy', label: hasSel ? '复制选中内容' : '复制', icon: icon('copy', 15), onSelect: () => copyMessageText(message, hasSel ? selectedText : undefined) },
+        { separator: true },
+        { id: 'toggle-header', label: expandedHeaders[message.id] ? '收起话题与引用' : '展开话题与引用', icon: icon('info', 15), onSelect: () => toggleHeader(message.id) },
+      ];
+      if (message.source?.sessionId) items.push({ id: 'source', label: '跳转原会话', icon: icon('source', 15), onSelect: () => openSession(message.source.sessionId) });
+      if (!snapshot?.remoteSteward) items.push({ id: 'correct', label: '纠正这条消息的归属', icon: icon('correct', 15), onSelect: () => openCorrection(message) });
+      if (isFallback && canResolve) items.push({ id: 'resolve', label: '结束等待并继续', icon: icon('resolve', 15), disabled: busy || !!recovery, onSelect: () => setRecovery({ conversationId, messageId: message.id, commandId: crypto.randomUUID(), expectedRevision: message.revision, expectedState: state, confirm: true }) });
+      return h(StewardContextMenu, { menu: contextMenu, onClose: () => setContextMenu(null), items });
+    };
+    const renderComposerRefChip = (kind, editable = false) => {
+      const isReply = kind === 'reply';
+      const item = isReply ? reply : quote;
+      if (!item) return null;
+      const rawText = isReply ? item.text : item.excerpt;
+      const summaryLabel = isReply ? `回复 ${label(item.scope)}：${singleLine(rawText)}` : `引用 ${label(item.scope)}：${singleLine(rawText)}`;
+      return h('div', { className: 'steward-context-chip', 'data-ref-kind': kind, 'data-expanded': composerRefExpanded ? 'true' : 'false' },
+        h('div', { className: 'steward-context-chip-row' },
+          h('button', {
+            type: 'button',
+            className: 'steward-context-chip-toggle',
+            'aria-expanded': composerRefExpanded,
+            title: rawText,
+            onClick: () => setComposerRefExpanded(v => !v),
+          },
+            icon(isReply ? 'reply' : 'quote', 13),
+            h('span', { className: 'steward-context-chip-text' }, summaryLabel),
+            h('span', { className: 'steward-header-chevron', 'aria-hidden': true }, icon('chevron', 12))),
+          h('button', {
+            type: 'button',
+            className: 'steward-context-chip-close',
+            'aria-label': isReply ? '取消回复' : '取消引用',
+            title: isReply ? '取消回复' : '取消引用',
+            onClick: () => (isReply ? setReply(null) : setQuote(null)),
+          }, '×')),
+        composerRefExpanded && h('div', { className: 'steward-context-chip-body' },
+          isReply
+            ? h('p', null, rawText)
+            : editable
+              ? h(React.Fragment, null,
+                  h('textarea', { 'aria-label': '引用原文片段', value: quote.excerpt, maxLength: 2000, disabled: busy, onChange: event => setQuote({ ...quote, excerpt: event.target.value }) }),
+                  h('small', null, `来源 ${quote.messageId} · 版本 ${quote.expectedRevision} · 最多 2000 字；可删选连续片段，不可改写原文。`))
+              : h('p', null, rawText)));
+    };
     const renderPendingRecovery = item => {
       if (item.router?.phase === 'resolved') return h('div', { className: 'steward-recovery-actions' },
         h('button', { type: 'button', onClick: () => reconcilePending(item.request) }, '核实原请求'),
@@ -459,24 +716,25 @@ function createStewardClient(React) {
         item.status === 'not-admitted' && h('button', { type: 'button', disabled: !!text.trim() || !sourceAvailable(item.request), onClick: () => restorePending(item.request) }, '恢复原文到输入框'));
     };
     const nativeControls = () => h('div', { className: 'steward-composer-context' },
-      routeQuestion && h('div',{className:'steward-context-chip'},'下一条回答指定的分流问题，保留原请求',h('button',{type:'button',onClick:()=>setRouteQuestion(null)},'取消关联')),
-      reply && h('div', { className: 'steward-context-chip' }, `回复 ${label(reply.scope)}：${reply.text.slice(0, 80)}`, h('button', { type: 'button', 'aria-label': '取消回复', title: '取消回复', onClick: () => setReply(null) }, '×')),
-      selectedRecipient && !reply && h('div',{className:'steward-context-chip','aria-label':'本条承接会话'},`本条承接：${selectedRecipient.label}`,h('button',{type:'button','aria-label':'清除承接会话',onClick:()=>setSelectedRecipient(null)},'清除')),
-      quote && h('div', { className: 'steward-context-chip', title: quote.excerpt }, `引用 ${label(quote.scope)}：${quote.excerpt.slice(0, 120)}`, h('button', { type: 'button', 'aria-label': '取消引用', title: '取消引用', onClick: () => setQuote(null) }, '×')),
+      routeQuestion && h('div',{className:'steward-context-chip'},h('div',{className:'steward-context-chip-row'},h('span',{className:'steward-context-chip-text'},'下一条回答指定的分流问题，保留原请求'),h('button',{type:'button',className:'steward-detail-link',onClick:()=>setRouteQuestion(null)},'取消关联'))),
+      renderComposerRefChip('reply', false),
+      selectedRecipient && !reply && h('div',{className:'steward-context-chip','aria-label':'本条承接会话'},h('div',{className:'steward-context-chip-row'},h('span',{className:'steward-context-chip-text'},`本条承接：${selectedRecipient.label}`),h('button',{type:'button',className:'steward-detail-link','aria-label':'清除承接会话',onClick:()=>setSelectedRecipient(null)},'清除'))),
+      renderComposerRefChip('quote', false),
       correctionControls(),
       (error || refreshError || nativeStatus) && h('p', { role: error || refreshError ? 'alert' : 'status' }, error || refreshError || nativeStatus),
       hasOlder && h('button', { type: 'button', disabled: loadingOlder, onClick: loadOlder }, loadingOlder ? '正在载入…' : '载入更早消息'),
       hasUnseen && h('button', { type: 'button', onClick: latest }, '返回最新'));
-    const routerPending=(snapshot?.router ?? []).filter(item=>!item.parent&&(!item.executorAdmitted||item.pendingDependency)&&['clarifying','resolved'].includes(item.phase)).map(item=>({request:item.original ?? pending.find(local=>local.request.commandId===item.commandId)?.request ?? {conversationId,commandId:item.commandId,text:item.text},status:item.phase==='resolved'?'unknown':'clarifying',reason:item.phase==='resolved'?'已确定收件话题，执行登记仍需核实；不会自动重发。':item.question,router:item}));
-    const displayPending=[...pending.filter(item=>!routerPending.some(route=>route.request.commandId===item.request.commandId)),...routerPending];
+    const routerPending=(snapshot?.router ?? []).filter(item=>!item.parent&&(!item.executorAdmitted||item.pendingDependency)&&['clarifying','resolved'].includes(item.phase)).map(item=>({request:item.original ?? pending.find(local=>local.request.commandId===item.commandId)?.request ?? {conversationId,commandId:item.commandId,text:item.text},status:item.phase==='resolved'?'unknown':'clarifying',reason:item.phase==='resolved'?'已确定收件话题，执行登记仍需核实；不会自动重发。':item.question || '这条消息所属的话题还不够明确，请先确认。',router:item}));
+    const displayPending=[...routerPending,...pending.filter(item=>!item.request.routeQuestionId&&!routerPending.some(active=>active.request.commandId===item.request.commandId))];
     if (nativeClient) return h('section', { className: 'steward-session', 'aria-label': '管家对话', style: { height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 } },
-      h('style', null, `.steward-session [data-steward-router-composer] [data-conversation-content],.steward-session [data-steward-router-composer] [data-conversation-content]>div{overflow:visible}.steward-session{color:var(--dsw-alias-label-primary);font:14px/1.6 system-ui}.steward-native-title-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.steward-settings-button{font:inherit;color:inherit;min-height:36px;padding:5px 8px;background:transparent;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:6px;cursor:pointer}.steward-settings-button:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff14)}.steward-settings-button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#7aaaff);outline-offset:3px}.steward-native-title-row>.steward-sidebar-toggle{margin-left:auto;flex-shrink:0}.steward-native-heading [role=tablist]{display:flex;gap:22px;padding-top:12px}.steward-native-heading [role=tab]{font:inherit;background:transparent;border:0;padding:0 0 10px;color:var(--dsw-alias-label-caption);cursor:pointer}.steward-native-heading [role=tab][aria-selected=true]{color:var(--dsw-alias-text-brand,#618be8);border-bottom:2px solid currentColor}.steward-native-heading{padding:12px 24px 0;border-bottom:1px solid var(--dsw-alias-border-l3)}.steward-scope-caption{font-size:12px;color:var(--dsw-alias-label-caption)}.steward-native-user{align-self:stretch;margin:16px 0;display:flex;flex-direction:column;align-items:stretch;gap:8px}@media (hover:hover){.steward-native-user[data-actions-reveal=hover] .steward-icon-row{opacity:0;transition:opacity 80ms}.steward-native-user[data-actions-reveal=hover]:hover .steward-icon-row,.steward-native-user[data-actions-reveal=hover]:focus-within .steward-icon-row{opacity:1}}.steward-routing-row{display:flex;align-items:center;gap:8px;color:var(--dsw-alias-label-caption);padding:10px 0}.steward-routing-recovery{margin:12px 0;color:var(--dsw-alias-label-caption)}.steward-recovery-actions{display:flex;gap:12px;flex-wrap:wrap}.steward-recovery-actions button{border:0;background:transparent;color:inherit;cursor:pointer;font:inherit}.steward-routing-recovery:has(.steward-route-clarification){color:var(--dsw-alias-label-primary,#ddd)}.steward-route-clarification{display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:0}.steward-route-clarification .steward-route-note{display:block;margin:0;color:var(--dsw-alias-label-secondary,#b3b6bb);font-size:12px;line-height:1.6}.steward-route-clarification p{margin:0}.steward-route-options{display:flex;flex-wrap:wrap;gap:10px;max-width:100%;min-width:0}.steward-session .steward-route-clarification button{box-sizing:border-box;min-height:44px;max-width:100%;padding:9px 14px;border:1px solid color-mix(in srgb,var(--dsw-alias-label-primary,#ddd) 50%,var(--dsw-alias-bg-base,#151517));border-radius:8px;background:var(--dsw-alias-bg-layer-1,#232324);color:var(--dsw-alias-label-primary,#ddd);font:inherit;font-weight:500;line-height:1.5;text-align:left;white-space:normal;overflow-wrap:anywhere;cursor:pointer}.steward-session .steward-route-clarification button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-solid,#353638);border-color:var(--dsw-alias-label-primary,#ddd)}.steward-session .steward-route-clarification button:active:not(:disabled){background:var(--dsw-alias-interactive-bg-active,#ffffff24)}.steward-session .steward-route-clarification button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#7aaaff);outline-offset:3px}.steward-session .steward-route-clarification button:disabled{color:var(--dsw-alias-label-secondary,#b3b6bb);border-color:var(--dsw-alias-border-l4,#555);background:var(--dsw-alias-bg-base,#151517);cursor:default}.steward-session .steward-route-clarification .steward-route-explain{background:transparent;font-weight:400}.steward-route-free-answer{display:flex;flex-wrap:wrap;align-items:center;gap:10px;color:var(--dsw-alias-label-secondary,#b3b6bb);font-size:12px}.steward-session [data-chat-flow-kind=steward-routing]:empty{display:none}.steward-icon-row{display:flex;justify-content:flex-end;align-items:center;gap:6px}.steward-send-topic,.steward-browse-control button{font:inherit;background:transparent;color:inherit;border:0;border-radius:6px;padding:4px 8px;cursor:pointer}.steward-browse-control{display:flex;align-items:center;gap:4px}.steward-latest{font-size:11px;color:#388c73}.steward-message-scope{font-size:11px;color:var(--dsw-alias-label-caption);margin-right:6px}.steward-composer-context{font-size:12px;color:var(--dsw-alias-label-caption)}.steward-context-chip{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;background:var(--dsw-alias-bg-l1);margin:4px 0}.steward-context-chip button{border:0;background:transparent;color:inherit;cursor:pointer}.steward-pending{padding:8px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px}.steward-pending p{margin:4px 0}.steward-session [data-steward-unified-chat]{padding:0 16px}`),
+      h('style', null, nativeStyles),
+      renderContextMenu(),
       gateProject && h('dialog',{open:true,'aria-label':'阶段验收',style:{position:'fixed',inset:'8vh 12vw',maxHeight:'84vh',overflow:'auto',zIndex:100,background:'var(--dsw-alias-bg-base)',color:'inherit',border:'1px solid var(--dsw-alias-border-l3)',borderRadius:12,padding:24}},h('button',{type:'button',onClick:()=>setGateProject(null)},'关闭验收卡'),h(GateControls,{key:`gate:${conversationId}:${gateProject}`,invoke,conversationId,projectId:gateProject,projectTitle:label({kind:'project',projectId:gateProject}),authorityId:snapshot?.authorityId,onSnapshot:value=>{follow.current=true;accept(value);},noticeCandidate:gateNotice})),
       progressRecord && h('dialog',{open:true,'aria-label':'进度记录',style:{position:'fixed',inset:'10vh 15vw',maxHeight:'80vh',overflow:'auto',zIndex:100,background:'var(--dsw-alias-bg-base)',color:'inherit',border:'1px solid var(--dsw-alias-border-l3)',borderRadius:12,padding:24}},h('h2',null,progressRecord.title),h('p',null,'这是调度账本中的记录，不代表正式结果提交或你的验收。'),h('pre',{style:{whiteSpace:'pre-wrap',font:'inherit'}},progressRecord.body),h('button',{type:'button',onClick:()=>setProgressRecord(null)},'关闭进度记录')),
-      snapshot ? h(NativeConversation, { nativeClient, handle: nativeHandle, renderSlot, SessionProvider, view: { ...snapshot, visible, messages:displayedMessages, openProgressRecord:setProgressRecord, invoke, sourceScope, sourceMessageId:inspectionScope?undefined:snapshot?.topicActivity?.latestMessage?.id, sourceScopeLabel: label(sourceScope), browseMode: inspectionScope ? "fixed" : "latest", hasOlder, draft: text,
+      snapshot ? h(NativeConversation, { nativeClient, handle: nativeHandle, renderSlot, SessionProvider, view: { ...snapshot, visible, messages:displayedMessages, openProgressRecord:setProgressRecord, invoke, sourceScope, sourceMessageId:inspectionScope?undefined:snapshot?.topicActivity?.latestMessage?.id, sourceScopeLabel: label(sourceScope), browseMode: inspectionScope ? 'fixed' : 'latest', hasOlder, draft: text,
         overviewOpen:overview, renderOverview:()=>h(TopicOverview,{invoke,conversationId,initialScope:sourceScope,openSession:id=>{setOverview(false);openSession(id);},openTask:id=>{setOverview(false);openTask(id);},onChanged:()=>void latest(),onClose:()=>setOverview(false),onApply:(scope,recipient,humanLabel)=>{chooseTopic(scopeKey(scope),recipient,humanLabel);setOverview(false);}}),
-        projects: snapshot?.projects ?? [], pending:displayPending, renderPendingRecovery, scopeKey, renderActions, renderDecision:message=>message.gate&&h('button',{type:'button',className:'steward-progress-open',onClick:()=>{setGateProject(message.scope.projectId);setGateNotice(message.gate);}},'查看本次验收候选'), renderControls: nativeControls, topicOptions, browseOptions, renderSendTopic, renderBrowseTopic, renderSettings:()=>h('button',{type:'button',className:'steward-settings-button',onClick:()=>openSettings('task-steward-router')},'管家设置'), chooseBrowse,
-        chooseTopic, prepare: prepareNative, complete: completeNative, stage: stageNative, preparationFailed: (request, failure) => updatePending(request, "not-admitted", `附件未保存，本条未发送：${failureText(failure)}`), submit: submitNative, onDraft: setText, loadOlder, notice: setError, setStatus: setNativeStatus } }) : h('div', { className: 'steward-startup', style: { padding: 24 } },
+        projects: snapshot?.projects ?? [], pending:displayPending, renderPendingRecovery, scopeKey, renderActions, renderMessageHeader, openContextMenu, renderDecision:message=>message.gate&&h('button',{type:'button',className:'steward-progress-open',onClick:()=>{setGateProject(message.scope.projectId);setGateNotice(message.gate);}},'查看本次验收候选'), renderControls: nativeControls, topicOptions, browseOptions, renderSendTopic, renderBrowseTopic, renderSettings:()=>h('button',{type:'button',className:'steward-settings-button',onClick:()=>openSettings('task-steward-router')},'管家设置'), chooseBrowse,
+        chooseTopic, prepare: prepareNative, complete: completeNative, stage: stageNative, preparationFailed: (request, failure) => updatePending(request, 'not-admitted', `附件未保存，本条未发送：${failureText(failure)}`), submit: submitNative, onDraft: setText, loadOlder, notice: setError, setStatus: setNativeStatus } }) : h('div', { className: 'steward-startup', style: { padding: 24 } },
         h('h1', { style: { fontSize: 22, marginTop: 0 } }, '管家'),
         refreshError ? h(React.Fragment, null,
           h('p', { role: 'alert' }, refreshError),
@@ -484,58 +742,126 @@ function createStewardClient(React) {
           coordinatorPanelUrl && h('p', null, '将在新标签页打开中央节点；请使用你的用户身份登录。'),
           h('button', { type: 'button', className: 'steward-settings-button', onClick: () => window.location.reload() }, '重新加载页面'))
           : h('p', { role: 'status' }, '正在恢复管家…')));
-    return h("section", { className: `steward${nativeClient ? " steward-native" : ""}`, "aria-label": "管家对话" },
-      h("style", null, styles),correctionControls(),
-      h("header", null, h("div", null, h("h1", null, "管家"), h("small", null, "一个窗口 · 闲聊与各项目独立会话")),
-        h("details", null, h("summary", null, "身份与来源"), h("p", null, `身份 ${snapshot?.persona?.id ?? "读取中"} · 版本 ${snapshot?.persona?.version ?? "—"}`), h("p", null, `对话 ${conversationId}`), snapshot?.sources?.map(item => h("p", { key: `${item.source.nodeId}:${item.source.sessionId}` }, `${item.source.sessionId}：${({ ready: "已读取", unchecked: "未核查", unavailable: "暂不可读" })[item.status?.kind] ?? "未核实"}`)), snapshot?.limitations?.map(item => h("p", { key: item }, item)), demoLabel && h("p", null, demoLabel))),
-      demoLabel && h("div", { className: "steward-alert", role: "status" }, demoLabel),
-      snapshot?.context && h("small", { role: "status" }, `上下文来源：${({ "manager-assembler": "已连接资源管理与装配", "native-persona-section": "原生人格提示词段", unavailable: "资源装配暂不可用", "scope-specific-manager": "按范围设置资源装配", "available-not-delegated": "资源服务可用，尚未委托" })[snapshot.context.mode] ?? "未核实"}。${snapshot.context.diagnostic ?? ""}`),
-      snapshot?.remoteSteward && h("p", {role:"status"}, "已连接中央管家。此处的消息和任务来自同一中央账本。当前支持文字对话和任务派发，附件与高级设置可在中央网页使用。"),
-      snapshot && !snapshot.remoteSteward && h(MemoryControls,{key:`memory:${conversationId}:${scopeKey(effectiveScope)}`,invoke,conversationId,scope:effectiveScope}),
-      !snapshot?.remoteSteward&&effectiveScope.kind==="project"&&h("button",{onClick:()=>{setGateProject(effectiveScope.projectId);setGateNotice(null);}},`查看 ${label(effectiveScope)} 阶段验收`),
-      !snapshot?.remoteSteward&&gateProject&&h("div",null,h("button",{onClick:()=>setGateProject(null)},"关闭验收卡"),h(GateControls,{key:`gate:${conversationId}:${gateProject}`,invoke,conversationId,projectId:gateProject,projectTitle:label({kind:"project",projectId:gateProject}),authorityId:snapshot?.authorityId,onSnapshot:value=>{follow.current=true;accept(value);},noticeCandidate:gateNotice})),
-      snapshot?.requestObservation && h("details", null, h("summary", null, snapshot.requestObservation.kind === "active" ? "原生请求快照观测" : "请求快照暂不可观测"),
-        h("p", null, "仅核对官方模型调用边界的请求快照，不证明网络送达或模型理解。"), snapshot.requestObservation.reason && h("p", null, snapshot.requestObservation.reason),
-        (snapshot.requests ?? []).slice(-5).reverse().map(request => h("p", { key: request.id }, `${new Date(request.observedAt).toLocaleTimeString()} · ${request.source.sessionId} · 步骤 ${request.stepSeq} · 人格${request.personaObserved ? "已观测" : "未观测"} · 装配证据${request.assemblerObserved ? "已观测" : "未观测"}`, h("br"), `请求摘要 ${request.requestHash}`))),
-      snapshot?.sources?.some(item => item.status?.kind === "unavailable") && h("div", { className: "steward-alert", role: "status" }, "部分原会话暂不可读取。已保存的消息仍可查看；当前列表可能尚未包含最新回复。"),
-      error && h("div", { className: "steward-alert", role: "alert" }, error),
-      refreshError && h("div", { className: "steward-alert", role: "alert" }, refreshError),
-      pending.map(item => h("div", { key: item.request.commandId, className: "steward-alert", role: "status", "data-pending-command": item.request.commandId },
-        h("p", null, item.reason), h("small", null, `本机待核实请求 ${item.request.commandId} · ${item.request.target ? label(item.request.target) : item.request.replyTo ? "回复原消息" : "自动分流"}`), h("p", null, item.request.text),
-        h("button", { disabled: ["sending", "checking"].includes(item.status), onClick: () => reconcilePending(item.request) }, "核实原请求"), " ",
-        h("button", { disabled: ["sending", "checking"].includes(item.status), onClick: () => transmit(item.request) }, "重试原请求"), " ",
-        item.status === "not-admitted" && h("button", { disabled: busy || !!text.trim() || !sourceAvailable(item.request), onClick: () => restorePending(item.request) }, "恢复原文到输入框"),
-        item.status === "not-admitted" && !sourceAvailable(item.request) && h("small", null, "原回复或引用消息不在当前页。载入原消息后可恢复编辑；仍可核实或重试原请求。"))),
-      recovery && h("div", { className: "steward-alert", role: "status" }, h("p", null, "原发送结果仍未知。此操作只结束等待，以便继续对话；不会重发消息、取消任务或认定任务完成。服务器会先核实原会话已空闲。"), h("button", { disabled: busy, onClick: resolveWaiting }, "确认结束等待"), " ", h("button", { disabled: busy, onClick: () => setRecovery(null) }, "继续等待")),
-      snapshot?.attention?.items?.some(item => !snapshot.messages.some(message => message.id === item.id)) && h("details", { open: true, className: "steward-alert" }, h("summary", null, "较早的消息仍需核实"),
-        snapshot.attention.items.filter(item => !snapshot.messages.some(message => message.id === item.id)).map(item => h("p", { key: item.id }, `${label(item.scope)} · ${stateLabels[item.state.kind] ?? "未核实"} · ${item.preview}`, " ", h("button", { disabled: busy || !!recovery, onClick: () => setRecovery({ conversationId, messageId: item.id, commandId: crypto.randomUUID(), expectedRevision: item.revision, expectedState: item.state.kind, confirm: true }) }, "结束此条等待"))),
-        snapshot.attention.hasMore && h("small", null, "仅显示最早 20 条待核实消息，处理后可继续查看。")),
-      nativeClient ? (snapshot ? h(NativeConversation, { nativeClient, handle: nativeHandle, view: { ...snapshot, hasOlder, draft: text, renderControls: renderRouting, renderReceipt, prepare: prepareNative, submit: submitNative, onDraft: setText, loadOlder, notice: setError, setStatus: setNativeStatus } }) : h("p", null, "正在恢复对话…")) : h("div", { className: "steward-log", role: "log", "aria-label": "对话记录", ref: log, onScroll: event => { const element = event.currentTarget; follow.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80; } },
-        hasOlder && h("button", { disabled: loadingOlder, onClick: loadOlder }, loadingOlder ? "正在载入…" : "载入更早消息"),
-        snapshot && h("small", { className: "muted" }, ` 当前保留 ${snapshot.messages.length} 条，最多 300 条。原始记录保存在服务器，可继续分页。`),
-        !snapshot ? h("p", { className: "muted" }, "正在恢复对话…") : !snapshot.messages.length ? h("p", { className: "muted" }, "从闲聊开始，或选择一个项目。回复旧消息会回到它所属的项目。") : snapshot.messages.map(message => {
-          const parent = message.replyTo && (snapshot.messages.find(item => item.id === message.replyTo) ?? snapshot.references?.find(item => item.id === message.replyTo));
-          const state = stateKind(message.state);
-          return h("article", { className: "steward-message", key: message.id, "data-role": message.role, "data-message-id": message.id, "data-scope": scopeKey(message.scope) },
-            h("div", { className: "steward-meta" }, h("strong", null, message.role === "user" ? "你" : message.role === "notification" ? "项目通知" : message.role === "assistant" ? "管家" : "未识别来源"), h("span", null, label(message.scope)), h("time", { dateTime: message.createdAt }, new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })), message.role === "user" && h("span", { "data-state": state }, stateLabels[state] ?? state)),
-            message.replyTo && h("small", null, parent ? `回复 ${label(parent.scope)}「${(parent.text ?? parent.preview).slice(0, 70)}」` : "回复较早的消息"), h("p", null, message.text),
-            message.quote && h("blockquote", null, h("small", null, `明确引用自 ${label(message.quote.scope)}`), h("p", null, message.quote.excerpt)),
-            message.state?.reason && h("p", { className: "muted" }, message.state.reason),
-            message.resolution && h("p", { className: "muted" }, "你曾结束对此条消息的等待；后续原生证据仍会继续核实。"),
-            message.gate&&message.scope.kind==="project"&&h("button",{onClick:()=>{setGateProject(message.scope.projectId);setGateNotice(message.gate);}},"打开这次验收候选"),
-            h("div", { className: "steward-meta" }, h("button", { disabled: busy, onClick: () => { setReply(message); setQuote(null); setError(""); } }, "回复"),
-              h("button", { disabled: busy, onClick: () => { setQuote({ messageId: message.id, expectedRevision: message.revision, excerpt: message.text.slice(0, 2000), scope: message.scope }); setReply(null); setSelectedRecipient(null);setSelected(""); setError(""); } }, "引用到…"),
-              message.role === "user" && ["accepted", "admitted", "needs-reconciliation"].includes(state) && h("button", { disabled: busy || !!recovery, onClick: () => setRecovery({ conversationId, messageId: message.id, commandId: crypto.randomUUID(), expectedRevision: message.revision, expectedState: state, confirm: true }) }, "结束等待并继续"),
-              h("details", null, h("summary", null, "本条依据"), h("p", null, `范围：${label(message.scope)}`), h("p", null, `消息：${message.id}`), message.replyTo && h("p", null, `被回复消息：${message.replyTo}`), message.source && h("p", null, `原会话：${message.source.nodeId ?? "local"} / ${message.source.sessionId} · 第 ${message.source.generation ?? 0} 代`), message.source?.sessionId && h("button", { onClick: () => openSession(message.source.sessionId) }, "打开原会话"), message.quote && h("pre", null, JSON.stringify(message.quote, null, 2)), message.manifest && h("pre", null, JSON.stringify(message.manifest, null, 2)))));
-        })),
-      hasUnseen && h("button", { onClick: latest }, "有较新消息 · 返回最新"),
-      nativeStatus && h("p", { role: "status" }, nativeStatus),
-      !nativeClient && h("form", { onSubmit: event => { event.preventDefault(); if (busy || !text.trim() || (quote && (!selected || selected === "auto" || !quote.excerpt.trim()))) return; const commandId = crypto.randomUUID(), contextAnchor = freezeRoutingContext(commandId); const request = { conversationId, commandId, text: text.trim(), ...(reply ? { replyTo: reply.id } : selected === "new-topic" ? { routingMode: "auto", routeCreateTopic: true } : selected === "auto" ? { routingMode: "auto", ...(contextAnchor ? { latestTopic:contextAnchor } : {}) } : { target: fromKey(selected) }), ...(!reply && selectedRecipient && selected!=="auto" && selected!=="new-topic" ? {recipient:{id:selectedRecipient.id,token:selectedRecipient.token}} : {}), ...(quote ? { quote: { messageId: quote.messageId, expectedRevision: quote.expectedRevision, excerpt: quote.excerpt } } : {}) }; setText(""); setReply(null); setSelectedRecipient(null);setQuote(null);setRouteQuestion(null);setError(""); rememberInput(commandId); void transmit(request); } },
-        replyMessage && h("div", { className: "steward-alert" }, `回复 ${label(replyMessage.scope)}：「${replyMessage.text.slice(0, 90)}」`, " ", h("button", { type: "button", onClick: () => setReply(null) }, "取消回复")),
-        quote && h("div", { className: "steward-alert" }, h("p", null, `分享一段 ${label(quote.scope)} 原文到明确选择的目标。只分享下面的连续原文片段，不转移其他历史。`), h("textarea", { "aria-label": "引用原文片段", value: quote.excerpt, maxLength: 2000, disabled: busy, onChange: event => setQuote({ ...quote, excerpt: event.target.value }) }), h("small", null, `来源 ${quote.messageId} · 版本 ${quote.expectedRevision} · 最多 2000 字；可删选连续片段，不可改写原文。`), " ", h("button", { type: "button", onClick: () => setQuote(null) }, "取消引用")),
-        h("label", null, "本条对话对象 ", h("select", { "aria-label": "本条对话对象", value: replyMessage ? scopeKey(replyMessage.scope) : selected, disabled: busy || !!reply, onChange: event => chooseTopic(event.target.value) }, quote && h("option", { value: "" }, "请选择引用目标"), snapshot?.routing?.auto && !quote && h("option", { value: "auto" }, "自动判断 · 不明确时询问"), h("option", { value: "new-topic" }, "新开话题"), ...[...topicMap.values()].map(topic => h("option", { key: topic.id, value: topic.id }, topic.label)))),
-        h("textarea", { "aria-label": "消息", value: text, disabled: busy, placeholder: "发送消息…", onChange: event => setText(event.target.value), onKeyDown: event => { if ((event.metaKey || event.ctrlKey) && event.key === "Enter") event.currentTarget.form?.requestSubmit(); } }),
-        h("div", { className: "steward-controls" }, h("small", null, reply ? "按被回复消息的范围发送；不会切换其他项目。" : quote ? "确认后将选定原文明确分享至本条对话对象。" : "每个项目保留自己的历史。后台通知不会改变当前对话对象。"), h("button", { type: "submit", disabled: busy || !snapshot || !text.trim() || (quote && (!selected || selected === "auto" || !quote.excerpt.trim())) }, busy ? "正在登记…" : quote ? "分享引用并发送" : "发送"))));
+    const latestUserId = snapshot?.messages?.filter(item => item.role === 'user').at(-1)?.id;
+    const latestAssistantId = snapshot?.messages?.filter(item => item.role === 'assistant').at(-1)?.id;
+    const submitDisabled = busy || !text.trim() || (quote && (!selected || selected === 'auto' || !quote.excerpt.trim()));
+    return h('section', { className: 'steward', 'aria-label': '管家对话' },
+      h('style', null, styles), correctionControls(), renderContextMenu(),
+      h('header', { className: 'steward-topbar' },
+        h('div', { className: 'steward-topbar-left' },
+          h('h1', null, '管家'),
+          snapshot?.remoteSteward && h('span', { className: 'steward-status-pill', role: 'status', title: '已连接中央管家。此处的消息和任务来自同一中央账本。当前支持文字对话和任务派发，附件与高级设置可在中央网页使用。' }, h('span', { className: 'steward-status-dot', 'aria-hidden': true }), '已连接中央管家'),
+          demoLabel && h('span', { className: 'steward-status-pill', role: 'status' }, demoLabel)),
+        h('div', { className: 'steward-topbar-right' },
+          !snapshot?.remoteSteward && effectiveScope.kind === 'project' && h('button', { type: 'button', className: 'steward-pill-btn', onClick: () => { setGateProject(effectiveScope.projectId); setGateNotice(null); } }, `查看 ${label(effectiveScope)} 阶段验收`),
+          h('details', { className: 'steward-topbar-popover' },
+            h('summary', null, '身份与来源'),
+            h('div', { className: 'steward-topbar-popover-card' },
+              h('p', null, `身份 ${snapshot?.persona?.id ?? '读取中'} · 版本 ${snapshot?.persona?.version ?? '—'}`),
+              h('p', null, `对话 ${conversationId}`),
+              snapshot?.remoteSteward && h('p', null, '此处的消息和任务来自同一中央账本。当前支持文字对话和任务派发，附件与高级设置可在中央网页使用。'),
+              snapshot?.context && h('p', { role: 'status' }, `上下文来源：${({ 'manager-assembler': '已连接资源管理与装配', 'native-persona-section': '原生人格提示词段', unavailable: '资源装配暂不可用', 'scope-specific-manager': '按范围设置资源装配', 'available-not-delegated': '资源服务可用，尚未委托' })[snapshot.context.mode] ?? '未核实'}。${snapshot.context.diagnostic ?? ''}`),
+              snapshot && h('p', null, `当前已载入 ${snapshot.messages.length} 条消息（窗口上限 300 条，更早记录保存在服务器）。`),
+              snapshot?.sources?.map(item => h('p', { key: `${item.source.nodeId}:${item.source.sessionId}` }, `${item.source.sessionId}：${({ ready: '已读取', unchecked: '未核查', unavailable: '暂不可读' })[item.status?.kind] ?? '未核实'}`)),
+              snapshot?.remoteSteward && snapshot?.requestObservation && h('details', null, h('summary', null, snapshot.requestObservation.kind === 'active' ? '原生请求快照观测' : '请求快照暂不可观测'), h('p', null, '仅核对官方模型调用边界的请求快照，不证明网络送达或模型理解。'), snapshot.requestObservation.reason && h('p', null, snapshot.requestObservation.reason)),
+              snapshot?.limitations?.map(item => h('p', { key: item }, item)))))),
+      h('div', { className: 'steward-aux-bar' },
+        snapshot && !snapshot.remoteSteward && h(MemoryControls, { key: `memory:${conversationId}:${scopeKey(effectiveScope)}`, invoke, conversationId, scope: effectiveScope }),
+        !snapshot?.remoteSteward && gateProject && h('div', null, h('button', { type: 'button', onClick: () => setGateProject(null) }, '关闭验收卡'), h(GateControls, { key: `gate:${conversationId}:${gateProject}`, invoke, conversationId, projectId: gateProject, projectTitle: label({ kind: 'project', projectId: gateProject }), authorityId: snapshot?.authorityId, onSnapshot: value => { follow.current = true; accept(value); }, noticeCandidate: gateNotice })),
+        !snapshot?.remoteSteward && snapshot?.requestObservation && h('details', null, h('summary', null, snapshot.requestObservation.kind === 'active' ? '原生请求快照观测' : '请求快照暂不可观测'),
+          h('p', null, '仅核对官方模型调用边界的请求快照，不证明网络送达或模型理解。'), snapshot.requestObservation.reason && h('p', null, snapshot.requestObservation.reason),
+          (snapshot.requests ?? []).slice(-5).reverse().map(request => h('p', { key: request.id }, `${new Date(request.observedAt).toLocaleTimeString()} · ${request.source.sessionId} · 步骤 ${request.stepSeq} · 人格${request.personaObserved ? '已观测' : '未观测'} · 装配证据${request.assemblerObserved ? '已观测' : '未观测'}`, h('br'), `请求摘要 ${request.requestHash}`))),
+        snapshot?.sources?.some(item => item.status?.kind === 'unavailable') && h('div', { className: 'steward-alert', role: 'status' }, '部分原会话暂不可读取。已保存的消息仍可查看；当前列表可能尚未包含最新回复。'),
+        error && h('div', { className: 'steward-alert', role: 'alert' }, error),
+        refreshError && h('div', { className: 'steward-alert', role: 'alert' }, refreshError),
+        pending.map(item => h('div', { key: item.request.commandId, className: 'steward-alert', role: 'status', 'data-pending-command': item.request.commandId },
+          h('p', null, item.reason), h('small', null, `本机待核实请求 ${item.request.commandId} · ${item.request.target ? label(item.request.target) : item.request.replyTo ? '回复原消息' : '自动分流'}`), h('p', null, item.request.text),
+          h('button', { type: 'button', disabled: ['sending', 'checking'].includes(item.status), onClick: () => reconcilePending(item.request) }, '核实原请求'), ' ',
+          h('button', { type: 'button', disabled: ['sending', 'checking'].includes(item.status), onClick: () => transmit(item.request) }, '重试原请求'), ' ',
+          item.status === 'not-admitted' && h('button', { type: 'button', disabled: busy || !!text.trim() || !sourceAvailable(item.request), onClick: () => restorePending(item.request) }, '恢复原文到输入框'),
+          item.status === 'not-admitted' && !sourceAvailable(item.request) && h('small', null, '原回复或引用消息不在当前页。载入原消息后可恢复编辑；仍可核实或重试原请求。'))),
+        recovery && h('div', { className: 'steward-alert', role: 'status' }, h('p', null, '原发送结果仍未知。此操作只结束等待，以便继续对话；不会重发消息、取消任务或认定任务完成。服务器会先核实原会话已空闲。'), h('button', { type: 'button', disabled: busy, onClick: resolveWaiting }, '确认结束等待'), ' ', h('button', { type: 'button', disabled: busy, onClick: () => setRecovery(null) }, '继续等待')),
+        snapshot?.attention?.items?.some(item => !snapshot.messages.some(message => message.id === item.id)) && h('details', { open: true, className: 'steward-alert' }, h('summary', null, '较早的消息仍需核实'),
+          snapshot.attention.items.filter(item => !snapshot.messages.some(message => message.id === item.id)).map(item => h('p', { key: item.id }, `${label(item.scope)} · ${stateLabels[item.state.kind] ?? '未核实'} · ${item.preview}`, ' ', h('button', { type: 'button', disabled: busy || !!recovery, onClick: () => setRecovery({ conversationId, messageId: item.id, commandId: crypto.randomUUID(), expectedRevision: item.revision, expectedState: item.state.kind, confirm: true }) }, '结束此条等待'))),
+          snapshot.attention.hasMore && h('small', null, '仅显示最早 20 条待核实消息，处理后可继续查看。'))),
+      h('div', { className: 'steward-log', role: 'log', 'aria-label': '对话记录', ref: log, onScroll: event => { const element = event.currentTarget; follow.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80; } },
+        h('div', { className: 'steward-stream' },
+          hasOlder && h('div', { className: 'steward-load-older' }, h('button', { type: 'button', className: 'steward-pill-btn', disabled: loadingOlder, onClick: loadOlder }, loadingOlder ? '正在载入…' : '载入更早消息')),
+          !snapshot
+            ? h('div', { className: 'steward-empty' }, '正在恢复对话…')
+            : !snapshot.messages.length
+              ? h('div', { className: 'steward-empty' }, h('strong', null, '开始与管家对话'), '闲聊、独立话题与各项目在同一个窗口中保持上下文隔离。')
+              : snapshot.messages.map(message => {
+                const align = message.role === 'user' ? 'right' : 'left';
+                const alwaysReveal = message.id === latestUserId || message.id === latestAssistantId;
+                return h('article', {
+                  className: 'steward-message',
+                  key: message.id,
+                  'data-role': message.role,
+                  'data-message-id': message.id,
+                  'data-scope': scopeKey(message.scope),
+                  'data-actions-reveal': alwaysReveal ? 'always' : 'hover',
+                  onContextMenu: event => openContextMenu(event, message),
+                },
+                  renderMessageHeader(message, { align, showProvenance: true }),
+                  message.role === 'user'
+                    ? h('div', { className: 'steward-bubble-user' }, h('p', null, message.text))
+                    : message.role === 'notification'
+                      ? h('div', { className: 'steward-bubble-notification' }, renderRichText(message.text))
+                      : h('div', { className: 'steward-bubble-assistant' }, renderRichText(message.text)),
+                  message.state?.reason && h('p', { className: 'steward-msg-note' }, message.state.reason),
+                  message.resolution && h('p', { className: 'steward-msg-note' }, '你曾结束对此条消息的等待；后续原生证据仍会继续核实。'),
+                  message.gate && message.scope.kind === 'project' && h('div', null, h('button', { type: 'button', className: 'steward-pill-btn', onClick: () => { setGateProject(message.scope.projectId); setGateNotice(message.gate); } }, '打开这次验收候选')),
+                  h('div', { className: 'steward-icon-row', 'data-align': align }, renderActions(message, true, { fallback: true })));
+              }),
+          hasUnseen && h('div', { className: 'steward-jump-latest' }, h('button', { type: 'button', className: 'steward-pill-btn', onClick: latest }, '有较新消息 · 返回最新')),
+          nativeStatus && h('p', { className: 'steward-msg-note', role: 'status' }, nativeStatus))),
+      h('div', { className: 'steward-composer-shell' },
+        h('form', {
+          className: 'steward-composer-form',
+          onSubmit: event => {
+            event.preventDefault();
+            if (submitDisabled) return;
+            const commandId = crypto.randomUUID(), contextAnchor = freezeRoutingContext(commandId);
+            const request = {
+              conversationId, commandId, text: text.trim(),
+              ...(reply ? { replyTo: reply.id } : selected === 'new-topic' ? { routingMode: 'auto', routeCreateTopic: true } : selected === 'auto' ? { routingMode: 'auto', ...(contextAnchor ? { latestTopic: contextAnchor } : {}) } : { target: fromKey(selected) }),
+              ...(!reply && selectedRecipient && selected !== 'auto' && selected !== 'new-topic' ? { recipient: { id: selectedRecipient.id, token: selectedRecipient.token } } : {}),
+              ...(quote ? { quote: { messageId: quote.messageId, expectedRevision: quote.expectedRevision, excerpt: quote.excerpt } } : {}),
+            };
+            setText(''); setReply(null); setSelectedRecipient(null); setQuote(null); setRouteQuestion(null); setError(''); rememberInput(commandId); void transmit(request);
+          },
+        },
+          (reply || quote) && h('div', { className: 'steward-composer-dock' }, renderComposerRefChip('reply', false), renderComposerRefChip('quote', true)),
+          h('textarea', {
+            className: 'steward-composer-input',
+            'aria-label': '消息',
+            value: text,
+            disabled: busy,
+            placeholder: '给管家发消息…',
+            rows: 2,
+            onChange: event => setText(event.target.value),
+            onKeyDown: event => {
+              if (event.nativeEvent?.isComposing) return;
+              if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); event.currentTarget.form?.requestSubmit(); }
+              else if (event.key === 'Enter' && !event.shiftKey && !event.altKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); }
+            },
+          }),
+          h('div', { className: 'steward-composer-toolbar' },
+            h('div', { className: 'steward-composer-left' },
+              h('select', {
+                className: 'steward-topic-select',
+                'aria-label': '本条对话对象',
+                value: replyMessage ? scopeKey(replyMessage.scope) : selected,
+                disabled: busy || !!reply,
+                onChange: event => chooseTopic(event.target.value),
+              },
+                quote && h('option', { value: '' }, '请选择引用目标'),
+                snapshot?.routing?.auto && !quote && h('option', { value: 'auto' }, '自动选择'),
+                h('option', { value: 'new-topic' }, '新开话题'),
+                ...[...topicMap.values()].map(topic => h('option', { key: topic.id, value: topic.id }, topic.label))),
+              (reply || quote) && h('span', { className: 'steward-composer-hint' }, reply ? '按原消息范围回复' : '将引用原文分享至所选目标')),
+            h('button', { type: 'submit', className: 'steward-send-btn', 'aria-label': '发送', title: '发送', disabled: submitDisabled }, icon('send', 16))))));
   }
   return { StewardPanel };
 }

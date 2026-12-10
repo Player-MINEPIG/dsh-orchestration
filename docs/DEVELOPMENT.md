@@ -7,7 +7,7 @@ Keep the primary checkout on `dev` and fast-forward it only to verified `origin/
 1. Fetch and prune remote refs. Inspect the checkout and relevant worktrees. Preserve existing WIP before switching branches.
 2. Compare `origin/dev`, `origin/main`, and the deployed source commit. Record deployed versions and checksums. For documentation-only work, use the latest verified deployment record and honor any exclusion of production access. Recover and commit any deployed source that is missing from Git before developing.
 3. Read the current requirements and [CI commands](CI.md). Create a new `codex/` branch and independent worktree from the latest verified `origin/dev`.
-4. Implement and verify using GPT-6.1-Sol with High reasoning, as required by [AGENTS.md](../AGENTS.md). Record results and limits.
+4. Implement and verify the change with the applicable checks. Record results and limits.
 5. Open a PR to `dev`, review its diff and wait for all required checks. Feature PRs may use squash or merge; rebase merging is disabled.
 
 Choose PR scope by an independently verifiable and reversible goal. Independent lines each start from the latest verified `origin/dev` and integrate one at a time; combine goals only when their dependencies cannot be separated. There is no file-count, line-count or feature-count threshold. Keep configuration and the instructions that govern it together when they must take effect together.
