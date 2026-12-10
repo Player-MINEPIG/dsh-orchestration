@@ -94,9 +94,9 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
     return { getSnapshot: () => snapshot, subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener); }, chat: node => set('chat', node), composer: node => set('composer', node), header: node => set('header',node), sidebar:node=>set('sidebar',node), rightbar:(shown,fullscreen=false)=>{set('sidebarShown',shown);set('sidebarFullscreen',fullscreen);}, select: view => set('view', view) };
   }
   function SourceViews({ renderSlot }) {
-    const { placement, selected, overviewOpen } = React.useContext(ShellState);
+    const { placement, selected, overviewOpen, onChatContextMenu } = React.useContext(ShellState);
     return h('div', { inert:overviewOpen?'':undefined, style: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' } },
-      h('div', { ref: placement.chat, 'data-steward-unified-chat': '', style: { flex: 1, minHeight: 0, display: selected === 'chat' ? 'flex' : 'none', flexDirection: 'column' } }),
+      h('div', { ref: placement.chat, 'data-steward-unified-chat': '', onContextMenu: onChatContextMenu, style: { flex: 1, minHeight: 0, display: selected === 'chat' ? 'flex' : 'none', flexDirection: 'column' } }),
       selected && selected !== 'chat' && renderSlot('conversation.session', { view: selected }));
   }
   const sourceContentSlots = { views: SourceViews };
@@ -118,7 +118,32 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
       }, function RouterComposer() { return null; }));
       return off;
     }, [sessionId, placement, source.visible]);
-    return h(ShellState.Provider, { value: { placement, selected, overviewOpen:source.overviewOpen } },
+    const onChatContextMenu = event => {
+      if (event.shiftKey || event.defaultPrevented) return;
+      if (event.target?.closest?.('input,textarea,[contenteditable="true"],.steward-context-menu')) return;
+      const direct = event.target?.closest?.('[data-message-id]');
+      let messageId = direct?.dataset?.messageId;
+      if (!messageId) {
+        const flowItem = event.target?.closest?.('[data-chat-flow-kind]');
+        const kind = flowItem?.dataset?.chatFlowKind;
+        if (flowItem && (kind === 'assistant-step' || kind === 'turn-tail' || kind === 'steward-assistant-header')) {
+          let cursor = flowItem;
+          while (cursor) {
+            if (cursor.dataset?.chatFlowKind === 'steward-assistant-header') {
+              messageId = cursor.querySelector?.('[data-message-id]')?.dataset?.messageId;
+              break;
+            }
+            if (cursor.dataset?.chatFlowKind === 'user') break;
+            cursor = cursor.previousElementSibling;
+          }
+        }
+      }
+      if (!messageId) return;
+      const currentSnapshot = bridge.getSnapshot();
+      const message = currentSnapshot.messages?.find(item => item.id === messageId);
+      if (message) currentSnapshot.openContextMenu?.(event, message);
+    };
+    return h(ShellState.Provider, { value: { placement, selected, overviewOpen:source.overviewOpen, onChatContextMenu } },
       h('div', { className: 'steward-native-heading', 'data-steward-browse-session': sessionId },
         h('div', { ref:placement.header, className: 'steward-native-title-row' }, source.renderSettings?.(), h('strong', { title: sessionId }, nativeTitle || `管家 · ${source.sourceScopeLabel}`), typeof nativePreset === 'string' && h('span', { title: `原生 Agent 预设 ${nativePreset}` }, nativePreset), source.renderBrowseTopic(), h('button',{type:'button',className:'steward-icon-button steward-sidebar-toggle','aria-label':presentation.sidebarShown?'收起原生文件侧栏':'打开原生文件侧栏',title:presentation.sidebarShown?'收起原生文件侧栏':'打开原生文件侧栏','aria-expanded':presentation.sidebarShown,onClick:()=>{void bridge.preview?.toggleGuide().catch(error=>{if(error.name!=='AbortError')bridge.notice(error.message);});}},h('svg',{width:18,height:18,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.5,'aria-hidden':true},h('path',{d:'M3 4h18v16H3z M15 4v16'})))),
         h('div', { inert:source.overviewOpen?'':undefined, role: 'tablist', 'data-conversation-tabs': '' }, tabs.map(tab => h('button', { key: tab.id, type: 'button', role: 'tab', 'aria-selected': selected === tab.id, onClick: () => { hostContext.get('uiConversation').binding(sessionId).activate(tab.id); placement.select(tab.id); } }, tab.label)))),
@@ -166,7 +191,7 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
         reference = hostContext.get('sessions').retain(value.binding.sessionId, { source: 'projectConversation', facets: { conversation: true } });
         references.current.set(reference, false);
         await reference.ready;
-        if (current()) { references.current.set(reference, true); setSource({ reference, binding: value.binding }); }
+        if (current()) { references.current.set(reference, true); setSource({ reference, binding: value.binding, sourceKey, sourceIdentity, sourceToken }); }
         else { reference.release(); references.current.delete(reference); }
       })().catch(error => { if (current()) setSourceError(error.message ?? String(error)); });
       return () => { lifetime.abort(); if (reference && references.current.get(reference) === false) { reference.release(); references.current.delete(reference); } };
@@ -184,7 +209,7 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
     return h('div', { ref: eventRoot, className: 'steward-full-session', 'data-steward-native-host': '', style: { position:'relative', display: 'flex', flexDirection: 'row', flex: 1, minHeight: 0 } },
       h('div',{style:{display:'flex',flexDirection:'column',flex:1,minWidth:0,minHeight:0}},
       h('div', { ref: mount, style: { display: 'none' } }),h('div',{ref:sidebarMount,style:{display:'none'}}), displayStatus && h('p', { role: 'status' }, displayStatus),
-      source ? h(SessionProvider, { key: source.binding.sessionId, session: source.reference }, renderSlot('steward.session.shell', { bridge, placement })) :
+      (source && source.sourceKey === sourceKey && source.sourceIdentity === sourceIdentity && source.sourceToken === sourceToken) ? h(SessionProvider, { key: source.binding.sessionId, session: source.reference }, renderSlot('steward.session.shell', { bridge, placement })) :
         h('div', { style: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' } },
           h('div', { className: 'steward-native-heading' }, h('div', { ref:placement.header, className: 'steward-native-title-row' }, view.renderSettings?.(), h('strong', null, '管家'), view.renderBrowseTopic())),
           h('p', { role: sourceError ? 'alert' : 'status' }, sourceError || '正在读取当前话题的原会话…'),
@@ -525,6 +550,26 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
           }});
         }
         ctx.slots.inject('conversation.chat.node',()=>ctx.slots.register({name:'conversation.chat.node',key:'steward-progress'},ProgressNode));
+        ctx.uiConversation.events.register({
+          kind: 'steward-assistant-header', target: 'chat',
+          match: { 'assistant/message': event => ({ id: event.data.message.id, role: 'start' }) },
+          start: (_context, match) => ({ messageId: match.event.data.message.id, anchorSeq: match.event.seq - 1 }),
+          update: ({ state }, match) => ({ ...state, messageId: match.event.data.message.id }),
+          buildViewNode: ({ state, key, id }) => ({ key, kind: 'steward-assistant-header', id, target: 'chat', anchorSeq: state.anchorSeq, location: { kind: 'session' }, visibility: 'visible', data: { messageId: state.messageId } }),
+        });
+        function AssistantHeaderNode({ node }) {
+          const state = useBridge();
+          const message = state.messages.find(item => item.id === node.data.messageId);
+          if (!message) return null;
+          return h('div', {
+            className: 'steward-native-assistant-header',
+            'data-message-id': message.id,
+            'data-role': message.role,
+            'data-scope': state.scopeKey(message.scope),
+            onContextMenu: event => state.openContextMenu?.(event, message),
+          }, state.renderMessageHeader?.(message, { align: 'left' }));
+        }
+        ctx.slots.inject('conversation.chat.node', () => ctx.slots.register({ name: 'conversation.chat.node', key: 'steward-assistant-header' }, AssistantHeaderNode));
         pendingReady = true; capture(); sync();
         function DisplayViews({ renderSlot }) {
           const seats = React.useSyncExternalStore(placement.subscribe, placement.getSnapshot, placement.getSnapshot);
@@ -542,8 +587,16 @@ function createStewardNativeClient({ React, Context, modules, hostContext, creat
           const state = useBridge(), turn = node.location.kind === 'turn' || node.location.kind === 'step' ? node.location.turn.turn : null;
           const message = state.messages.find(message => message.seq === turn);
           if (!message) return null;
-          return h('article', { className: 'steward-native-user', 'data-message-id': message.id, 'data-role': 'user', 'data-scope': state.scopeKey(message.scope), 'data-actions-reveal': state.messages.filter(item => item.role === 'user').at(-1)?.id === message.id ? 'always' : 'hover' },
-            h('div', { style: { display: 'flex', justifyContent: 'flex-end', width: '100%' } }, renderFactorySlot('conversation.chat.user.content', { content: { text: message.text, attachments: (message.content ?? []).filter(part => part.type !== 'text').map(part => part.type === 'image' ? { type: 'image', image: { attachment: part.attachment } } : { type: 'file', file: part.attachment }), extraBlocks: [] }, facts: {}, loadImage })),
+          return h('article', {
+            className: 'steward-native-user',
+            'data-message-id': message.id,
+            'data-role': 'user',
+            'data-scope': state.scopeKey(message.scope),
+            'data-actions-reveal': state.messages.filter(item => item.role === 'user').at(-1)?.id === message.id ? 'always' : 'hover',
+            onContextMenu: event => state.openContextMenu?.(event, message),
+          },
+            state.renderMessageHeader?.(message, { align: 'right' }),
+            h('div', { className: 'steward-native-user-body', style: { display: 'flex', justifyContent: 'flex-end', width: '100%' } }, renderFactorySlot('conversation.chat.user.content', { content: { text: message.text, attachments: (message.content ?? []).filter(part => part.type !== 'text').map(part => part.type === 'image' ? { type: 'image', image: { attachment: part.attachment } } : { type: 'file', file: part.attachment }), extraBlocks: [] }, facts: {}, loadImage })),
             h('div', { className: 'steward-icon-row' }, state.renderActions(message, true)));
         }
         ctx.slots.register({ name: "root", children: { main: { kind: "keyed", scope: "root" }, "shell.overlay": { kind: "list", scope: "root" }, "steward.native.conversation": { kind: "single", scope: "session" } } },
