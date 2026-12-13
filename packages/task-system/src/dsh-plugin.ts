@@ -1,3 +1,4 @@
+import { foldSurface } from "./host-session.js";
 import { mountStewardIm, type StewardImBinding } from "./steward-im.js";
 import { workerRead, ordinaryTaskRead } from "./steward-evidence.js";
 import { continuationReply } from "./remote/ports.js";
@@ -55,7 +56,6 @@ import {
 import type {} from "@deepseek-ai/dsh-system-prompt";
 import { scopeOf, scopeParentOf } from "@deepseek-ai/dsh-scope";
 import {
-  foldSurface,
   deriveEventMessage,
   SessionId,
 } from "@deepseek-ai/dsh-session";

@@ -1,3 +1,4 @@
+import { hostModelCatalog } from "./host-model-catalog.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { StewardCorrections } from "./steward-corrections.js";
 import { StewardTopicRelations, topicRelationInput } from "./steward-topic-relations.js";
@@ -10,7 +11,8 @@ import type { Context } from "@deepseek-ai/cordis";
 import { useScopedNativeTools } from "./host-tools.js";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { createUserMessage, ReasoningEffortId, type GenerateOptions } from "@deepseek-ai/dsh-llm";
-import { Session, SessionId, SessionLogOffset, SESSION_FORMAT_VERSION } from "@deepseek-ai/dsh-session";
+import { editColdTitle, readStoredInbox } from "./host-session.js";
+import { SessionId } from "@deepseek-ai/dsh-session";
 import { SessionAlreadyExistsError } from "@deepseek-ai/dsh-session-persistence";
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
@@ -417,9 +419,7 @@ export class StewardRuntime {
   }
   async modelCatalog() {
     this.ready();
-    const controller = this.ctx.get("sessionController");
-    if (!controller) throw new TaskError("UNAVAILABLE", "Native model catalog is unavailable");
-    return controller.modelCatalog();
+    return hostModelCatalog(this.ctx);
   }
   async validateModel(input: unknown) {
     const selected = stewardSelection.parse(input), catalog = await this.modelCatalog();
@@ -535,7 +535,7 @@ export class StewardRuntime {
       if (selection.success && selection.data.next) return selection.data.next;
     }
     if (binding.kind === "managed") return stewardSelection.parse(this.task.projects!.conversationModel(binding.projectId));
-    if (controller) return (await controller.modelCatalog()).default;
+    if (controller) return (await this.modelCatalog()).default;
     return stewardSelection.parse(this.task.config.projectAgentOptions);
   }
   sourceSession(input: unknown): Promise<{ scope: StewardScope; binding: StewardBinding }> {
@@ -899,15 +899,10 @@ export class StewardRuntime {
       throw new TaskError("CONFLICT", "Project generation changed; inspect the original native owner instead");
     const persistence = this.ctx.sessionPersistence;
     if (await persistence.stat(SessionId(binding.sessionId))) {
-      const handle = await persistence.open(SessionId(binding.sessionId), "read");
-      try {
-        const events = (await handle.read()).events;
-        const projected = this.ctx.sessionProjections.restore({}, events, SessionLogOffset(0), handle.header, handle.inheritedEventCount);
-        const inbox = z.object({ "next-turn": z.array(z.unknown()), "next-step": z.array(z.unknown()) })
-          .parse(projected.snapshot.values.inbox);
-        if (inbox["next-turn"].length || inbox["next-step"].length)
-          throw new TaskError("BUSY", "The native session still has pending input; inspect it before ending the wait");
-      } finally { await handle.close(); }
+      const inbox = z.object({ "next-turn": z.array(z.unknown()), "next-step": z.array(z.unknown()) })
+        .parse(await readStoredInbox(this.ctx, SessionId(binding.sessionId)));
+      if (inbox["next-turn"].length || inbox["next-step"].length)
+        throw new TaskError("BUSY", "The native session still has pending input; inspect it before ending the wait");
     }
     // Revalidate synchronously after the final native read; do not wake or cancel any owner.
     const agent = this.ctx.agents.get(SessionId(binding.sessionId));
@@ -945,15 +940,7 @@ export class StewardRuntime {
       if (!await persistence.stat(sessionId)) {
         mkdirSync(binding.cwd, { recursive: true, mode: 0o700 });
         try {
-          const handle = await persistence.create({ version: SESSION_FORMAT_VERSION, id: sessionId,
-            createdAt: Date.now(), cwd: binding.cwd, isSeeded: false, delegationDepth: 0 });
-          try {
-            const session = Session.create(sessionId, undefined, handle.header, undefined, this.ctx.sessions.messageProjections);
-            initializeTaskSessionTitle(session, title);
-            await handle.append(session.snapshotEvents());
-            await handle.flush();
-            await this.ctx.get("sessionProjectionCache")?.write(session);
-          } finally { await handle.close(); }
+          await editColdTitle(this.ctx, sessionId, session => initializeTaskSessionTitle(session, title), { cwd: binding.cwd });
         } catch (error) { if (!(error instanceof SessionAlreadyExistsError)) throw error; }
       }
       const stored = await persistence.stat(sessionId);

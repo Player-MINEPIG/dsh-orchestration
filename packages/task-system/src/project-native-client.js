@@ -365,6 +365,7 @@ function createProjectNativeClient({ React, Context, modules, config }) {
                 ...(request?.clientTimeZone === undefined ? {} : { clientTimeZone: request.clientTimeZone }) }; break;
               case "session/cancel": operation = { kind: "session-cancel" }; break;
               case "session/updateQueue": operation = { kind: "session-queue", itemId: request?.itemId, action: request?.action }; break;
+              case "models/catalog":
               case "session/modelCatalog": operation = { kind: "model-catalog" }; break;
               case "session/selectModel":
                 if (!capabilities.modelSelect) return unsupported(endpoint);

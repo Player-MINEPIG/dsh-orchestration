@@ -33,6 +33,7 @@
     "test:task-pack": "node --test tests/legacy/readers.test.mjs tests/legacy/reporting.test.mjs tests/legacy/quota.test.mjs tests/legacy/compatibility.test.mjs tests/legacy/configured-sources.test.mjs tests/legacy/ad-hoc.test.mjs tests/legacy/diagnostics.test.mjs tests/legacy/context-contract.test.mjs tests/legacy/activity.test.mjs tests/legacy/sra.test.mjs",
     "test:browser": "node tests/ci/browser.mjs",
     "setup:runtime": "node scripts/ci/runtime-install.mjs",
+    "test:hosts": "npm run test:host-smoke && DSH_SMOKE_VERSION=0.2.3-alpha.3 npm run test:host-smoke",
     "test:host-smoke": "node tests/dsh/core-host-smoke.mjs"
   },
   "devDependencies": {

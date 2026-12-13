@@ -1,3 +1,4 @@
+import { hostModelCatalog } from "./host-model-catalog.js";
 import { createHash, randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { gzipSync } from "node:zlib";
@@ -676,7 +677,7 @@ export class ProjectNativeOwner {
         result = { closed: true };
         break;
       case "model-catalog":
-        result = await ctx.sessionController.modelCatalog();
+        result = await hostModelCatalog(ctx);
         break;
       case "model-select": {
         const { kind: _, ...selection } = operation;
@@ -1664,6 +1665,7 @@ export class ProjectNativeOwner {
             "remoteAccess/follow",
             "workspace/follow",
             "session/modelCatalog",
+            "models/catalog",
             ...(capabilities.permissions ? ["permissionPresets/catalog"] : []),
           ],
         },

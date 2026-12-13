@@ -1,3 +1,4 @@
+import { foldSurface, foldRequestHeader } from "./host-session.js";
 import { prepareProjectReadIndex } from "./project-read-index.js";
 import { parseDemandRead } from "./demand-read-inputs.js";
 import { DemandTaskViews, pageBounds } from "./demand-read-views.js";
@@ -15,9 +16,7 @@ import type {} from "@deepseek-ai/dsh-session-persistence-jsonl";
 import { Context } from "@deepseek-ai/cordis";
 import {
   SessionId,
-  foldSurface,
   deriveEventMessage,
-  foldRequestHeader,
 } from "@deepseek-ai/dsh-session";
 import { createUserMessage, ReasoningEffortId } from "@deepseek-ai/dsh-llm";
 import { randomUUID, createHash } from "node:crypto";
