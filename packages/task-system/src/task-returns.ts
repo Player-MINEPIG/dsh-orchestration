@@ -1,10 +1,11 @@
+import { foldRequestHeader } from "./host-session.js";
 import { applyCheckinSurface, checkinTools } from "./task-checkin-surface.js";
 import { sessionContinuation } from "./remote/ports.js";
 import { TaskError } from "./ledger.js";
 import type { Context } from "@deepseek-ai/cordis";
 import { hostHasProgramRoot } from "./host-tools.js";
 import type { Agent, AgentHandle } from "@deepseek-ai/dsh-agent";
-import { foldRequestHeader, SessionId } from "@deepseek-ai/dsh-session";
+import { SessionId } from "@deepseek-ai/dsh-session";
 import { createUserMessage, ReasoningEffortId } from "@deepseek-ai/dsh-llm";
 import type { SessionEvent } from "@deepseek-ai/dsh-session";
 import type { DispatchOrigin, Json } from "./contracts.js";

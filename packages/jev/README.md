@@ -6,7 +6,7 @@ supports both System One APIs and ordinary models already configured in DSH.
 For ordinary models it calls `ctx.llm.prepareCall` directly; DSH owns adapters,
 credentials and model connectivity. No agent or session is created for a call.
 
-This fork supports DSH 0.2.1-rc.2 and 0.2.3-alpha.3. From the repository root, run `npm run build && npm run test:host-smoke` to install the fork tarball in an isolated official alpha.3 host and verify the shared service, tool, live settings and authenticated settings bridge with an offline model fixture. `DSH_SMOKE_RUNTIME_ROOT=/absolute/path/to/dsh-installation` reuses an installed runtime without reading personal profiles. [Verification commands](../../docs/CI.md) also cover rc.2.
+This fork supports DSH 0.2.1-rc.2, 0.2.3-alpha.3 and 0.3.0-rc.1. RC1 requires Node `^24.22.3 || >=26.13.1`. From the repository root, run `npm run build && npm run test:host-smoke` to install the fork tarball in an isolated official RC1 host and verify the shared service, tool, live settings and authenticated settings bridge with an offline model fixture. `DSH_SMOKE_RUNTIME_ROOT=/absolute/path/to/dsh-installation` reuses an installed runtime without reading personal profiles. [Verification commands](../../docs/CI.md) also cover both older hosts.
 
 ```js
 export const inject = ['decisionModels']

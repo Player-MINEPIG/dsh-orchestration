@@ -1,10 +1,6 @@
+import { editColdTitle } from "./host-session.js";
 import type { Context } from "@deepseek-ai/cordis";
-import {
-  Session,
-  SessionId,
-  SessionSeq,
-  type SessionEvent,
-} from "@deepseek-ai/dsh-session";
+import { type Session, SessionId, SessionSeq } from "@deepseek-ai/dsh-session";
 import { normalizeSessionTitle } from "@deepseek-ai/dsh-session-title";
 import {
   SessionAlreadyOwnedError,
@@ -129,9 +125,11 @@ export async function backfillTaskSessionTitles(
       receipts.push({ ...candidate, status: "live" });
       continue;
     }
-    let handle;
     try {
-      handle = await ctx.sessionPersistence.open(id, "write");
+      const status = await editColdTitle(ctx, id, (session) =>
+        initializeTaskSessionTitle(session, candidate.title),
+      );
+      receipts.push({ ...candidate, status });
     } catch (error) {
       if (error instanceof SessionAlreadyOwnedError) {
         receipts.push({ ...candidate, status: "owned" });
@@ -142,42 +140,6 @@ export async function backfillTaskSessionTitles(
         continue;
       }
       throw error;
-    }
-    try {
-      const read = await handle.read();
-      if (ctx.sessions.get(id)) {
-        receipts.push({ ...candidate, status: "live" });
-        continue;
-      }
-      if (read.events.some((event) => event.type === "session/title")) {
-        receipts.push({ ...candidate, status: "existing-title" });
-        continue;
-      }
-      const replay = Session.fromRestore(
-        id,
-        read.events,
-        handle.header,
-        handle.inheritedEventCount,
-        read.eventState,
-        ctx.sessions.messageProjections,
-      );
-      const event = initializeTaskSessionTitle(replay, candidate.title);
-      if (!event) {
-        receipts.push({ ...candidate, status: "existing-title" });
-        continue;
-      }
-      const tail: SessionEvent[] = [];
-      for (let seq = read.events.length; ; seq++) {
-        const appended = replay.eventAt(SessionSeq(seq));
-        if (!appended) break;
-        tail.push(appended);
-      }
-      await handle.append(tail);
-      await handle.flush();
-      await ctx.get("sessionProjectionCache")?.write(replay);
-      receipts.push({ ...candidate, status: "named" });
-    } finally {
-      await handle.close();
     }
   }
   return receipts;

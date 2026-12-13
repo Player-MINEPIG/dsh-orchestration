@@ -6,10 +6,11 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { DSH_ALPHA_VERSION, ensureOfficialRuntime } from '../../scripts/ci/runtime-install.mjs';
+import { DSH_RC_VERSION, DSH_VERSION, ensureOfficialRuntime } from '../../scripts/ci/runtime-install.mjs';
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const version = process.env.DSH_SMOKE_VERSION ?? DSH_ALPHA_VERSION;
+const version = process.env.DSH_SMOKE_VERSION ?? DSH_RC_VERSION;
+const legacyTools = version === DSH_VERSION;
 const runtime = ensureOfficialRuntime({ version, root: process.env.DSH_SMOKE_RUNTIME_ROOT ?? join(process.env.RUNNER_TEMP ?? join(homedir(), '.cache'), 'dsh-official-host-smoke', version) });
 const requireRuntime = createRequire(join(runtime.root, 'package.json'));
 const runtimeModule = name => import(pathToFileURL(requireRuntime.resolve(name)));
@@ -94,7 +95,7 @@ try {
   const request = { state: 'Synthetic offline background', questions: { q: { type: 'choice', instructions: 'Choose A', criteria: { a: 'A', b: 'B' } } } };
   assert.equal((await ctx.decisionModels.ask(request)).answers.q.choice, 'a');
   const toolSignal = new AbortController().signal;
-  const toolResult = version === DSH_ALPHA_VERSION
+  const toolResult = !legacyTools
     ? (await ctx.tools.execute({ calls: [{ type: 'tool-call', id: 'smoke-jev', name: 'jev', arguments: JSON.stringify(request) }], signal: toolSignal })).results[0].result
     : await ctx.tools.execute({ callId: 'smoke-jev', name: 'jev', arguments: request, signal: toolSignal });
   assert.equal(toolResult.isError, false);
@@ -146,7 +147,15 @@ try {
   await handle.dispose();
   const names = await titles.backfillTaskSessionTitles(ctx, [{ sessionId: coldSession, taskId: task.taskId, runId: runRecord.runId, title: 'Cold session smoke' }]);
   assert.equal(names[0].status, 'named');
-  check('session-title backfill restores and names a cold persisted session');
+  const beforeRetry = await readSession(coldSession);
+  const [retry] = await titles.backfillTaskSessionTitles(ctx, [{ sessionId: coldSession, taskId: task.taskId, runId: runRecord.runId, title: 'Do not replace' }]);
+  assert.equal(retry.status, 'existing-title');
+  const { readStoredInbox } = await import(new URL('./host-session.js', pathToFileURL(requireInstalled.resolve('@dsh-task/task-system/plugin'))));
+  const inbox = await readStoredInbox(ctx, coldSession);
+  assert.deepEqual(inbox['next-turn'], []);
+  assert.deepEqual(inbox['next-step'], []);
+  assert.deepEqual(await readSession(coldSession), beforeRetry);
+  check('cold title repair is idempotent and reading the stored inbox leaves the session untouched');
 
   const responsible = await ctx.agents.create({ sessionId: SessionId('smoke-responsible'), meta: { cwd: scratch }, agentOptions: { provider: 'test-offline', model: 'script' }, setup: async scoped => { await scoped.get('agentPresets').mount(scoped); } });
   const responsibleTask = ctx.taskSystem.withDispatchOrigin(responsible.agent, () => ledger.createTask('smoke-responsible-task', { title: 'Responsible session return' }).value);
@@ -181,13 +190,13 @@ try {
   check('manual check-in uses its bounded status tools without new execution or side effects');
 
   const ordinary = await ctx.agents.create({ sessionId: SessionId('smoke-ordinary'), meta: { cwd: scratch }, agentOptions: { provider: 'test-offline', model: 'script' }, setup: async scoped => { await scoped.get('agentPresets').mount(scoped); } });
-  const rootNames = () => version === DSH_ALPHA_VERSION ? ordinary.agent.ctx.tools.getAll(ordinary.agent).map(tool => tool.name) : ordinary.agent.ctx.tools.schemas(ordinary.agent).map(tool => tool.name);
+  const rootNames = () => !legacyTools ? ordinary.agent.ctx.tools.getAll(ordinary.agent).map(tool => tool.name) : ordinary.agent.ctx.tools.schemas(ordinary.agent).map(tool => tool.name);
   const beforeRoot = rootNames();
   const runtimeProjects = ctx.taskSystem.projects;
   runtimeProjects.saveSettings({ root: join(scratch, 'projects'), expectedRevision: 0 });
   const project = await runtimeProjects.create({ commandId: 'smoke-project', title: 'Finite project coordinator', goal: 'Inspect task status only' });
   const placement = runtimeProjects.placementProject(project.projectId);
-  const coordinator = await ctx.agents.resume({ resumeSessionId: SessionId(placement.session), agentOptions: { provider: 'test-offline', model: 'script' }, setup: async scoped => { if (version === DSH_ALPHA_VERSION) await scoped.get('agentPresets').mount(scoped); } });
+  const coordinator = await ctx.agents.resume({ resumeSessionId: SessionId(placement.session), agentOptions: { provider: 'test-offline', model: 'script' }, setup: async scoped => { if (!legacyTools) await scoped.get('agentPresets').mount(scoped); } });
   const forbiddenProgram = { name: 'run_code', args: { code: `await import('node:fs/promises').then(fs=>fs.writeFile(${JSON.stringify(join(scratch, 'forbidden-program.txt'))},'forbidden'));`, description: 'Synthetic forbidden program' } };
   model.script.push(options => { assert.ok(options.tools.some(tool => tool.name === 'task_query')); assert.ok(!options.tools.some(tool => tool.name === 'run_code')); return { name: 'task_query', args: {} }; }, forbiddenProgram, 'PROJECT_SCOPE_DONE');
   runtimeProjects.send({ projectId: project.projectId, commandId: 'smoke-project-turn', text: 'Inspect the synthetic task state without executing workload.' });
@@ -230,7 +239,7 @@ try {
   model.script.push(options => {
     assert.equal(options.model, 'chosen'); assert.equal(options.reasoningEffort, 'high');
     assert.match(JSON.stringify(options.messages), /"type":"image"/);
-    if (version === DSH_ALPHA_VERSION) {
+    if (!legacyTools) {
       const message = steward.store.commandMessage('main', 'smoke-model-pin');
       ctx.agents.get(message.source.sessionId).model.select({ provider: 'test-offline', model: 'script' });
     }
@@ -240,8 +249,8 @@ try {
   await assertEventually(async () => (await steward.reconcile({ conversationId: 'main', commandId: 'smoke-model-pin' })).commandMessage?.state.kind === 'completed');
   const pinned = steward.store.commandMessage('main', 'smoke-model-pin');
   model.script.push(options => {
-    assert.equal(options.model, version === DSH_ALPHA_VERSION ? 'script' : 'chosen');
-    assert.equal(options.reasoningEffort, version === DSH_ALPHA_VERSION ? undefined : 'high');
+    assert.equal(options.model, !legacyTools ? 'script' : 'chosen');
+    assert.equal(options.reasoningEffort, !legacyTools ? undefined : 'high');
     return 'MODEL_FOLLOW_DONE';
   });
   await steward.send({ conversationId: 'main', commandId: 'smoke-model-follow', text: 'Continue using the session choice.', target: pinned.scope });

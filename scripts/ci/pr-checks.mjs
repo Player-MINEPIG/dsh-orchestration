@@ -83,6 +83,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   await prepareCheckRuntime(plan.suites);
   process.env.DSH_BROWSER_GROUPS = JSON.stringify(selectBrowserGroups(paths));
   // Find host compatibility failures before the longer browser and distribution suites.
-  if (plan.suites.includes('host-smoke')) run('npm', ['run', 'test:host-smoke']);
+  if (plan.suites.includes('host-smoke')) run('npm', ['run', 'test:hosts']);
   for (const suite of plan.suites.filter(suite => suite !== 'host-smoke')) run('npm', ['run', `test:${suite}`]);
 }

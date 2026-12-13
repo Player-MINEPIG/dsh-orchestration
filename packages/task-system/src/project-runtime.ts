@@ -1,3 +1,4 @@
+import { foldSurface, foldRequestHeader } from "./host-session.js";
 import { prepareProjectReadIndex } from "./project-read-index.js";
 import { parseDemandRead } from "./demand-read-inputs.js";
 import { DemandTaskViews, pageBounds } from "./demand-read-views.js";
@@ -15,9 +16,7 @@ import type {} from "@deepseek-ai/dsh-session-persistence-jsonl";
 import { Context } from "@deepseek-ai/cordis";
 import {
   SessionId,
-  foldSurface,
   deriveEventMessage,
-  foldRequestHeader,
 } from "@deepseek-ai/dsh-session";
 import { createUserMessage, ReasoningEffortId } from "@deepseek-ai/dsh-llm";
 import { randomUUID, createHash } from "node:crypto";
@@ -2364,6 +2363,10 @@ export class ProjectRuntime {
       if(input.kind==='milestones')return this.workbench.getMilestone(id);
       if(input.kind==='collaborations')return JSON.parse(String(this.db.prepare('SELECT data FROM collaboration_bindings WHERE binding_id=?').get(id)!.data));
       const record=JSON.parse(String(this.db.prepare('SELECT data FROM registration_read_headers WHERE id=?').get(id)!.data));
+      // Existing headers and pre-upgrade triggers may encode these two arrays as JSON text.
+      for (const key of ["sourceAcceptance", "artifactAvailability"]) {
+        if (typeof record[key] === "string") record[key] = JSON.parse(record[key]);
+      }
       return {...record,unknownOriginalTimes:!!record.unknownOriginalTimes};
     });
     return views.envelope(items,total,bounds);
