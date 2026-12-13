@@ -2363,6 +2363,10 @@ export class ProjectRuntime {
       if(input.kind==='milestones')return this.workbench.getMilestone(id);
       if(input.kind==='collaborations')return JSON.parse(String(this.db.prepare('SELECT data FROM collaboration_bindings WHERE binding_id=?').get(id)!.data));
       const record=JSON.parse(String(this.db.prepare('SELECT data FROM registration_read_headers WHERE id=?').get(id)!.data));
+      // Existing headers and pre-upgrade triggers may encode these two arrays as JSON text.
+      for (const key of ["sourceAcceptance", "artifactAvailability"]) {
+        if (typeof record[key] === "string") record[key] = JSON.parse(record[key]);
+      }
       return {...record,unknownOriginalTimes:!!record.unknownOriginalTimes};
     });
     return views.envelope(items,total,bounds);

@@ -83,6 +83,14 @@ test('imported project resources page public registration headers without packet
  const f=fixture(t);f.ledger.registerProject('source-registration',packet());
  const projects=f.read('projectListPage',{});assert.equal(projects.total,1);assert.equal(projects.items[0].title,'Local project');assert.ok(!('goal' in projects.items[0]));
  const page=f.read('projectResourcesPage',{projectId:projects.items[0].id,kind:'registrations'});assert.equal(page.total,1);assert.equal(page.items[0].unknownOriginalTimes,true);assert.equal(page.items[0].origin.harness,'fixture (no real model)');assert.deepEqual(page.items[0].sourceAcceptance,[{title:'Draft delivery',acceptance:'pending_user'}]);assert.equal('packet' in page.items[0],false);
+ assert.deepEqual(page.items[0].artifactAvailability,[{uri:'file:///fixture/video.mp4',availability:'unknown'}]);
+ const header=JSON.parse(f.db.prepare('SELECT data FROM registration_read_headers').get().data);
+ for (const key of ['sourceAcceptance','artifactAvailability']) {
+   assert.ok(Array.isArray(header[key]));
+   header[key]=JSON.stringify(header[key]);
+ }
+ f.db.prepare('UPDATE registration_read_headers SET data=?').run(JSON.stringify(header));
+ assert.deepEqual(f.read('projectResourcesPage',{projectId:projects.items[0].id,kind:'registrations'}),page);
 });
 
 test('node workflow details retain the public step whitelist and hide private execution/output',t=>{
