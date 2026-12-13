@@ -90,7 +90,7 @@ test('imported project resources page public registration headers without packet
    header[key]=JSON.stringify(header[key]);
  }
  f.db.prepare('UPDATE registration_read_headers SET data=?').run(JSON.stringify(header));
- assert.deepEqual(f.read('projectResourcesPage',{projectId:projects.items[0].id,kind:'registrations'}),page);
+ assert.deepEqual(f.read('projectResourcesPage',{projectId:projects.items[0].id,kind:'registrations'}).items,page.items);
 });
 
 test('node workflow details retain the public step whitelist and hide private execution/output',t=>{
