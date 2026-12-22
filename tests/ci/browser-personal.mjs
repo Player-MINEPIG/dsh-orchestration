@@ -160,14 +160,34 @@ export async function testPersonal(browser, { output } = {}) {
       await pay.locator(".ov-main .ov-copy small").innerText(),
       namesB.join("、"),
     );
-    await pay.locator(".ov-main .ov-subject").click();
-    await pay.locator('.ov-main[aria-expanded="true"]').waitFor();
     const scan = pay.locator(".ov-group").filter({ hasText: "扫码计件" });
-    await scan.locator(".ov-meter").click();
-    await pay
-      .locator(".ov-leaf")
-      .getByText("确认重复扫码判定规则", { exact: true })
-      .waitFor();
+    // Hold normal background reads too. The row and its tasks must remain
+    // interactive even when the central service has not replied.
+    const reads =
+      /\/api\/taskPluginSettings\/(readBootstrap|personalOverview)$/;
+    const gate = Promise.withResolvers();
+    const delay = async (route) => {
+      await gate.promise;
+      await route.continue();
+    };
+    await page.route(reads, delay);
+    try {
+      const main = pay.locator(".ov-main .ov-subject");
+      await main.click();
+      await pay.locator('.ov-main[aria-expanded="true"]').waitFor();
+      await scan.locator(".ov-meter").click();
+      const leaf = pay
+        .locator(".ov-leaf")
+        .getByText("确认重复扫码判定规则", { exact: true });
+      await leaf.waitFor();
+      await main.click();
+      await leaf.waitFor({ state: "hidden" });
+      await main.click();
+      await leaf.waitFor();
+    } finally {
+      gate.resolve();
+      await page.unroute(reads, delay);
+    }
     assert.match(await pay.innerText(), /0 \/ 3/);
     if (output)
       await page.screenshot({ path: join(output, "personal-before.png") });
