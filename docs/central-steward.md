@@ -21,3 +21,5 @@ The binding is optional and uses the official `im/message` waterfall. Compatible
 `tests/dsh/steward-central-native.test.mjs` verifies shared IDs and context, authenticated origin, command retries, disconnected reads and denied grants. `tests/dsh/steward-task-return-native.test.mjs` covers the signed central bridge, real native worker sessions, task return and duplicate polling. `packages/task-system/test/steward-im.test.mjs` checks private-chat routing, independent users, commands and offline behavior. `tests/ci/browser-central-steward.mjs` exercises the official Web RPC boundary and the remote panel. Model responses are controlled fixtures. Actual device and IM acceptance results belong to the deployment receipt.
 
 During Loader reloads, inactive declarations only reserve an exact owner chat and produce an unavailable response. They never authorize reads or writes through a live task service. Bound commands are recognized from admitted text as well as optional command metadata, including Feishu paragraph messages.
+
+See [个人收件箱、等我处理与项目总览](personal-projects.zh-CN.md) for the personal workflow and verification scope.
