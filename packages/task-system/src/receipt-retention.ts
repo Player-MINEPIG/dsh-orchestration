@@ -4,7 +4,7 @@ export const TRANSIENT_RECEIPT_TTL_MS = 10 * 60 * 1000;
 export const STEWARD_READ_RECEIPT_TTL_MS = 60 * 1000;
 
 export function isTransientReceipt(operation: unknown, payload?: unknown): boolean {
-  if (operation === "steward") return record(payload) && ["personalRead","personalInbox","snapshot","reconcile","topicList","topicDetail","topicSource","topicSessions","permissionCatalog","validatePermission","modelCatalog","validateModel","progressRead","uploadRead","attachmentRead"].includes(String(payload.method));
+  if (operation === "steward") return record(payload) && ["personalOverview","personalRead","personalInbox","snapshot","reconcile","topicList","topicDetail","topicSource","topicSessions","permissionCatalog","validatePermission","modelCatalog","validateModel","progressRead","uploadRead","attachmentRead"].includes(String(payload.method));
   if (operation === "projectCollaborate" && record(payload) && record(payload.input) &&
       payload.input.action === "project-session" && record(payload.input.request)) {
     const request = payload.input.request;
