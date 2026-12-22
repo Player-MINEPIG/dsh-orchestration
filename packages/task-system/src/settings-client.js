@@ -2617,6 +2617,37 @@ h(
         notice?h("p",{role:"status",style:hintStyle},notice):null,
         h(Button,{variant:"outline",disabled:saving,onClick:()=>{setNotice("");refresh();}},"刷新本机工作区"));
     }
+    function revealSettings(node) {
+      for (let parent=node;parent;parent=parent.parentElement) {
+        if (parent.tagName==="DETAILS") parent.open=true;
+      }
+      const nav=node.closest("[data-task-plugin-settings]")?.querySelector(".task-settings-nav");
+      node.style.scrollMarginTop=((nav?.offsetHeight ?? 0)+12)+"px";
+      node.tabIndex=-1;
+      node.focus({preventScroll:true});
+      node.scrollIntoView({block:"start",behavior:"instant"});
+    }
+    function SettingsNavigation() {
+      const ref=React.useRef(null);
+      const [areas,setAreas]=React.useState([]);
+      React.useLayoutEffect(()=>{
+        const root=ref.current.closest("[data-task-plugin-settings]");
+        const sync=()=>{
+          const next=Array.from(root.querySelectorAll("[data-settings-area][id]"))
+            .filter(node=>!node.closest("[hidden]") && node.querySelector(":scope > header h2"));
+          setAreas(old=>old.length===next.length && old.every((node,i)=>node===next[i]) ? old : next);
+        };
+        sync();
+        const observer=new MutationObserver(sync);
+        observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","id"]});
+        return ()=>observer.disconnect();
+      },[]);
+      return h("nav",{ref,className:"task-settings-nav","aria-label":"设置分区"},
+        ...areas.map(node=>h("a",{key:node.id,href:"#"+node.id,onClick:event=>{
+          event.preventDefault();
+          revealSettings(node);
+        }},node.querySelector(":scope > header h2").textContent)));
+    }
     function Page(props) {
       const theme = useHostTheme();
       const { t } = props;
@@ -2752,9 +2783,9 @@ h(
         ),
         h("header", {className:"task-settings-header"},
           h("div",null,h("h1",null,"设置"),h("p",{style:hintStyle},`当前服务设备 · ${hostIdentity.state.value?.nodeId ?? (hostIdentity.state.failed ? "身份读取失败" : "正在读取身份…")} · 本机配置`)),
-          h("nav",{className:"task-primary-nav","aria-label":"任务系统导航"},...[ ["tasks","任务"],["projects","项目"],["fullpanel","完整面板"],["settings","设置"] ].map(([target,label])=>h("button",{type:"button",key:target,"aria-current":target==="settings"?"page":undefined,onClick:()=>props.onNavigate?.(target)},label)))),
+          props.onNavigate && h("nav",{className:"task-primary-nav","aria-label":"任务系统导航"},...[ ["tasks","任务"],["projects","项目"],["fullpanel","完整面板"],["settings","设置"] ].map(([target,label])=>h("button",{type:"button",key:target,"aria-current":target==="settings"?"page":undefined,onClick:()=>props.onNavigate?.(target)},label)))),
         h("p",{style:hintStyle},"修改先保留为草稿；底部统一保存。即时设置与需重启插件的设置会分别标明，部分保存失败会保留未完成草稿。"),
-        h("nav",{className:"task-settings-nav","aria-label":"设置分区"},...[ ["task-local","本机与工作区"],["task-connections","协作连接"],["task-decisions","观察归并"],["task-steward-router","管家分流"],["task-runtime","运行控制"],["task-diagnostics","状态与诊断"] ].map(([id,title])=>h("a",{key:id,href:`#${id}`,onClick:event=>{event.preventDefault();document.getElementById(id)?.scrollIntoView({block:"start",behavior:"smooth"});}},title))),
+        h(SettingsNavigation),
         props.startup
           ? h(StartupSettings, {
               t,
@@ -3609,7 +3640,7 @@ h(
         list: path => {const service=ctx.get("uiWorkspace");if(!service)throw Error("DSH 目录浏览服务尚未加载，请稍后重试");return service.listDirectory(path);},
         pick: () => {const service=ctx.get("uiWorkspace");if(!service)throw Error("DSH 目录选择服务尚未加载");return service.pickDirectory();},
         openTask: taskId => {projectNavigation.go({kind:"task",taskId});ctx.get("layout")?.selectPanel("dsh-task-projects");},
-        openSettings: section => {ctx.get("layout")?.selectPanel("dsh-task-settings");if(section){let frames=60;const reveal=()=>{const node=document.getElementById(section);if(node)node.scrollIntoView({block:"start"});else if(--frames>0)requestAnimationFrame(reveal);};requestAnimationFrame(reveal);}return true;},
+        openSettings: section => {ctx.get("layout")?.selectPanel("dsh-task-settings");if(section){let frames=60;const reveal=()=>{const node=document.getElementById(section);if(node)revealSettings(node);else if(--frames>0)requestAnimationFrame(reveal);else {const fallback=document.getElementById("task-connections");if(fallback)revealSettings(fallback);}};requestAnimationFrame(reveal);}return true;},
         openModels: () => openModels(ctx),
       };
       ctx.inject(["sidebarRight"], scope => {
