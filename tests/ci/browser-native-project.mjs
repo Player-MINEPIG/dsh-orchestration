@@ -138,7 +138,7 @@ export async function testNativeProject(browser, { output } = {}) {
     await page.waitForTimeout(250);
     await page.getByRole('button', { name: '项目与任务', exact: true }).click();
     const frame = page.frameLocator('iframe[title="项目与任务"]');
-    await frame.getByRole('button', { name: '项目', exact: true }).click();
+    await frame.locator('.primary-nav [data-action="projects"][aria-current="page"]').waitFor();
     await frame.getByText('Native browser project', { exact: true }).first().click();
     await frame.getByRole('button', { name: '项目对话', exact: true }).click();
     await frame.locator('#message-input').waitFor();
@@ -292,6 +292,7 @@ export async function testNativeProject(browser, { output } = {}) {
     await page.reload();
     await page.waitForFunction(() => !document.querySelector('[data-dsh-boot]'));
     await page.getByRole('button',{name:'项目与任务',exact:true}).click();
+    await frame.getByRole('button',{name:'任务',exact:true}).click();
     const owner={kind:'session',nodeId:'local',sessionId:binding.sessionId,cwd:binding.cwd};
     const needsUser=ledger.withDispatchOrigin(owner,()=>ledger.createTask('browser-needs-user',{title:'Restore a missing workspace grant'}).value);
     new Workbench(ledger).manage('browser-link-needs-user','link_backlog_task',{backlogId:'pr:'+host.created.projectId,taskId:needsUser.taskId});

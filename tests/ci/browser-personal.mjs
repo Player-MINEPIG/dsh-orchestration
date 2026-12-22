@@ -122,8 +122,13 @@ export async function testPersonal(browser, { output } = {}) {
       await page
         .getByRole("button", { name: "项目与任务", exact: true })
         .click();
-      await click("项目");
+      await frame.locator('.primary-nav [data-action="projects"][aria-current="page"]').waitFor();
+      await frame.locator(".ov-table").waitFor();
     }
+    await home();
+    await click("任务");
+    await frame.locator(".task-filter-groups").waitFor();
+    await page.getByRole("button", { name: "插件", exact: true }).click();
     await home();
     await click("个人收件箱");
     await frame.locator("#personal-text").fill("培训前准备表格练习");

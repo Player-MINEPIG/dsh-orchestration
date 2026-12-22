@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 
-function fixture(kind='project') {
+function fixture(kind='project',landing) {
   const listeners = new Map(), documentListeners = new Map(), timers = new Map(), elements = new Map(), requests=[],answered=new Set();
   let serial=0;
   const element=id=>{if(!elements.has(id))elements.set(id,{innerHTML:'',textContent:'',hidden:true,dataset:{},style:{},classList:{add(){},remove(){},toggle(){},contains(){return false;}},setAttribute(){},removeAttribute(){},handlers:new Map(),addEventListener(name,listener){this.handlers.set(name,listener);},setPointerCapture(){},releasePointerCapture(){},querySelector(){return null;},querySelectorAll(){return [];},getBoundingClientRect(){return {width:100,height:100,left:0,top:0};},focus(){}});return elements.get(id);};
   const parent={postMessage:message=>requests.push(message)};
   const add=(map,name,listener)=>map.set(name,[...(map.get(name)||[]),listener]);
   const document={documentElement:element('root'),body:element('body'),visibilityState:'visible',activeElement:{tagName:'BODY'},querySelector:()=>null,querySelectorAll:()=>[],getElementById:element,addEventListener:(n,f)=>add(documentListeners,n,f)};
+  document.documentElement.dataset.landing=landing;
   const window={parent,addEventListener:(n,f)=>add(listeners,n,f),scrollTo(){},scrollY:0};
   const context=vm.createContext({atob,markdownit:()=>({renderer:{rules:{}},render:()=>''}),structuredClone,console,Date,Map,Set,URL,parent,window,document,innerWidth:1200,crypto:{randomUUID:()=>String(++serial)},MutationObserver:class{observe(){}disconnect(){}},ResizeObserver:class{observe(){}disconnect(){}},matchMedia:()=>({matches:false,addEventListener(){},removeEventListener(){}}),setTimeout:(fn,ms)=>{const id=++serial;timers.set(id,{fn,ms});return id;},clearTimeout:id=>timers.delete(id),setInterval:(fn,ms)=>{const id=++serial;timers.set(id,{fn,ms,interval:true});return id;},clearInterval:id=>timers.delete(id)});
   let source=readFileSync(new URL(kind==='project'?'../src/project-page.html':'../src/workflow-ui.js',import.meta.url),'utf8');
@@ -33,6 +34,26 @@ function fixture(kind='project') {
 const snapshot={settings:{root:null,revision:0},nodes:[],viewContext:{role:'planner',scope:'all',nodeId:'local'},viewCapabilities:{planner:true,executor:true}};
 function board(request,items=[],total=items.length){return {columns:Object.fromEntries(request.input.columns.map(({status,page})=>[status,{items:items.filter(task=>task.status===status),page,pageSize:5,total:status==='error'?total:0,pages:status==='error'?Math.ceil(total/5):0}])),counts:{baseTotal:total,byStatus:{error:total},byResponsibility:{none:total},unreadCompleted:0,matchedTotal:total,matchedByStatus:{error:total}},revision:'r1',sampledAt:'2026-11-01T00:00:00Z',viewContext:snapshot.viewContext,nodes:[]};}
 async function complete(p,rows=p.reads().slice(-2),items=[],total=items.length){for(const request of rows)await p.answer(request,request.method==='readBootstrap'?snapshot:board(request,items,total));}
+
+test('sidebar resolves project access before reading the first list and honors cancellation', async()=>{
+  for(const personalAvailable of [true,false]){
+    const p=fixture('project','projects');
+    p.active(true);
+    assert.deepEqual(p.reads().map(r=>r.method),['readBootstrap']);
+    await p.answer(p.reads()[0],{...snapshot,personalAvailable});
+    assert.deepEqual(p.reads().map(r=>r.method),['readBootstrap',personalAvailable?'personalOverview':'projectListPage']);
+    await p.answer(p.reads()[1],{items:[],total:0,page:0,pages:0,...(personalAvailable?{days:7}:{})});
+    assert.match(p.elements.get('app').innerHTML,/data-action="projects" aria-current="page"/);
+    assert.equal(p.elements.get('app').innerHTML.includes('class="ov-table"'),personalAvailable);
+    p.dispose();
+  }
+  const p=fixture('project','projects');
+  p.active(true);
+  p.active(false,2);
+  await p.answer(p.reads()[0],{...snapshot,personalAvailable:true});
+  assert.equal(p.reads().length,1);
+  p.dispose();
+});
 
 test('task iframe is inactive until a source-validated handshake, and CSS-hidden host stops reads',async()=>{
   const p=fixture();assert.equal(p.reads().length,0);
