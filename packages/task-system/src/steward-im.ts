@@ -91,6 +91,12 @@ export async function routeStewardIm(event: ImEvent, next: () => Promise<unknown
     const command=m.command?.name ?? /^\/([A-Za-z0-9][A-Za-z0-9_.-]*|历史|帮助)(?=$|\s)/u.exec(text)?.[1];
     const history=command && ['history','历史','help','帮助'].includes(command);
     const action=/^(?:\/(?:new|choose|continue)(?:\s|$)|新开普通话题(?:\s|$)|选择\s|继续最近话题(?:\s|$))/.test(text);
+    if (/^(?:记一下|帮我记一下|记一条|\/note(?:\s|$))/u.test(text)) {
+      const receipt=await port.call('personalCapture',[{commandId,source:'feishu',text:m.text}]) as {id:string};
+      if (!receipt?.id) throw Error("Missing receipt");
+      await reply(`已存入个人收件箱 · ${receipt.id}，未派发。`,'capture');
+      return outcome;
+    }
     if(history){
       const snapshot=await port.call('reconcile',[{conversationId:'main',limit:12}]) as StewardSnapshot;
       const messages=snapshot.messages.map(row=>`${row.role==='user'?'你':'管家'} · ${row.text.slice(0,400)}${row.text.length>400?'…（完整内容在中央管家）':''}`).join('\n\n');

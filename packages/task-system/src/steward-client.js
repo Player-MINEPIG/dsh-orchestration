@@ -403,6 +403,15 @@ function createStewardClient(React) {
       inFlight.current.add(request.commandId);
       updatePending(request, "sending", "请求正在发送或分流，尚未确认服务器登记。不会自动重发。");
       try {
+        if (!request.replyTo && !request.routeQuestionId && !request.content?.some(part=>part.type!=="text") &&
+            /^(?:记一下|帮我记一下|记一条|\/note(?:\s|$))/u.test(request.text.trim())) {
+          const receipt = await invoke("personalCapture",{commandId:request.commandId,text:request.text});
+          if(!receipt?.id) throw Error("未收到中央收件编号");
+          if(!sameAuthority(request,authorityId)) return;
+          removePending(request.commandId);
+          setNativeStatus("已存入个人收件箱 · "+receipt.id+"，未派发。");
+          return true;
+        }
         const value = await invoke("stewardSend", request);
         if (!sameAuthority(request, authorityId, value)) return;
         accept(value, "append"); removePending(request.commandId);
