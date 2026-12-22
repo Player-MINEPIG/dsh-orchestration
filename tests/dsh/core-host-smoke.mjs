@@ -36,6 +36,18 @@ try {
   const { initializeProfileFromDefault, runProfile } = await runtimeModule('@deepseek-ai/dsh/profile-boot');
   initializeProfileFromDefault(profile, 'web', env.DSH_HOME);
   for (const packagePath of ['packages/task-system', 'packages/jev']) {
+    const manifest = JSON.parse(readFileSync(join(repository, packagePath, 'package.json'), 'utf8'));
+    const { satisfies } = createRequire(requireRuntime.resolve('@deepseek-ai/dsh-app-boot'))('semver');
+    // Numeric prerelease identifiers precede the first nonnumeric identifier, "-".
+    for (const version of ['0.3.0-rc.0', '0.3.0-rc.1', '0.3.0-rc.4', '0.3.0-rc.99']) {
+      assert.ok(satisfies(version, manifest.engines.dsh), version);
+      for (const [name, range] of Object.entries(manifest.peerDependencies ?? {})) {
+        if (name.startsWith('@deepseek-ai/dsh-')) assert.ok(satisfies(version, range), name);
+      }
+    }
+    for (const version of ['0.3.0-beta.1', '0.3.0-rc.beta', '0.3.0-rc1', '0.3.0', '0.3.1-rc.1']) {
+      assert.equal(satisfies(version, manifest.engines.dsh), false, version);
+    }
     const pack = JSON.parse(run('npm', ['pack', '--json', '--pack-destination', scratch], join(repository, packagePath)))[0];
     const archive = join(scratch, pack.filename);
     receipt.packages.push({ name: pack.name, version: pack.version, sha256: createHash('sha256').update(readFileSync(archive)).digest('hex') });

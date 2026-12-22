@@ -8,7 +8,7 @@ A non-documentation push to `dev` runs `Deployment package`: build, pack task-sy
 
 `PR checks` always runs the CI routing, selection and release safety contracts without installing dependencies. It selects related Linux suites from the complete merge-base diff (including deletions/renames). Documentation and CI-controller changes need only these lightweight contracts; registered test edits select their suite; UI source selects UI/browser; backend source selects core/native/official; JEV, dashboard, task-pack and management changes select their own suites. Explicit shared dependency/build changes conservatively select the product Linux suites and installed-package acceptance. Unmapped paths use a build smoke check and are listed for review of any additional applicable verification. Runtime prompt Markdown under source is treated as product behavior. Known UI clients select corresponding browser groups; JEV/dashboard select their active-surface browser group. The selected plan is printed in the job summary. CI-controller edits must also be reviewed and exercised against their affected routing/package behavior.
 
-Changes to retained plugin source, package manifests or the runtime installer also select the fixed RC1 and alpha.3 host checks. Documentation, unrelated consumers and CI-controller edits do not select it. The smoke has its own changed-path selection test.
+Changes to retained plugin source, package manifests or the runtime installer also select the fixed RC4 and alpha.3 host checks. Documentation, unrelated consumers and CI-controller edits do not select it. The smoke has its own changed-path selection test.
 
 Manual `verify` on an exact dev head runs complete Linux/macOS core and native checks, UTC browser/UI and installed-package acceptance, including both host checks. Only after all pass and the candidate artifact is uploaded does the workflow write `Full CI` to that commit. `release-candidate-<SHA>-<run ID>-<attempt>` preserves `candidate.json`, successful receipts and the exact installed tarballs with SHA-256 hashes; repeated task-system packs must have identical bytes.
 
@@ -18,7 +18,7 @@ The Ubuntu UI job uses the runner's [preinstalled Google Chrome](https://github.
 
 Local commands below use bundled Chromium by default. To use an installed Google Chrome locally, set `DSH_BROWSER_CHANNEL=chrome` for `npm run test:browser`; skip the browser-install command in that case. npm dependency installation remains necessary, and `setup-node` already caches npm downloads. Official DSH runtime and installed-package checks retain their existing installation steps.
 
-Use Node 24.22.3 and OpenSSL. RC1 requires Node `^24.22.3 || >=26.13.1`. Start with `npm ci --ignore-scripts`.
+Use Node 24.22.3 and OpenSSL. RC4 requires Node `^24.22.3 || >=26.13.1`. Start with `npm ci --ignore-scripts`.
 
 | Entry | Required behavior |
 |---|---|
@@ -28,7 +28,7 @@ Use Node 24.22.3 and OpenSSL. RC1 requires Node `^24.22.3 || >=26.13.1`. Start w
 | `npm run test:official` | Pinned official PTC, permission/profile, workspace registry and Remote/Typert contracts |
 | `npm run test:browser` | Real React settings, isolated service-backed reminder confirmation/withdrawal, and unchanged text selection during polling |
 | `npm run test:distribution` | Core package tarball install, persistent three-role boot, offline native use, uninstall and retained ledger/recovery data |
-| `npm run test:hosts` | Official RC1 and alpha.3 tarball installation and WebHost boot; core native execution, finite permissions, responsible-session returns/checks, cold session titles, per-message media model selection, JEV service/tool/settings and missing optional Codex isolation |
+| `npm run test:hosts` | Official RC4 and alpha.3 tarball installation and WebHost boot; core native execution, finite permissions, responsible-session returns/checks, cold session titles, per-message media model selection, JEV service/tool/settings and missing optional Codex isolation |
 | `npm run test:jev`, `test:dashboard`, `test:task-pack`, `test:management` | Current model service and shipped consumers/task-pack exports |
 
 `npm run check` builds and runs every row except browser, distribution and the host checks. PR checks use only the related Linux suites above. Manual release verification runs core and native independently on Linux and macOS, browser/UI in UTC, and installed-package acceptance on Linux. All jobs are required for a successful workflow; there is no deployment job.
@@ -51,7 +51,7 @@ For an optional non-UTC UI/browser check, run `TZ=Australia/Melbourne npm run te
 
 For a focused suite, first run `npm run build && npm run build:fixtures`. The official entry prepares its pinned runtime automatically. `npm run setup:runtime` prepares it explicitly. `DSH_CI_RUNTIME_ROOT` selects an isolated installation directory; the default is `.runtime/official-dsh-0.2.1-rc.2`. It contains both the official CLI and web application presets/services. Tests do not use a personal DSH profile or CLI path.
 
-`npm run test:host-smoke` defaults to 0.3.0-rc.1. CI runs it for both RC1 and alpha.3 via `npm run test:hosts`. Each host caches its own installation at `$RUNNER_TEMP/dsh-official-host-smoke/<version>` in CI, or `~/.cache/dsh-official-host-smoke/<version>` locally. This keeps workspace development dependencies out of module lookup and the executable runtime outside Linux sandbox private `/tmp` mounts. Runtime and plugin dependency preparation can download packages. The official plugin manager then removes and reinstalls the same tarballs offline before the host starts. All model operations use the registered offline adapter. Set `DSH_SMOKE_RUNTIME_ROOT` to an existing installation to reuse its runtime. To test one older runtime, use the matching version and installation.
+`npm run test:host-smoke` defaults to 0.3.0-rc.4. CI runs it for both RC4 and alpha.3 via `npm run test:hosts`. Each host caches its own installation at `$RUNNER_TEMP/dsh-official-host-smoke/<version>` in CI, or `~/.cache/dsh-official-host-smoke/<version>` locally. This keeps workspace development dependencies out of module lookup and the executable runtime outside Linux sandbox private `/tmp` mounts. Runtime and plugin dependency preparation can download packages. The official plugin manager then removes and reinstalls the same tarballs offline before the host starts. All model operations use the registered offline adapter. Set `DSH_SMOKE_RUNTIME_ROOT` to an existing installation to reuse its runtime. To test one older runtime, use the matching version and installation.
 
 ```sh
 DSH_SMOKE_VERSION=0.2.3-alpha.3 npm run test:host-smoke
