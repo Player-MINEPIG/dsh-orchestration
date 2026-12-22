@@ -29,6 +29,11 @@ export const personalRead = z.discriminatedUnion("kind", [
 ]);
 export const personalWrite = z.discriminatedUnion("kind", [
   z.strictObject({
+    kind: z.literal("window"),
+    commandId: key,
+    days: z.number().int().min(1).max(3650),
+  }),
+  z.strictObject({
     kind: z.literal("file"),
     commandId: key,
     id: key,
@@ -67,6 +72,7 @@ export class PersonalLedger {
       source TEXT NOT NULL,command TEXT NOT NULL,original TEXT NOT NULL,
       received TEXT NOT NULL, UNIQUE(source,command));
     CREATE TABLE IF NOT EXISTS personal_todos(id TEXT PRIMARY KEY REFERENCES personal_inputs(id),title TEXT NOT NULL,project TEXT,branch TEXT,action TEXT NOT NULL,due TEXT,completed TEXT,revision INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS personal_preferences(id INTEGER PRIMARY KEY CHECK(id=1),days INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS personal_project ON personal_todos(project,branch)`);
   }
   capture(input: unknown) {
@@ -131,6 +137,14 @@ export class PersonalLedger {
       "personal",
       q,
       () => {
+        if (q.kind === "window") {
+          this.db
+            .prepare(
+              "INSERT INTO personal_preferences VALUES(1,?) ON CONFLICT(id) DO UPDATE SET days=excluded.days",
+            )
+            .run(q.days);
+          return { days: q.days };
+        }
         if (q.kind === "complete") {
           const completed = q.done ? this.ledger.managementNow() : null;
           const changed = this.db

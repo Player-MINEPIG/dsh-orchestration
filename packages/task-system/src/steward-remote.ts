@@ -3,7 +3,7 @@ import { insist, isRecord } from "./remote/protocol.js";
 
 /** Owner-authorized conversation access. This grant never follows an executor grant implicitly. */
 export const STEWARD_CONVERSATION_CAPABILITY = "steward:main";
-export const stewardRemoteMethods = ["personalRead","personalWrite","personalCapture","personalInbox","snapshot", "reconcile", "send", "sourceSession", "topicList", "topicDetail", "topicSource", "topicSessions", "permissionCatalog", "validatePermission", "modelCatalog", "validateModel", "progressRead", "documentOpen", "upload", "uploadRead", "attachmentRead", "resolve"] as const;
+export const stewardRemoteMethods = ["personalOverview","personalRead","personalWrite","personalCapture","personalInbox","snapshot", "reconcile", "send", "sourceSession", "topicList", "topicDetail", "topicSource", "topicSessions", "permissionCatalog", "validatePermission", "modelCatalog", "validateModel", "progressRead", "documentOpen", "upload", "uploadRead", "attachmentRead", "resolve"] as const;
 export type StewardRemoteMethod = typeof stewardRemoteMethods[number];
 export function validateStewardRemote(method: unknown, args: unknown): asserts method is StewardRemoteMethod {
   insist(stewardRemoteMethods.includes(method as StewardRemoteMethod), "STEWARD_METHOD_DENIED", 403);

@@ -743,3 +743,75 @@ test('cancelled parent retains a real child review gate',async()=>{
   assert.equal(row.checkin.approvalRequired,true);assert.equal(row.checkin.responsibility.state,'needs_user');assert.equal(l.getRun(childRun.runId).reviewStatus,'pending_user');
  }finally{await h.dispose();}
 });
+
+test('personal overview deduplicates active milestones and falls back to proven recent completions',async()=>{
+ const h=await createNativeHarness({config:{role:'planner',projectAgentOptions:{provider:'test-offline',model:'script'}}});
+ try{
+  const {Workbench}=await import('../dist/workbench.js');
+  const w=new Workbench(h.ledger),s=h.ctx.taskSystem.steward;
+  const create=(command,op,data)=>w.manage(command,op,data);
+  create('pay','create_project',{projectId:'pay',title:'工资核算',goal:'test',state:'active'});
+  create('scan','create_backlog',{projectId:'pay',backlogId:'scan',title:'扫码计件'});
+  const row=s.personalCapture({commandId:'note',text:'确认重复扫码判定规则',source:'feishu'});
+  s.personalWrite({commandId:'file',kind:'file',id:row.id,title:'确认重复扫码判定规则',due:'2026-12-23',project:'pay',branch:'scan',action:'决策'});
+  const detail=()=>s.personalOverview({project:'pay',detail:true});
+  const summary=()=>s.personalOverview({}).items.find(p=>p.id==='pay');
+  assert.equal(summary().total,1);
+  assert.equal(summary().due,'2026-12-23');
+  h.ledger.createTask('agent-task',{title:'清洗记录',taskId:'clean'});
+  create('bind','link_backlog_task',{taskId:'clean',backlogId:'scan'});
+  assert.equal(summary().total,1,'unstarted pool item excluded');
+  for(const milestoneId of ['first','second']){
+    create(milestoneId,'create_milestone',{milestoneId,projectId:'pay',title:milestoneId,state:'active',conditions:[{criterionId:'check',description:'核实',kind:'manual_check',requiredEvidence:'核实结果'}]});
+    create('m-b-'+milestoneId,'link_milestone_backlog',{milestoneId,backlogId:'scan'});
+    create('m-t-'+milestoneId,'link_milestone_task',{milestoneId,taskId:'clean'});
+  }
+  const {pinned,up,down,...stats}=summary();assert.deepEqual(stats,detail().summary);assert.equal(stats.due,'2026-12-23');
+  assert.equal(summary().total,2);
+  assert.deepEqual(detail().milestones.map(m=>m.total),[2,2]);
+  s.personalWrite({kind:'complete',id:row.id,commandId:'done',done:true,revision:1});
+  assert.equal(summary().done,1);assert.equal(summary().due,null);
+  assert.equal(summary().focus.title,'清洗记录');
+  for(const milestoneId of ['first','second'])create('archive-'+milestoneId,'update_milestone',{milestoneId,expectedRevision:1,state:'archived'});
+  assert.equal(summary().done,1);
+  h.ledger.managementDatabase().prepare("UPDATE personal_todos SET completed=? WHERE id=?").run(new Date(Date.parse(h.ledger.managementNow())-8*86400000).toISOString(),row.id);
+  assert.equal(summary().total,0);
+  s.personalWrite({kind:'window',days:10,commandId:'window'});
+  assert.equal(summary().done,1);
+  s.personalWrite({kind:'complete',id:row.id,commandId:'reopen',done:false,revision:2});
+  assert.equal(summary().done,0);
+  assert.equal(h.ledger.snapshot().runs.length,0,'filing and completing are not execution grants');
+  registerExecutor(h.ledger,'node',worker);
+  const runtime=h.ctx.taskSystem.projects;
+  const {task,run,lease}=fixtureRun(h,'authorized-work');
+  create('authorized-link','link_backlog_task',{taskId:task.taskId,backlogId:'scan'});
+  assert.equal(summary().total,2);
+  h.ledger.submit('partial-result',{...lease,outcome:'partial',summary:'需要人工验收',report:{title:'核对工资',body:'隔离数据'}});
+  const waiting=runtime.demandRead('taskPage',{presentation:'all',responsibility:'needs_user'});
+  assert.deepEqual(waiting.items.map(t=>t.id),[task.taskId]);
+  assert.equal(detail().tasks.find(t=>t.id===task.taskId).action,'验收');
+  runtime.actOnTask(operator(runtime,task.taskId,'accept'));
+  assert.equal(summary().done,1);
+  assert.equal(summary().missing,0);
+  assert.equal(h.ledger.getRun(run.runId).reviewStatus,'accepted');
+  assert.equal(h.ledger.snapshot().runs.length,1);
+ }finally{await h.dispose();}
+});
+
+test('business leaf rollup inherits parent membership and ignores pool and missing timestamps',async()=>{
+ const {progress}=await import('../dist/personal-overview.js');
+ const now='2026-12-22T12:00:00.000Z';
+ const project={id:'p',title:'工资核算',branches:[{id:'b',title:'扫码计件'}],milestones:[]};
+ const child={id:'child',parent:'parent',running:true,action:'决策',due:'2026-12-21',done:false,branches:[],milestones:[]};
+ const rows=[{...child,id:'parent',parent:null,branches:['b']},child,child,
+   {...child,id:'late',running:false,unstarted:true,action:null},
+   {...child,id:'future',running:false,unstarted:true,due:'2027-01-01',action:null},
+   {...child,id:'pool',running:false,unstarted:true,due:null,action:null},
+   {...child,id:'missing',done:true},{...child,id:'recent',done:true,completed:now}];
+ const result=progress(project,rows,now,7);
+ assert.equal(result.summary.total,3);
+ assert.equal(result.summary.done,1);
+ assert.equal(result.summary.missing,1);
+ assert.equal(result.branches[0].total,3);
+ assert.equal(progress(project,[rows[4]],now,7).summary.due,'2027-01-01');
+});

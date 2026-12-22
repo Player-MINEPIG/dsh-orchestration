@@ -1,3 +1,4 @@
+import {overview} from "./personal-overview.js";
 import { foldSurface, foldRequestHeader } from "./host-session.js";
 import { prepareProjectReadIndex } from "./project-read-index.js";
 import { parseDemandRead } from "./demand-read-inputs.js";
@@ -2140,6 +2141,9 @@ export class ProjectRuntime {
     return this.demandViews.envelope(rows.map(row=>({nodeId:String(row.nodeId),sessionId:String(row.sessionId),firstSeenAt:row.firstSeenAt?String(row.firstSeenAt):null,lastSeenAt:row.lastSeenAt?String(row.lastSeenAt):null,source:!!row.source,native:!card.observationOnly&&!!row.native,runCount:Number(row.runCount),latestRunId:row.latestRunId?String(row.latestRunId):null,latestRunState:row.latestRunState?String(row.latestRunState):null,reportCount:Number(row.reportCount)})),total,bounds);
   }
 
+  personalOverview(input:unknown){
+    return this.demandViews.current(()=>overview(this.db,this.ledger.managementNow(),input));
+  }
   demandRead<M extends DemandReadMethod>(method:M,input:DemandReadInputs[M],scope:ReadScope={kind:'planner'}):DemandReadOutputs[M] {
     const parsed=parseDemandRead(method,input);
     return this.demandViews.current(()=>this.readDemandProduct(method,parsed,scope)) as DemandReadOutputs[M];
@@ -2210,7 +2214,7 @@ export class ProjectRuntime {
       case 'readBootstrap': {
         const service=this.ctx.get('taskSystem') as TaskSystemService|undefined;
         const counts=views.counts({presentation:'all',project:{kind:'unassigned'}},scope),access=views.scope(scope);
-        return {settings:scope.kind==='planner'?{...this.settings(),enabled:true}:{enabled:false},viewCapabilities:{planner:true,executor:true},viewContext:views.context(scope),
+        return {personalAvailable:!!service?.steward,settings:scope.kind==='planner'?{...this.settings(),enabled:true}:{enabled:false},viewCapabilities:{planner:true,executor:true},viewContext:views.context(scope),
           nodes:this.publicNodes(scope),
           scheduleRuntime:{enabled:!!service?.config.schedulerEnabled,ticking:!!service?.config.keepAlive},temporaryTaskCount:counts.baseTotal,
           scheduleCount:Number(db.prepare(`${access.cte} SELECT COUNT(*) n FROM demand_entity_facts s JOIN demand_task_display d ON d.id=s.task_id WHERE s.kind='schedule' AND ${access.predicate}`).get(...access.args)?.n??0)};
