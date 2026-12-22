@@ -55,6 +55,106 @@ test('sidebar resolves project access before reading the first list and honors c
   p.dispose();
 });
 
+async function overviewFixture(rows){
+  const p=fixture('project','projects');
+  p.active(true);
+  await p.answer(p.reads()[0],{...snapshot,personalAvailable:true});
+  await p.answer(p.reads()[1],{items:rows,total:rows.length,page:0,pages:1,days:7});
+  return p;
+}
+const businessGroup={id:'scan',title:'扫码计件',total:1,done:0};
+const payroll={id:'pay',title:'工资核算',total:1,done:0,active:0};
+const preview={branches:[businessGroup],milestones:[],tasks:[{title:'确认扫码',id:'one',personal:true,branches:['scan'],milestones:[]}]};
+
+test('overview opens small and empty projects, groups and repeated clicks without waiting for any RPC',async()=>{
+  const p=await overviewFixture([{...payroll,preview},{...payroll,id:'empty',title:'空项目',total:0}]);
+  const html=()=>p.elements.get('app').innerHTML;
+  const flip=id=>p.action('overview-expand',id);
+  const first=flip('pay');
+  assert.equal(p.reads().length,2);
+  await first;
+  assert.match(html(),/class="ov-row ov-group"/);
+  await p.action('overview-group',JSON.stringify(['pay','branches','scan']));
+  assert.match(html(),/确认扫码/);
+  await flip('pay');assert.doesNotMatch(html(),/确认扫码/);
+  await flip('pay');assert.match(html(),/确认扫码/);
+  await flip('empty');assert.match(html(),/class="ov-empty">暂无活跃任务/);
+  await flip('empty');assert.equal(p.reads().length,2);
+  p.dispose();
+});
+test('overview reads only a missing project, drops late pages after collapse and never relabels loading as empty',async()=>{
+  const p=await overviewFixture([{...payroll,preview},{...payroll,id:'more',title:'更多项目',total:41}]);
+  const html=()=>p.elements.get('app').innerHTML;
+  await p.action('overview-expand','pay');
+  const open=p.action('overview-expand','more');
+  assert.deepEqual(p.reads().slice(2).map(r=>[r.method,r.input.project,r.input.page]),[['personalOverview','more',0]]);
+  assert.match(html(),/正在加载/);assert.doesNotMatch(html(),/暂无活跃任务/);
+  await p.action('overview-expand','more');assert.doesNotMatch(html(),/正在加载/);
+  await p.answer(p.reads()[2],{...preview,summary:{...payroll,id:'more'},pages:3});
+  await open;
+  assert.equal(p.reads().length,3);
+  assert.equal((html().match(/class="ov-row ov-group"/g)||[]).length,1);
+  p.dispose();
+});
+
+test('overview opens large groups on demand, shares slow requests and caches only matching pages',async()=>{
+  const group={...businessGroup,total:21},summary={...payroll,total:21};
+  const headers={branches:[group],milestones:[]};
+  const item=(version)=>({...summary,detailVersion:version,preview:headers});
+  const page=(version,start,count)=>({
+    ...(start===0?headers:{branches:[],milestones:[]}),summary,detailVersion:version,pages:2,
+    tasks:Array.from({length:count},(_,n)=>({...preview.tasks[0],id:String(start+n),title:version+'任务'+(start+n)}))
+  });
+  const p=await overviewFixture([item('A')]),html=()=>p.elements.get('app').innerHTML;
+  const toggle=()=>p.action('overview-group',JSON.stringify(['pay','branches','scan']));
+  const poll=async version=>{
+    const before=p.reads().length,refresh=p.poll();
+    for(const request of p.reads().slice(before)){
+      await p.answer(request,request.method==='readBootstrap'?{...snapshot,personalAvailable:true}:{days:7,items:[item(version)],total:1,pages:1,page:0});
+    }
+    await refresh;
+  };
+  await p.action('overview-expand','pay');
+  assert.match(html(),/扫码计件/);assert.equal(p.reads().length,2);
+  await toggle();await toggle();await toggle();
+  assert.match(html(),/正在加载/);assert.equal(p.reads().length,3);
+  await p.answer(p.reads()[2],page('A',0,20));
+  assert.equal(p.reads()[3].input.page,1);
+  assert.match(html(),/A任务19/);assert.match(html(),/正在加载/);
+  await p.answer(p.reads()[3],page('A',20,1));
+  assert.match(html(),/A任务20/);assert.doesNotMatch(html(),/正在加载/);
+  await poll('A');await toggle();await toggle();
+  assert.equal(p.reads().length,6,'an unchanged poll or a repeated click does not redownload pages');
+  await poll('B');
+  assert.doesNotMatch(html(),/A任务/);assert.match(html(),/正在加载/);
+  const old=p.reads().at(-1);assert.equal(old.input.page,0);
+  await poll('C');
+  const fresh=p.reads().at(-1);assert.notEqual(fresh.id,old.id);
+  await p.answer(old,page('B',0,20));
+  assert.equal(p.reads().at(-1),fresh,'stale requests cannot continue to page two');
+  await p.answer(fresh,page('C',0,20));
+  await p.answer(p.reads().at(-1),page('D',20,1));
+  assert.match(html(),/明细加载失败/);assert.doesNotMatch(html(),/[BCD]任务/);
+  await p.action('overview-retry','pay');
+  await p.answer(p.reads().at(-1),page('D',0,20));
+  await p.answer(p.reads().at(-1),page('D',20,1));
+  assert.match(html(),/D任务20/);assert.doesNotMatch(html(),/明细加载失败/);
+  p.dispose();
+});
+
+test('an empty active milestone is visible and hiding the panel cancels remaining detail pages',async()=>{
+  const p=await overviewFixture([{...payroll,total:0,active:1,preview:{branches:[],milestones:[{id:'m',title:'验收里程碑',total:0,done:0}],tasks:[]}},{...payroll,id:'large',total:41}]);
+  await p.action('overview-expand','pay');
+  await p.action('overview-group',JSON.stringify(['pay','milestones','m']));
+  assert.match(p.elements.get('app').innerHTML,/验收里程碑/);
+  assert.equal(p.reads().length,2);
+  await p.action('overview-expand','large');
+  p.active(false,2);
+  await p.answer(p.reads()[2],{...preview,pages:3});
+  assert.equal(p.reads().length,3);
+  p.dispose();
+});
+
 test('task iframe is inactive until a source-validated handshake, and CSS-hidden host stops reads',async()=>{
   const p=fixture();assert.equal(p.reads().length,0);
   assert.ok(p.requests.some(row=>row.method==='ready'));

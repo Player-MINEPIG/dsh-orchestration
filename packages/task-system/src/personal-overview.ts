@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { manualOrder, sortedProjects, sortInput } from "./personal-order.js";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
@@ -150,6 +151,47 @@ export function progress(
     milestones: groups("milestones"),
     tasks: selected,
   };
+}
+
+type Rollup = ReturnType<typeof progress>;
+const pageSize = 20;
+const publicGroup = ({ ids, ...group }: Rollup["branches"][number]) => group;
+
+// The manual-order revision does not change when a task is renamed or regrouped.
+function detailVersion(row: Rollup) {
+  return createHash("sha256").update(JSON.stringify(row)).digest("base64url");
+}
+
+// Reuse the rollup already computed for this page. Keep the optional preview
+// small enough for the remote steward and never send a partial group as complete.
+function previews(rows: Rollup[], listBytes: number) {
+  // Reserve space for a detailVersion field on every row that may need paging.
+  let remaining = Math.min(24 * 1024, 96 * 1024 - listBytes) - 64 * rows.length;
+  const take = (value: unknown) => {
+    const bytes = Buffer.byteLength(JSON.stringify(value)) + 16;
+    if (bytes > remaining) return false;
+    remaining -= bytes;
+    return true;
+  };
+  // Reserve space for branch headers before spending any on leaf tasks.
+  const visible = rows.map((row) => {
+    if (row.branches.length > pageSize || row.milestones.length > pageSize)
+      return;
+    const groups = {
+      branches: row.branches.map(publicGroup),
+      milestones: row.milestones.map(publicGroup),
+    };
+    return take(groups) ? groups : undefined;
+  });
+  return rows.map((row, i) => {
+    const groups = visible[i];
+    if (groups && row.tasks.length <= pageSize && take(row.tasks))
+      return { preview: { ...groups, tasks: row.tasks } };
+    return {
+      ...(groups && { preview: groups }),
+      detailVersion: detailVersion(row),
+    };
+  });
 }
 
 function links(db: DatabaseSync, sql: string) {
@@ -322,23 +364,22 @@ export function overview(db: DatabaseSync, now: string, input: unknown) {
     const result = rows[0];
     if (!result) throw new TaskError("NOT_FOUND", "项目不存在");
     if (!q.detail) return { summary: result.summary, days };
-    const size = 20;
+    const start = q.page * pageSize;
     return {
       summary: result.summary,
+      detailVersion: detailVersion(result),
       days,
-      tasks: result.tasks.slice(q.page * size, (q.page + 1) * size),
-      branches: result.branches
-        .slice(q.page * size, (q.page + 1) * size)
-        .map(({ ids, ...group }) => group),
+      tasks: result.tasks.slice(start, start + pageSize),
+      branches: result.branches.slice(start, start + pageSize).map(publicGroup),
       milestones: result.milestones
-        .slice(q.page * size, (q.page + 1) * size)
-        .map(({ ids, ...group }) => group),
+        .slice(start, start + pageSize)
+        .map(publicGroup),
       pages: Math.ceil(
         Math.max(
           result.tasks.length,
           result.branches.length,
           result.milestones.length,
-        ) / size,
+        ) / pageSize,
       ),
     };
   }
@@ -348,17 +389,16 @@ export function overview(db: DatabaseSync, now: string, input: unknown) {
     order,
     q.sort,
   );
-  const size = 20,
-    total = rows.length,
-    pages = Math.ceil(total / size),
+  const total = rows.length,
+    pages = Math.ceil(total / pageSize),
     page = Math.max(0, Math.min(q.page, pages - 1)),
-    start = page * size;
-  return {
+    start = page * pageSize;
+  const list = {
     revision: order.revision,
     attention: sorted.filter((r) => r.counts.mine > 0).length,
     previousAnchor: sorted[start - 1]?.id ?? null,
-    nextAnchor: sorted[start + size]?.id ?? null,
-    items: sorted.slice(start, start + size).map((r, i) => ({
+    nextAnchor: sorted[start + pageSize]?.id ?? null,
+    items: sorted.slice(start, start + pageSize).map((r, i) => ({
       ...r,
       up: sorted[start + i - 1]?.pinned === r.pinned,
       down: sorted[start + i + 1]?.pinned === r.pinned,
@@ -367,5 +407,15 @@ export function overview(db: DatabaseSync, now: string, input: unknown) {
     pages,
     page,
     days,
+  };
+  if (!q.detail) return list;
+  const byId = new Map(rows.map((r) => [r.summary.id, r]));
+  const details = previews(
+    list.items.map((item) => byId.get(item.id)!),
+    Buffer.byteLength(JSON.stringify(list)),
+  );
+  return {
+    ...list,
+    items: list.items.map((item, i) => ({ ...item, ...details[i] })),
   };
 }

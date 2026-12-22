@@ -769,6 +769,9 @@ test('personal overview deduplicates active milestones and falls back to proven 
   const {pinned,up,down,...stats}=summary();assert.deepEqual(stats,detail().summary);assert.equal(stats.due,'2026-12-23');
   assert.equal(summary().total,2);
   assert.deepEqual(detail().milestones.map(m=>m.total),[2,2]);
+  const inline=()=>s.personalOverview({detail:true}).items.find(p=>p.id==='pay').preview;
+  assert.equal(summary().preview,undefined,'plain callers retain the compact list');
+  for(const key of ['branches','milestones','tasks'])assert.deepEqual(inline()[key],detail()[key]);
   assert.deepEqual(summary().counts,{done:0,mine:1,running:0,unstarted:1,waiting:0});
   assert.equal(summary().focus.phase,'mine');
   assert.equal(summary().caption,'test');
@@ -779,6 +782,7 @@ test('personal overview deduplicates active milestones and falls back to proven 
   assert.equal(summary().done,1);assert.equal(summary().due,null);
   assert.equal(summary().focus.title,'清洗记录');
   assert.equal(summary().focus.phase,'unstarted');
+  assert.deepEqual(inline().tasks,detail().tasks,'inline progress follows owner completion');
   assert.equal(s.personalOverview({}).attention,0);
   for(const milestoneId of ['first','second'])create('archive-'+milestoneId,'update_milestone',{milestoneId,expectedRevision:1,state:'archived'});
   assert.equal(summary().done,1);
@@ -805,6 +809,58 @@ test('personal overview deduplicates active milestones and falls back to proven 
   assert.equal(summary().missing,0);
   assert.equal(h.ledger.getRun(run.runId).reviewStatus,'accepted');
   assert.equal(h.ledger.snapshot().runs.length,1);
+ }finally{await h.dispose();}
+});
+
+test('personal overview bounds inline bytes and detects detail changes independent of manual order',async()=>{
+ const h=await createNativeHarness({config:{role:'planner',projectAgentOptions:{provider:'test-offline',model:'script'}}});
+ try{
+  const {Workbench}=await import('../dist/workbench.js');
+  const w=new Workbench(h.ledger),s=h.ctx.taskSystem.steward;
+  const sizes={large:23,one:14,two:14,three:14};
+  for(const [project,count] of Object.entries(sizes)){
+    w.manage('add-'+project,'create_project',{projectId:project,title:project,goal:'test',state:'active'});
+    for(let i=0;i<count;i++){
+      const key=project+'-'+i,title=key+'核'.repeat(200);
+      const {id}=s.personalCapture({commandId:'note-'+key,source:'web',text:title});
+      s.personalWrite({kind:'file',commandId:'file-'+key,id,title,project,branch:null,due:null,action:'执行'});
+    }
+  }
+  const list=s.personalOverview({detail:true}),plain=s.personalOverview({});
+  const bytes=value=>Buffer.byteLength(JSON.stringify(value));
+  assert.ok(bytes(list)-bytes(plain)<=24*1024);
+  assert.ok(list.items.some(r=>r.preview.tasks));
+  assert.ok(list.items.some(r=>r.total<=20&&!r.preview.tasks),'byte cap applies even to single-page projects');
+  for(const row of list.items){
+    assert.equal(row.preview.branches[0].total,sizes[row.id]);
+    assert.equal(row.preview.branches[0].ids,undefined);
+    if(row.preview.tasks)assert.equal(row.preview.tasks.length,row.total,'no truncated previews');
+    else assert.ok(row.detailVersion);
+  }
+  const large=list.items.find(r=>r.id==='large');
+  assert.equal(large.preview.tasks,undefined);
+  const read=page=>s.personalOverview({project:'large',detail:true,page});
+  const first=read(0),last=read(1);
+  assert.equal(first.tasks.length,20);assert.equal(last.tasks.length,3);
+  assert.equal(first.detailVersion,large.detailVersion);
+  assert.equal(last.detailVersion,large.detailVersion);
+  h.ledger.managementDatabase().prepare('UPDATE personal_todos SET title=? WHERE id=?').run('改名',last.tasks[2].id);
+  const updated=s.personalOverview({detail:true});
+  assert.equal(updated.revision,list.revision);
+  const changed=updated.items.find(r=>r.id==='large');
+  assert.deepEqual(changed.focus,large.focus);
+  assert.notEqual(changed.detailVersion,large.detailVersion);
+  assert.equal(changed.detailVersion,read(1).detailVersion);
+  for(let i=0;i<21;i++){
+    w.manage('create-m-'+i,'create_milestone',{projectId:'large',milestoneId:'m-'+i,title:'验收 '+i,state:'active',conditions:[{criterionId:'check',description:'检查',kind:'manual_check',requiredEvidence:'记录'}]});
+  }
+  const grouped=s.personalOverview({detail:true,search:'large'});
+  assert.equal(grouped.items[0].total,0);
+  assert.equal(grouped.items[0].active,21);
+  assert.equal('preview' in grouped.items[0],false,'incomplete group headers cannot masquerade as a complete set');
+  assert.deepEqual(grouped,JSON.parse(JSON.stringify(grouped)),'no undefined fields in a strict JSON result');
+  assert.equal(grouped.items[0].detailVersion,read(1).detailVersion);
+  assert.equal(read(1).milestones.length,1);
  }finally{await h.dispose();}
 });
 

@@ -721,14 +721,25 @@ function overviewLeaf(t){
   <small>${t.personal?'本人':'Agent'} · ${t.done?(t.completed?'完成于 '+esc(t.completed.slice(0,10)):'完成时间缺失'):esc(t.due||'无目标日')}</small>
   ${t.personal?personalButton('overview-done',JSON.stringify([t.id,t.revision,!t.done]),t.done?'重开':'完成'):''}</div>`;
 }
+function overviewPending(p){
+ return p.detailError
+   ? `<div class="ov-empty" role="alert">明细加载失败 <button data-action="overview-retry" data-id="${esc(p.id)}" class="ov-reset">重试</button></div>`
+   : '<p class="ov-empty" role="status">正在加载明细…</p>';
+}
+function overviewGroupBody(p,kind,g){
+ if(!g.total)return '<p class="ov-empty">暂无活跃任务</p>';
+ const detail=p.detail,pending=overviewReads.get(p.id);
+ const partial=pending?.epoch===readEpoch&&pending.detailVersion===p.detailVersion?pending.tasks:null;
+ const tasks=(detail.tasks||partial||[]).filter(t=>g.id?t[kind].includes(g.id):!t.branches.some(id=>detail.branches.some(b=>b.id===id)));
+ return tasks.map(overviewLeaf).join('')+(!detail.tasks&&tasks.length<g.total?overviewPending(p):'');
+}
 function overviewGroups(p,kind){
  const detail=p.detail;
  return (detail?.[kind]||[]).map(g=>{
    const key=JSON.stringify([p.id,kind,g.id]),expanded=groupOpen.has(key);
-   const tasks=expanded?detail.tasks.filter(t=>g.id?t[kind].includes(g.id):!t.branches.some(id=>detail.branches.some(b=>b.id===id))):[];
    return `<button type="button" class="ov-row ov-group" data-action="overview-group" aria-expanded="${expanded}" data-id="${esc(key)}">
      <span class="ov-name">${icon('ovBranch')}<strong>${kind==='milestones'?'里程碑 · ':''}${esc(g.title)}</strong></span>
-     ${overviewCells(g)}</button>${expanded?tasks.map(overviewLeaf).join('')||'<p class="ov-empty">暂无活跃任务</p>':''}`;
+     ${overviewCells(g)}</button>${expanded?overviewGroupBody(p,kind,g):''}`;
  }).join('');
 }
 function overviewManual(){return !state.overviewSort&&!state.search;}
@@ -750,7 +761,7 @@ function overviewProject(p){
     <button type="button" data-action="project" data-id="${id}" title="项目详情" aria-label="进入${name}详情">${icon('ovOpen')}</button>
    </div>
   </div>
-  ${expanded?overviewGroups(p,'milestones')+overviewGroups(p,'branches')||'<p class="ov-empty">暂无活跃任务</p>':''}
+  ${expanded?overviewGroups(p,'milestones')+overviewGroups(p,'branches')||(p.detail?'<p class="ov-empty">暂无活跃任务</p>':overviewPending(p)):''}
  </section>`;
 }
 function overviewTable(ps){
@@ -778,21 +789,62 @@ function overviewTable(ps){
   <span hidden id="ov-move-help">在同一分区内拖动，或按住 Alt 键并使用方向键移动。</span>`;
 }
 async function overviewRead(page){
- const value=await api('personalOverview',{page,search:state.search||undefined,sort:state.overviewSort||undefined});
- value.items=await Promise.all(value.items.map(async row=>{
-   const item={id:row.id,title:row.title,progress:row};
-   if(overviewOpen.has(row.id)){
-     const read=page=>api('personalOverview',{project:row.id,detail:true,page});
-     const detail=await read(0);
-     for(let i=1;i<detail.pages;i++){
-       const part=await read(i);
-       for(const key of ['branches','milestones','tasks'])detail[key].push(...part[key]);
-     }
-     item.detail=detail;item.progress={...row,...detail.summary};
-   }
-   return item;
- }));
+ const value=await api('personalOverview',{page,detail:true,search:state.search||undefined,sort:state.overviewSort||undefined});
+ value.items=value.items.map(({preview,detailVersion,...row})=>{
+   const previous=detailVersion&&state.projectRows?.find(p=>p.id===row.id&&p.detailVersion===detailVersion);
+   let detail=previous?.detail?.tasks?previous.detail:preview;
+   if(!detail&&!row.total&&!row.active)detail={tasks:[],branches:[],milestones:[]};
+   return {id:row.id,title:row.title,progress:row,detail,detailVersion,detailError:previous?.detailError};
+ });
  return value;
+}
+const overviewReads=new Map();
+function needsOverviewDetail(p){
+ if(!p||!overviewOpen.has(p.id)||p.detail?.tasks||p.detailError)return false;
+ return !p.detail||['branches','milestones'].some(kind=>p.detail[kind].some(g=>
+   g.total&&groupOpen.has(JSON.stringify([p.id,kind,g.id]))));
+}
+async function loadOverviewDetail(p){
+ if(!readsActive()||!needsOverviewDetail(p))return;
+ const {id,detailVersion}=p,epoch=readEpoch,pending=overviewReads.get(id);
+ if(pending?.epoch===epoch&&pending.detailVersion===detailVersion)return;
+ const request={epoch,detailVersion};
+ overviewReads.set(id,request);
+ const current=()=>{
+   if(overviewReads.get(id)!==request||readEpoch!==epoch||!readsActive()||state.view!=='projects'||!state.listResult?.days)return;
+   const row=state.projectRows.find(row=>row.id===id&&row.detailVersion===detailVersion);
+   if(needsOverviewDetail(row))return row;
+ };
+ const read=page=>api('personalOverview',{project:id,detail:true,page});
+ try{
+   const detail=await read(0);
+   for(let page=1;page<detail.pages;page++){
+     const row=current();
+     if(!row)return;
+     // Only combine partial leaves with complete group headers from the same snapshot.
+     if(row.detail&&detailVersion&&detail.detailVersion===detailVersion){
+       request.tasks=detail.tasks;
+       render({incremental:true});
+     }
+     const part=await read(page);
+     if(part.detailVersion!==detail.detailVersion)throw Error('项目明细已更新');
+     for(const key of ['branches','milestones','tasks'])detail[key].push(...part[key]);
+   }
+   const row=current();
+   if(!row)return;
+   row.detail=detail;
+   row.detailVersion=detail.detailVersion;
+   row.progress={...row.progress,...detail.summary};
+ }catch(error){
+   const row=current();
+   if(!row)return;
+   row.detailError=true;
+ }finally{if(overviewReads.get(id)===request)overviewReads.delete(id);}
+ render({incremental:true});
+}
+function loadOpenOverviewDetails(){
+ if(state.view!=='projects'||!state.listResult?.days)return;
+ for(const row of state.projectRows)void loadOverviewDetail(row);
 }
 let overviewDrag=null;
 function overviewDrop(d){
@@ -908,15 +960,24 @@ document.addEventListener('keydown',event=>{
 });
 async function overviewAction(action,id,move){
  if(isReadOnly()||state.orderSaving)return;
- if(action==='group'){
-   if(!groupOpen.delete(id))groupOpen.add(id);render({incremental:true});return;
+ if(action==='expand'||action==='group'||action==='retry'){
+   if(state.view!=='projects'||!state.listResult?.days)return;
+   const projectId=action==='group'?JSON.parse(id)[0]:id;
+   const row=state.projectRows.find(p=>p.id===projectId);
+   if(!row)return;
+   if(action==='retry')row.detailError=false;
+   else{
+     const open=action==='group'?groupOpen:overviewOpen;
+     if(!open.delete(id))open.add(id);
+   }
+   render({incremental:true});
+   void loadOverviewDetail(row);
+   return;
  }
  if(action==='window'){
    state.overlay={type:'window'};renderOverlay();return;
  }
- if(action==='expand'){
-   if(!overviewOpen.delete(id))overviewOpen.add(id);
- }else if(action==='sort'||action==='reset'){
+ if(action==='sort'||action==='reset'){
    const sort=state.overviewSort?.column===id?state.overviewSort:null;
    state.overviewSort=action==='reset'||sort?.reverse?null:{column:id,reverse:!!sort};
    listPages.set(surfaceKey(),0);
@@ -1464,7 +1525,7 @@ async function refresh(){
    surface=await readSurface(bootstrap.personalAvailable);
    if(stale())return false;
  }
- if(effectiveView==='executor'&&state.executorClaimsPage){bootstrap.executorClaims=await api('executorClaimsPage',{...viewInput(),page:state.executorClaimsPage,pageSize:20});if(epoch!==readEpoch||key!==surfaceKey()||!readsActive())return false;state.executorClaimsPage=bootstrap.executorClaims.page;}state.settings=bootstrap.settings;Object.assign(state.records,bootstrap);state.taskView=effectiveView;state.listResult=surface.value||null;state.surfaceKind=surface.kind;if(surface.kind==='conversation-task'){mergeTasks([surface.value.task]);}else if(surface.kind==='board'){state.board=surface.value;mergeTasks(Object.values(surface.value.columns).flatMap(page=>page.items));Object.assign(state.records,{nodes:surface.value.nodes||bootstrap.nodes,viewContext:surface.value.viewContext||bootstrap.viewContext});}else if(surface.kind==='projects'){for(const p of surface.value.items)putProject(p);state.projectRows=surface.value.items;}else if(surface.kind==='project'){surface.detail.project.taskCounts=surface.detail.taskCounts;putProject(surface.detail.project);state.projectCounts=surface.detail.taskCounts;state.projectDeliveries=surface.deliveries||null;state.projectTaskPage=surface.tasks||null;if(surface.tasks)mergeTasks(surface.tasks.items);state.records.projectLinkedTopics=surface.detail.linkedTopics||[];state.records.projectCollaborations=surface.detail.collaborations.items;state.records.projectRegistrations=surface.detail.registrations.items;state.board=surface.board;if(surface.board)mergeTasks(Object.values(surface.board.columns).flatMap(page=>page.items));state.records.workflowDefinitions=surface.workflow?[surface.workflow.definition]:[];}else if(surface.kind==='tasks'){mergeTasks(surface.value.items);state.taskRows=surface.value.items;}else if(surface.kind==='schedule'){state.records.schedules=mergeRows(state.records.schedules,[{...surface.detail.schedule,occurrences:surface.value.items}], 'scheduleId');if(surface.detail.task)mergeTasks([surface.detail.task]);mergeRuns(surface.value.items.flatMap(row=>row.run?[row.run]:[]));}else if(surface.kind==='schedules')state.records.schedules=surface.value.items;else if(surface.kind==='runs'){mergeRuns(surface.value.items);state.runRows=surface.value.items;}else if(surface.kind==='reports'){mergeReports(surface.value.items);state.reportRows=surface.value.items;}else if(surface.value)state.records[surface.kind]=surface.value.items;state.loaded=true;state.loadError=null;state.loadedAt=new Date().toLocaleTimeString();if(['task','artifact','schedule-run'].includes(state.overlay?.type))await loadSelectedDetail();pruneReadProducts();if(state.view==='project-detail'&&disclosureStates.get(disclosureKey('project-graph',state.project)))await loadGraph(state.project);return true;}
+ if(effectiveView==='executor'&&state.executorClaimsPage){bootstrap.executorClaims=await api('executorClaimsPage',{...viewInput(),page:state.executorClaimsPage,pageSize:20});if(epoch!==readEpoch||key!==surfaceKey()||!readsActive())return false;state.executorClaimsPage=bootstrap.executorClaims.page;}state.settings=bootstrap.settings;Object.assign(state.records,bootstrap);state.taskView=effectiveView;state.listResult=surface.value||null;state.surfaceKind=surface.kind;if(surface.kind==='conversation-task'){mergeTasks([surface.value.task]);}else if(surface.kind==='board'){state.board=surface.value;mergeTasks(Object.values(surface.value.columns).flatMap(page=>page.items));Object.assign(state.records,{nodes:surface.value.nodes||bootstrap.nodes,viewContext:surface.value.viewContext||bootstrap.viewContext});}else if(surface.kind==='projects'){for(const p of surface.value.items)putProject(p);state.projectRows=surface.value.items;loadOpenOverviewDetails();}else if(surface.kind==='project'){surface.detail.project.taskCounts=surface.detail.taskCounts;putProject(surface.detail.project);state.projectCounts=surface.detail.taskCounts;state.projectDeliveries=surface.deliveries||null;state.projectTaskPage=surface.tasks||null;if(surface.tasks)mergeTasks(surface.tasks.items);state.records.projectLinkedTopics=surface.detail.linkedTopics||[];state.records.projectCollaborations=surface.detail.collaborations.items;state.records.projectRegistrations=surface.detail.registrations.items;state.board=surface.board;if(surface.board)mergeTasks(Object.values(surface.board.columns).flatMap(page=>page.items));state.records.workflowDefinitions=surface.workflow?[surface.workflow.definition]:[];}else if(surface.kind==='tasks'){mergeTasks(surface.value.items);state.taskRows=surface.value.items;}else if(surface.kind==='schedule'){state.records.schedules=mergeRows(state.records.schedules,[{...surface.detail.schedule,occurrences:surface.value.items}], 'scheduleId');if(surface.detail.task)mergeTasks([surface.detail.task]);mergeRuns(surface.value.items.flatMap(row=>row.run?[row.run]:[]));}else if(surface.kind==='schedules')state.records.schedules=surface.value.items;else if(surface.kind==='runs'){mergeRuns(surface.value.items);state.runRows=surface.value.items;}else if(surface.kind==='reports'){mergeReports(surface.value.items);state.reportRows=surface.value.items;}else if(surface.value)state.records[surface.kind]=surface.value.items;state.loaded=true;state.loadError=null;state.loadedAt=new Date().toLocaleTimeString();if(['task','artifact','schedule-run'].includes(state.overlay?.type))await loadSelectedDetail();pruneReadProducts();if(state.view==='project-detail'&&disclosureStates.get(disclosureKey('project-graph',state.project)))await loadGraph(state.project);return true;}
 function renderLoadState(){
  const error=state.loadError,role=['PLANNER_REQUIRED','CENTRAL_UNAVAILABLE'].includes(error?.code);
  return topbar('项目与任务','中央任务服务')+`<section class="page"><div class="page-inner"><section class="panel" role="${error?'alert':'status'}" aria-live="polite"><h2>${error?'项目任务中心暂不可用':'正在读取项目与任务…'}</h2>${error?`<p>${esc(error.message)}</p>${role?'<p class="hint">请检查中央服务连接。中央不可达时仍可切换到本机活动；本机不会建立第二个中央账本。</p>':'<p class="hint">数据尚未读取成功，无法显示任务数量。</p>'}<div class="row wrap">${btn('reload','重新加载','outline')}</div>`:'<p class="hint">读取完成后显示项目和任务状态。</p>'}</section></div></section>`;

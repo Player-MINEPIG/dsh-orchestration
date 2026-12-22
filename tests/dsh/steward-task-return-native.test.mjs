@@ -68,6 +68,9 @@ test('MBP sends to one central steward, executes in its local native session and
     const file={kind:'file',commandId:'file-from-mbp',id:receipt.id,title:capture.text,project:'pay',branch:null,newBranch:'扫码计件',due:'2026-12-23',action:'决策'};
     await remote.stewardCall('personalWrite',[file]);
     const read=()=>remote.stewardCall('personalOverview',[{project:'pay',detail:true}]);
+    const inline=async()=>(await remote.stewardCall('personalOverview',[{detail:true}])).items.find(p=>p.id==='pay').preview;
+    assert.deepEqual((await inline()).tasks,(await read()).tasks);
+    assert.equal((await inline()).branches[0].title,'扫码计件');
     assert.equal((await read()).summary.focus.action,'决策');
     assert.equal((await read()).summary.counts.mine,1);
     wb.manage('course-project','create_project',{projectId:'course',title:'培训',goal:'课程练习',state:'active'});
@@ -77,6 +80,7 @@ test('MBP sends to one central steward, executes in its local native session and
     assert.deepEqual((await list()).items.map(row=>row.id),['course','pay']);
     assert.equal(s.personalOverview({}).revision,order.revision+1);
     await remote.stewardCall('personalWrite',[{kind:'complete',commandId:'mbp-complete',id:receipt.id,revision:1,done:true}]);
+    assert.equal((await inline()).tasks[0].done,true);
     assert.equal((await read()).summary.done,1);
     assert.equal((await read()).summary.counts.done,1);
     assert.equal(ledger.snapshot().runs.length,0);
