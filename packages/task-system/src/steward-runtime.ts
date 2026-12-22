@@ -1,3 +1,4 @@
+import { PersonalLedger } from "./personal.js";
 import { hostModelCatalog } from "./host-model-catalog.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { StewardCorrections } from "./steward-corrections.js";
@@ -108,7 +109,11 @@ export class StewardRuntime {
   private requestDisposer?: () => void;
   private requestDiagnostic: string | null = null;
   private closed = false;
+  private readonly personal: PersonalLedger;
+  personalCapture(input:unknown){return this.personal.capture(input);}
+  personalInbox(input:unknown){return this.personal.inbox(input);}
   constructor(private readonly task: TaskSystemService, ctx: Context) {
+    this.personal=new PersonalLedger(task.ledger);
     this.ctx = ctx;
     this.store = new StewardConversations(task.ledger);
     this.independentTopics = new StewardTopics(task.ledger);

@@ -122,3 +122,21 @@ test('a real LOADING Loader can reserve a bound chat but cannot authorize centra
   await routeConfiguredStewardIm(ctx,f.event);assert.match(f.replies.at(-1).text,/ACTIVE_HISTORY/);assert.equal(calls,1);
  }finally{release();await loader.await();await ctx.fiber.dispose();}
 });
+
+test('note retries across owner IM and Web use central receipts without dispatch',async()=>{
+ const {DatabaseSync}=await import('node:sqlite');
+ const {PersonalLedger}=await import('../dist/personal.js');
+ const db=new DatabaseSync(':memory:'),ledger=new PersonalLedger({managementDatabase:()=>db});
+ const text=' 记一下，培训前准备表格练习 ',f=fixture({text});
+ const port={call:async(method,[input])=>{assert.equal(method,'personalCapture');return ledger.capture(input);}};
+ for(let i=0;i<2;i++)await routeStewardIm(f.event,()=>assert.fail(),[binding],port);
+ const web={source:'web',text,commandId:'web-1'};
+ assert.deepEqual(ledger.capture(web),ledger.capture(web));
+ assert.throws(()=>ledger.capture({...web,text:'changed'}));
+ const rows=ledger.inbox({}).items;
+ assert.equal(rows.length,2);
+ assert.equal(rows[1].original,text);
+ assert.ok(f.replies[0].text.includes(rows[1].id));
+ assert.deepEqual(f.replies[0],f.replies[1]);
+ db.close();
+});
