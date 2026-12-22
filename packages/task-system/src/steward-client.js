@@ -397,14 +397,15 @@ function createStewardClient(React) {
       try { const value = await invoke("stewardReconcile", { conversationId, limit: 50 }); follow.current = true; accept(value); }
       catch (failure) { setError(failure.message ?? String(failure)); }
     }
+    const isNote = text => /^(?:记一下|帮我记一下|记一条|\/note(?:\s|$))/u.test(text.trim());
     async function transmit(request) {
       if (inFlight.current.has(request.commandId)) return;
       const authorityId = current.current?.authorityId;
       inFlight.current.add(request.commandId);
       updatePending(request, "sending", "请求正在发送或分流，尚未确认服务器登记。不会自动重发。");
       try {
-        if (!request.replyTo && !request.routeQuestionId && !request.content?.some(part=>part.type!=="text") &&
-            /^(?:记一下|帮我记一下|记一条|\/note(?:\s|$))/u.test(request.text.trim())) {
+        if (isNote(request.text)) {
+          if(request.uploads?.length || request.preparingAttachments) throw Error("个人收件箱仅支持文字，请移除附件后保存。");
           const receipt = await invoke("personalCapture",{commandId:request.commandId,text:request.text});
           if(!receipt?.id) throw Error("未收到中央收件编号");
           if(!sameAuthority(request,authorityId)) return;
@@ -482,7 +483,7 @@ function createStewardClient(React) {
       if ((!text.trim() && !attachmentCount) || text.trim().length > 16000) throw new Error("消息需为 1–16000 字文字。");
       if (quote && !quote.excerpt.trim()) throw new Error("请选择连续原文片段。");
       const contextAnchor = freezeRoutingContext(commandId);
-      const request = { conversationId, commandId, text: text.trim(), ...(routeQuestion ? {routeQuestionId:routeQuestion} : {}), ...(selection ? {selection} : {}), ...(permissionPreset ? {permissionPreset} : {}), ...(attachmentCount ? {preparingAttachments:attachmentCount} : {}), ...(reply ? { replyTo: reply.id } : selected === "new-topic" ? { routingMode: "auto", routeCreateTopic: true } : selected === "auto" ? { routingMode: "auto", ...(contextAnchor ? { latestTopic:contextAnchor } : {}) } : { target: fromKey(selected) }), ...(!reply && selectedRecipient && selected!=="auto" && selected!=="new-topic" ? {recipient:{id:selectedRecipient.id,token:selectedRecipient.token}} : {}), ...(quote ? { quote: { messageId: quote.messageId, expectedRevision: quote.expectedRevision, excerpt: quote.excerpt } } : {}) };
+      const request = { conversationId, commandId, text: isNote(text) ? text : text.trim(), ...(routeQuestion ? {routeQuestionId:routeQuestion} : {}), ...(selection ? {selection} : {}), ...(permissionPreset ? {permissionPreset} : {}), ...(attachmentCount ? {preparingAttachments:attachmentCount} : {}), ...(reply ? { replyTo: reply.id } : selected === "new-topic" ? { routingMode: "auto", routeCreateTopic: true } : selected === "auto" ? { routingMode: "auto", ...(contextAnchor ? { latestTopic:contextAnchor } : {}) } : { target: fromKey(selected) }), ...(!reply && selectedRecipient && selected!=="auto" && selected!=="new-topic" ? {recipient:{id:selectedRecipient.id,token:selectedRecipient.token}} : {}), ...(quote ? { quote: { messageId: quote.messageId, expectedRevision: quote.expectedRevision, excerpt: quote.excerpt } } : {}) };
       if (!updatePending(request, attachmentCount ? "preparing" : "sending", attachmentCount ? "附件正在保存，本条尚未发送。" : "本机保留原请求；尚未确认服务器登记或投递。不会自动重发。")) {
         updatePending(request, "not-admitted", "浏览器未能保存原请求；本条尚未发往服务器。请保留原文后重试。");
         throw new Error("浏览器未能保存原请求，本条尚未发送。请保留原文后重试。");
@@ -833,7 +834,7 @@ function createStewardClient(React) {
             if (submitDisabled) return;
             const commandId = crypto.randomUUID(), contextAnchor = freezeRoutingContext(commandId);
             const request = {
-              conversationId, commandId, text: text.trim(),
+              conversationId, commandId, text: isNote(text) ? text : text.trim(),
               ...(reply ? { replyTo: reply.id } : selected === 'new-topic' ? { routingMode: 'auto', routeCreateTopic: true } : selected === 'auto' ? { routingMode: 'auto', ...(contextAnchor ? { latestTopic: contextAnchor } : {}) } : { target: fromKey(selected) }),
               ...(!reply && selectedRecipient && selected !== 'auto' && selected !== 'new-topic' ? { recipient: { id: selectedRecipient.id, token: selectedRecipient.token } } : {}),
               ...(quote ? { quote: { messageId: quote.messageId, expectedRevision: quote.expectedRevision, excerpt: quote.excerpt } } : {}),

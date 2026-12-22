@@ -38,6 +38,13 @@ export async function testCentralSteward(browser,{output}={}) {
   const user=s.store.messages('main').find(row=>row.text==='MBP_BROWSER_CONTINUE');assert.equal(user.originNodeId,'MBP');
   assert.match(JSON.stringify(central.adapter.requests.at(-1).messages),/WEB_CENTRAL_FIRST/);
   assert.equal(local.ctx.taskSystem.steward.store.messages('main').length,0);
+  await panel.getByRole('textbox',{name:'消息'}).fill('记一下，培训前准备表格练习');
+  await panel.getByRole('button',{name:'发送',exact:true}).click();
+  await panel.getByText(/已存入个人收件箱/).first().waitFor();
+  const saved=s.personalInbox({}).items;
+  assert.equal(saved.length,1);assert.equal(saved[0].original,'记一下，培训前准备表格练习');
+  assert.equal(local.ctx.taskSystem.steward.personalInbox({}).items.length,0);
+  assert.equal(central.ledger.snapshot().tasks.length,0);
   await page.reload();await page.waitForFunction(()=>!document.querySelector('[data-dsh-boot]'));await page.getByRole('button',{name:'管家',exact:true}).click();
   await panel.getByText('SAME_CENTRAL_CONTEXT_REPLY',{exact:true}).waitFor();
   const assistantMsg=panel.locator('.steward-message[data-role="assistant"]').last();
