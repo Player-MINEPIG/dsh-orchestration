@@ -3399,7 +3399,8 @@ h(
             if (active) {
               const name = page.method === "workflowPage" ? "__DSH_WORKFLOW_CONTEXT__" : "__DSH_PROJECT_CONTEXT__";
               const encoded = JSON.stringify(page.context).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
-              setHtml(value.replace("<html ", `<html data-theme="${hostTheme()}" `).replace("<head>", () => `<head><script>window.${name}=${encoded};</script>`));
+              const landing = page.method === "projectPage" && !page.context && !navigation?.target ? ' data-landing="projects"' : "";
+              setHtml(value.replace("<html ", `<html data-theme="${hostTheme()}"${landing} `).replace("<head>", () => `<head><script>window.${name}=${encoded};</script>`));
               setError(null);
             }
           },
@@ -3833,8 +3834,10 @@ h(
       }, "project task center");
       const selectLinkedPanel = () => {
         const hash = new URL(window.location?.href ?? "https://localhost/").hash;
-        if (hash === "#tasks")
+        if (hash === "#tasks") {
+          projectNavigation.go("tasks");
           ctx.get("layout")?.selectPanel("dsh-task-projects");
+        }
       };
       selectLinkedPanel();
       ctx.effect(() => {
