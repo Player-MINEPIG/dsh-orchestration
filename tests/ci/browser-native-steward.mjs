@@ -304,7 +304,13 @@ export async function testNativeSteward(browser, { output } = {}) {
       ...seed, id: undefined, seq: undefined, role: 'notification', commandId: null, replyTo: null, nativeSeq: null,
       text: `Synthetic retained notification ${index}`, state: { kind: 'completed' },
     }, `native-browser-retention-${index}`);
-    await native.getByRole('button',{name:'载入更早消息',exact:true}).waitFor({timeout:30000});
+    // Catch-up needs six 50-message reads plus rendering. Poll outside the
+    // deliberately frozen animation clock and still require a visible control.
+    const older = native.getByRole('button',{name:'载入更早消息',exact:true});
+    const historyDeadline = Date.now() + 90000;
+    while (!await older.isVisible() && Date.now() < historyDeadline)
+      await new Promise(resolve => setTimeout(resolve, 250));
+    assert.ok(await older.isVisible(), 'bounded history exposes the older-message control');
     await page.evaluate(() => { window.requestAnimationFrame = window.savedWindowRAF; for (const callback of window.heldWindowRAF) window.requestAnimationFrame(callback); });
     await windowAdmissionEntered;
     const windowCommand = calls.find(call => call.text === 'HELD_WHILE_WINDOW_RESET').commandId;
