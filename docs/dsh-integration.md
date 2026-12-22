@@ -1,8 +1,8 @@
 # Native DSH integration
 
-The installed-package checks cover [DSH 0.3.0-rc.1](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1) and 0.2.3-alpha.3. On RC1, detached session edits use `sessionData` and `@deepseek-ai/dsh-session-store`. Inbox inspection uses a read-only handle. The model catalog comes from `modelController.catalog()` and the browser endpoint `models/catalog`. Older hosts use the session controller and the original replay API.
+The installed-package checks cover [DSH 0.3.0-rc.4](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.4) and 0.2.3-alpha.3. On RC4, detached session edits use `sessionData` and `@deepseek-ai/dsh-session-store`. Inbox inspection uses a read-only handle. The model catalog comes from `modelController.catalog()` and the browser endpoint `models/catalog`. Older hosts use the session controller and the original replay API.
 
-The build and native fixture baseline uses `@deepseek-ai/dsh@0.2.1-rc.2`, upstream commit `687f282e8625c6b8d11ff58211a90524be2e4317`, Cordis `4.0.5`, and Schemastery `3.18.5`. The RC1 host checks use Node 24.22.3. The installed distribution is the official npm package. The DSH host, Loader, tool dispatcher, AgentLoop, session persistence, and lifecycle are real in the native tests; the external model and network peer are explicitly scripted.
+The build and native fixture baseline uses `@deepseek-ai/dsh@0.2.1-rc.2`, upstream commit `687f282e8625c6b8d11ff58211a90524be2e4317`, Cordis `4.0.5`, and Schemastery `3.18.5`. The RC4 host checks use Node 24.22.3. The installed distribution is the official npm package. The DSH host, Loader, tool dispatcher, AgentLoop, session persistence, and lifecycle are real in the native tests; the external model and network peer are explicitly scripted.
 
 ## Host lifecycle
 

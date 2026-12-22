@@ -46,11 +46,11 @@
   },
   "engines": {
     "node": ">=20",
-    "dsh": "0.2.1-rc.2 || 0.2.3-alpha.3 || 0.3.0-rc.1"
+    "dsh": "0.2.1-rc.2 || 0.2.3-alpha.3 || >=0.3.0-rc.0 <0.3.0-rc.-"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "4.0.5 || 4.2.0-alpha.2 || 4.2.0",
-    "@deepseek-ai/schemastery": "3.18.5 || 3.20.0-alpha.2 || 3.20.0"
+    "@deepseek-ai/cordis": "4.0.5 || 4.2.0-alpha.2 || 4.2.0 || 4.2.1",
+    "@deepseek-ai/schemastery": "3.18.5 || 3.20.0-alpha.2 || 3.20.0 || 3.20.1"
   },
   "dsh": {
     "bundle": {

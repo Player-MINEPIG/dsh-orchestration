@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 export const DSH_VERSION = '0.2.1-rc.2';
 export const DSH_ALPHA_VERSION = '0.2.3-alpha.3';
-export const DSH_RC_VERSION = '0.3.0-rc.1';
+export const DSH_RC_VERSION = '0.3.0-rc.4';
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 // Both distribution suites use this installation, while profiles and ledgers
@@ -18,7 +18,7 @@ export function ensureOfficialRuntime({ version = DSH_VERSION, root: requestedRo
     const [major, minor, patch] = process.versions.node.split('.').map(Number);
     const atLeast = (m, p) => minor > m || (minor === m && patch >= p);
     assert.ok((major === 24 && atLeast(22, 3)) || (major === 26 && atLeast(13, 1)) || major > 26,
-      'DSH 0.3.0-rc.1 requires Node.js ^24.22.3 or >=26.13.1');
+      'DSH 0.3.0-rc.4 requires Node.js ^24.22.3 or >=26.13.1');
   }
   const root = resolve(requestedRoot ?? process.env.DSH_CI_RUNTIME_ROOT ?? join(repository, '.runtime', `official-dsh-${version}`));
   const manifest = join(root, 'node_modules/@deepseek-ai/dsh/package.json');

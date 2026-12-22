@@ -2,7 +2,7 @@
 
 Configurable task management mounted inside DeepSeek Harness. A stable task keeps multiple runs, sessions, reports, revisions and artifacts. User-defined templates and schedules use the same ledger and lifecycle. Planner, executor and combined roles compose through explicit permissions and authenticated peer protocols.
 
-The core plugins support **DeepSeek Harness 0.2.1-rc.2, 0.2.3-alpha.3 and 0.3.0-rc.1**. [RC1](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1) requires Node `^24.22.3 || >=26.13.1`. Other DSH versions are not verified. The TLS fixture test also uses the system OpenSSL executable. All plugins attach to a DSH host; an external supervisor may keep that host alive. The plugins do not install their own OS services or manage platform updates.
+The core plugins support **DeepSeek Harness 0.2.1-rc.2, 0.2.3-alpha.3 and the 0.3.0 RC series**. [RC4](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.4) requires Node `^24.22.3 || >=26.13.1`. Other DSH versions are not verified. The TLS fixture test also uses the system OpenSSL executable. All plugins attach to a DSH host; an external supervisor may keep that host alive. The plugins do not install their own OS services or manage platform updates.
 
 ## Core plugins
 
@@ -35,7 +35,7 @@ npm run test:host-smoke
 
 Tests use disposable local records, credentials and deterministic model fixtures. They do not require live channel/JEV/model calls or production machines. No CI job deploys to a device.
 
-`test:host-smoke` installs the built task-system and JEV tarballs in a disposable official 0.3.0-rc.1 host. It verifies default plugin activation, offline native execution, finite tool permissions, result delivery, manual checks, session titles, per-message media model selection, live JEV settings and missing optional Codex handling. To reuse an installed runtime, run `DSH_SMOKE_RUNTIME_ROOT=/absolute/path/to/dsh-installation npm run test:host-smoke`. The directory must contain `package.json` and `node_modules`; personal profiles are not read. See [CI commands](docs/CI.md) for previous host versions and compatibility limits.
+`test:host-smoke` installs the built task-system and JEV tarballs in a disposable official 0.3.0-rc.4 host. It verifies default plugin activation, offline native execution, finite tool permissions, result delivery, manual checks, session titles, per-message media model selection, live JEV settings and missing optional Codex handling. To reuse an installed runtime, run `DSH_SMOKE_RUNTIME_ROOT=/absolute/path/to/dsh-installation npm run test:host-smoke`. The directory must contain `package.json` and `node_modules`; personal profiles are not read. See [CI commands](docs/CI.md) for previous host versions and compatibility limits.
 
 For a runnable offline native example, see [the DSH integration guide](docs/dsh-integration.md) and `tests/dsh/demo-local.mjs`. It uses a deterministic model fixture, visibly labeled as such.
 
