@@ -438,3 +438,88 @@ test('confirmed connection cannot bypass native activity, config locks, CAS or u
   await assert.rejects(saveConnectionSettings(f.ctx,{expected:connection.revision,value:connection.values,confirmTaskInterruption:true}),{code:'STARTUP_CONFLICT'});
   assert.equal(f.writes.length,0);
 });
+
+test('signed device enrollment, read diagnostics and revocation through the settings boundary',async t=>{
+  const {manageDevice}=await import('../dist/connection-settings.js');
+  const {loadDevice,requestDevice}=await import('../dist/remote/pairing.js');
+  const {diagnose}=await import('../dist/remote/diagnostics.js');
+  const {mkdtempSync,rmSync,statSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const dir=mkdtempSync(join(tmpdir(),'task-enroll-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const central=fixture(t),local=fixture(t),nodeId='new-device';
+  const audience='fixture-central',endpoint='https://nodes.example.invalid/dsh-task/v1/commands';
+  const old=generateKeyPairSync('ed25519');
+  const legacy={nodeId:'old',keyId:'old-key',publicKey:old.publicKey.export({type:'spki',format:'pem'}),audience,operations:['projectSnapshot','demandRead','heartbeat'],workspaces:['existing'],capabilities:[]};
+  const host=central.remoteRow.options,executor=local.remoteRow.options;
+  host.config={nodeId:'worker',role:'planner',audience,authMode:'ed25519',exposeHttp:true,peers:[structuredClone(legacy)],statePath:join(dir,'central.sqlite')};
+  executor.config={nodeId,role:'executor',paused:true,authMode:'ed25519',statePath:join(dir,'local.sqlite')};
+  Object.assign(local.task.config,{nodeId,centralMode:'remote'});
+  const mount=()=>central.remote.gateway=new RemoteGateway({role:'planner',nodeId:'worker',pairingAudience:audience,ledger:central.ledger,store:central.store,verifier:new IdentityVerifier(host.config)});
+  const read=()=>readConnectionSettings(central.ctx);
+  const act=async request=>manageDevice(central.ctx,{expected:(await read()).revision,request});
+  mount();
+  const {code}=await act({action:'issue'});
+  const request={action:'apply',endpoint,audience,clientId:'synthetic-id',clientSecret:'synthetic-secret',code};
+  const send=async (url,options)=>{
+    assert.equal(String(url),endpoint);assert.equal(options.headers['CF-Access-Client-Secret'],'synthetic-secret');
+    assert.ok(!options.body.includes('synthetic-secret'));
+    try{return Response.json(await central.remote.gateway.handle(options.body));}
+    catch(error){return Response.json({error:error.code},{status:error.status??400});}
+  };
+  const before=await readConnectionSettings(local.ctx);
+  const original=globalThis.fetch;
+  let application;
+  try {
+    globalThis.fetch=async()=>new Response('',{status:403});
+    await assert.rejects(manageDevice(local.ctx,{expected:before.revision,request}),/ACCESS_DENIED/);
+    assert.equal(executor.config.coordinator,undefined);
+    globalThis.fetch=send;
+    application=await manageDevice(local.ctx,{expected:before.revision,request});
+  }finally{globalThis.fetch=original;}
+  const {coordinator,statePath}=executor.config;
+  assert.equal(executor.config.paused,true);
+  assert.equal(RemoteConfig(executor.config).coordinator.managedIdentity,true);
+  assert.equal(statSync(join(dir,'device-keys',coordinator.keyId+'.json')).mode & 0o777,0o600);
+  const pending=await read();
+  assert.equal(pending.pending.fingerprint,application.fingerprint);
+  assert.equal((await readConnectionSettings(local.ctx)).managedFingerprint,application.fingerprint);
+  assert.doesNotMatch(JSON.stringify([pending,executor.config,await readConnectionSettings(local.ctx)]),/synthetic-secret|synthetic-id|PRIVATE KEY|PUBLIC KEY/);
+  assert.throws(()=>loadDevice(statePath,nodeId,{...coordinator,endpoint:'https://other.invalid/'}),/ACCESS_ORIGIN_DENIED/);
+  await assert.rejects(requestDevice(statePath,nodeId,coordinator,code,send),/INVALID_PAIRING_CODE/);
+  await assert.rejects(act({action:'approve',fingerprint:'f'.repeat(64)}),/PAIRING_EXPIRED/);
+  assert.throws(()=>central.ledger.getNode(nodeId));
+  const store=new RecoveryStore(join(dir,'client.sqlite'));
+  const client=new RemoteClient({...coordinator,nodeId,...loadDevice(statePath,nodeId,coordinator),store,fetch:send});
+  t.after(async()=>{await client.dispose();store.close();});
+  await assert.rejects(client.executorIdentity({diagnostic:true}),/UNKNOWN_KEY/);
+  await act({action:'approve',fingerprint:application.fingerprint});
+  assert.deepEqual(host.config.peers[0],legacy);
+  assert.deepEqual(host.config.peers[1].operations,['executorIdentity','demandRead']);
+  assert.deepEqual(central.ledger.getNode(nodeId).roles,['planner']);
+  mount();
+  const calls=[];
+  central.ledger.projectDemandRead=(node,method)=>{assert.equal(node,nodeId);calls.push(method);return {viewContext:{nodeId}}};
+  const check=()=>diagnose(client,executor.config,async()=>({items:[]}));
+  assert.match((await check()).diagnostics.join(' '),/taskBoard · 读取成功/);
+  assert.deepEqual(calls,['readBootstrap','taskBoard']);
+  const update=async operations=>{
+    const {revision:expected,values}=await read();
+    values.peers=operations?[values.peers[0],{...values.peers[1],operations}]:[values.peers[0]];
+    await saveConnectionSettings(central.ctx,{expected,value:values});
+    assert.deepEqual(host.config.peers[0],legacy);mount();
+  };
+  await update(['executorIdentity','heartbeat','listWork']);
+  const denied=await check();
+  assert.equal(denied.identity.nodeId,nodeId);
+  assert.equal(denied.diagnostics.filter(line=>line.includes('缺少 demandRead')&&line.includes(nodeId)).length,2);
+  await update(['executorIdentity','projectSnapshot']);
+  assert.match((await check()).diagnostics.join(' '),/taskBoard · 读取成功/);
+  await update(null);
+  assert.equal(central.ledger.getNode(nodeId).enabled,false);
+  await assert.rejects(check(),/UNKNOWN_KEY/);
+  assert.equal(central.ledger.snapshot().tasks.length,0);
+  const expired=central.remote.gateway.invitations.issue(1);
+  await assert.rejects(requestDevice(statePath,nodeId,coordinator,expired.code,send),/INVALID_PAIRING_CODE/);
+});

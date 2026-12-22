@@ -116,6 +116,7 @@ export const CheckConnectionInput = z
   .strict();
 export const CheckConnectionResult = z
   .object({
+    diagnostics:z.array(z.string()).optional(),
     connected: z.boolean(),
     checkedAt: z.string(),
     endpoint: z.string().nullable(),
@@ -319,12 +320,13 @@ export async function checkStartupConnection(ctx: Context, value: unknown) {
     const url = new URL(input.endpoint);
     if (url.username || url.password || url.search || url.hash)
       reject("STARTUP_ENDPOINT_SECRET", "Endpoint cannot contain credentials");
-    const identity = await remote.checkConnection(
+    const {identity,diagnostics} = await remote.checkConnection(
       input.endpoint,
       input.trustedNetworkTarget,
     );
     return CheckConnectionResult.parse({
       ...base,
+      diagnostics,
       connected: true,
       code: null,
       identity,
@@ -577,6 +579,8 @@ export async function saveStartupSettings(ctx: Context, value: unknown) {
               "STARTUP_AUTH_MODE_FIXED",
               "This page cannot change a connection authentication mode",
             );
+          if(coordinator.managedIdentity && (nextCoordinator.endpoint!==coordinator.endpoint || nextCoordinator.audience!==coordinator.audience))
+            reject("STARTUP_AUTH_MODE_FIXED","Managed credentials are bound to the approved endpoint and audience");
           assertEndpoint(
             nextCoordinator.endpoint,
             current.allowLoopbackHttp === true,
@@ -603,7 +607,7 @@ export async function saveStartupSettings(ctx: Context, value: unknown) {
           );
         if (
           (connection.authMode ?? next.authMode) !== "trusted-network" &&
-          (!connection.keyId || !connection.privateKeyEnv)
+          (!connection.keyId || (!connection.privateKeyEnv && !connection.managedIdentity))
         )
           reject(
             "STARTUP_CONNECTION_REQUIRED",

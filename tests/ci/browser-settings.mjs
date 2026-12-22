@@ -66,6 +66,18 @@ export async function testSettings(browser, { output } = {}) {
         }
         root.render(h(View));
       };
+      window.mountApplicant = () => {
+        root.unmount(); root = ReactDOM.createRoot(document.getElementById('root'));
+        const data = {exists:false,writable:true,paused:true,revision:'initial',values:{nodeId:'fixture',authMode:'trusted-network',listenerEnabled:false,listenAddress:'',listenPort:null,routePath:'/commands',serviceAudience:'',peers:[],outbound:null}};
+        window.fixture={attempts:0};
+        root.render(h(settings.ConnectionSettings,{role:'executor',read:async()=>structuredClone(data),onSaved:async()=>{},manageDevice:async({request})=>{
+          if (!fixture.attempts++) throw {details:{reason:'ACCESS_DENIED'}};
+          if(request.action!=='apply'||request.endpoint!=='https://nodes.example.invalid/dsh-task/v1/commands'||request.audience!=='central')throw Error('unexpected request');
+          Object.assign(data,{exists:true,managedFingerprint:'verified-device'});
+          data.values.authMode='ed25519';
+          return {fingerprint:data.managedFingerprint};
+        }}));
+      };
       window.mountStartupSettings = () => {
         root.unmount(); root = ReactDOM.createRoot(document.getElementById('root'));
         const fixture = window.fixture = { reads: 0, writes: [], snapshot: { restartBlockers:[{runId:'recovery',title:'Recovery',state:'uncertain'}],writable: true, applies: 'plugin-restart', remote: null, task: { entryId: 'task-system', decisionAvailable: true, values: { role: 'both', centralMode: 'host', executionEnabled: true, nodeId: 'immutable-node', databasePath: '/fixture/tasks.sqlite', executionAgentPreset: 'ptc', executionTools: null, planningDecisionEnabled: true, sessionDecisionEnabled: false } } } };
@@ -227,7 +239,25 @@ export async function testSettings(browser, { output } = {}) {
     assert.equal(writes.length,3);assert.equal(writes[2].confirmTaskInterruption,true);
     assert.deepEqual(writes[2].expected,writes[1].expected);assert.deepEqual(writes[2].changes,writes[1].changes);
 
+    await page.evaluate(()=>mountApplicant());
+    await page.getByText('使用配对码连接中央服务',{exact:true}).click();
+    await page.getByLabel('中央节点 HTTPS 地址').fill('https://nodes.example.invalid/');
+    await page.getByLabel('中央服务 audience').fill('central');
+    for(let i=0;i<2;i++){
+      await page.getByLabel('Client ID').fill('synthetic');
+      await page.getByLabel('Client Secret').fill('synthetic-only');
+      await page.getByLabel('一次性设备配对码').fill('a'.repeat(32));
+      page.once('dialog',d=>d.accept());
+      await page.getByRole('button',{name:'保存并申请接入'}).click();
+      if(!i){
+        await page.getByText(/Cloudflare 拒绝/).waitFor();
+        assert.equal(await page.getByLabel('Client Secret').inputValue(),'');
+        assert.equal(await page.getByLabel('中央服务 audience').inputValue(),'central');
+      }
+    }
+    await page.getByText('verified-device',{exact:true}).waitFor();
     await page.evaluate(()=>mountConnection());
+    await page.getByText('监听与连接参数',{exact:true}).click();
     await page.locator('#task-connection-routePath').fill('/new-commands');
     dialogPromise=page.waitForEvent('dialog');clicking=page.locator('#fixture-save').click();
     dialog=await dialogPromise;await dialog.dismiss();await clicking;await clicking;
@@ -304,9 +334,66 @@ export async function testSettings(browser, { output } = {}) {
     assert.equal(await page.locator('#task-setting-maxConcurrent').inputValue(), '4');
     await node.dispose();
     assert.deepEqual(errors, []);
+    await testDeviceSettings(browser,{output});
     return { name: 'settings', realReactLifecycle: true, stagedSaveConflictAndDiscard: true, exactConnectionDraft: true, roleAndPermissionBoundaries: true, localWorkspaceGrants: true, workspaceCatalogLayout: true, persistentPortal: true };
   } catch (error) {
     if (output) await page.screenshot({ path: join(output, 'settings-failure.png'), fullPage: true }).catch(() => {});
     throw error;
   } finally { await context.close(); }
+}
+
+export async function testDeviceSettings(browser,{output}={}){
+  const {startHost}=await import('./browser-native-project.mjs');
+  const {createDevice,requestDevice}=await import('../../packages/task-system/dist/remote/pairing.js');
+  const host=await startHost(),context=await browser.newContext({locale:'zh-CN',viewport:{width:1280,height:950}});
+  const page=await context.newPage();
+  page.setDefaultTimeout(8000);
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  page.on('dialog',d=>d.accept());
+  try {
+    await page.goto(host.url);
+    await page.getByRole('button',{name:'继续',exact:true}).click();
+    await page.getByRole('button',{name:'项目与任务',exact:true}).click();
+    await page.frameLocator('iframe[title="项目与任务"]').locator('[data-action="task-settings"]').click();
+    const area=page.locator('#task-connections');
+    const click=title=>area.getByRole('button',{name:title,exact:true}).click();
+    await area.getByLabel('认证方式').selectOption('ed25519');
+    await click('保存连接配置');
+    await area.getByRole('switch',{name:'启用任务服务监听'}).click();
+    await click('保存全部连接更改');
+    await click('添加设备连接');
+    const code=await area.locator('.device-pairing code').textContent();
+    const config=createDevice(join(host.directory,'fixture.sqlite'),'isolated-node',{endpoint:'https://fixture.invalid/commands',audience:'task-coordinator',clientId:'fixture',clientSecret:'test-only'});
+    const id=await requestDevice(join(host.directory,'fixture.sqlite'),'isolated-node',config,code,async(_,options)=>Response.json(await host.ctx.remoteExecution.gateway.handle(options.body)));
+    await click('刷新申请');
+    await area.getByText(id,{exact:true}).waitFor();
+    await click('已核对指纹，批准接入');
+    const card=area.locator('.task-connection-peer').filter({hasText:'密钥 ID'});
+    await card.waitFor();
+    assert.equal(await card.evaluate(node=>node.open),false);
+    await card.locator('summary').first().press('Enter');
+    const read=card.getByLabel('读取项目与任务',{exact:true});
+    assert.equal(await read.isChecked(),true);
+    for(const width of [1280,390]){
+      await page.setViewportSize({width,height:950});
+      await page.locator('.task-settings-nav [href="#task-connections"]').click();
+      assert.ok(await area.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      if(output)await page.screenshot({path:join(output,'signed-device-'+width+'.png')});
+    }
+    await read.uncheck();
+    await card.getByText(/缺少 demandRead/).waitFor();
+    await click('保存连接更改');
+    await area.getByText('连接配置已保存',{exact:false}).waitFor();
+    assert.deepEqual(host.ctx.remoteExecution.config.peers[0].operations,['executorIdentity']);
+    await click('撤销授权');
+    await click('保存全部连接更改');
+    await area.getByText('连接配置已保存',{exact:false}).waitFor();
+    assert.equal(host.ctx.remoteExecution.config.peers.length,0);
+    assert.equal(host.ctx.taskSystem.ledger.getNode('isolated-node').enabled,false);
+    assert.deepEqual(errors,[]);
+  }catch(error){
+    console.log('device settings failure',errors,(await page.locator('#task-connections [role=alert],#task-connections [role=status]').allTextContents()).map(x=>x.replace(/[a-f0-9]{32,}/g,'…')));
+    throw error;
+  }finally{await context.close();await host.close();}
 }

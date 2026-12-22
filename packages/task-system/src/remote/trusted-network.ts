@@ -4,7 +4,7 @@ import type { RecoveryStore } from './store.js'
 import type { AuthorizedPeer, CommandEnvelope, Role, TransportIdentity } from './protocol.js'
 
 export interface NetworkEndpoint { address: string; port: number }
-export interface TrustedNetworkPeer extends AuthorizedPeer { address: string; role?: Role; executionEnabled?: boolean; nickname?: string }
+export interface TrustedNetworkPeer extends AuthorizedPeer { explicitOperations?:boolean; address: string; role?: Role; executionEnabled?: boolean; nickname?: string }
 export interface TrustedNetworkPolicy {
   listen: NetworkEndpoint
   /** Explicit acknowledgement that the operator supplies a trusted network. */
@@ -90,8 +90,9 @@ export class TrustedNetworkVerifier {
     insist(envelope.audience === this.audience && peer.audience === this.audience,'WRONG_AUDIENCE',403)
     insist(envelope.issuedAt <= now + 5000 && envelope.expiresAt >= now && envelope.issuedAt >= now - 60000 && envelope.expiresAt > envelope.issuedAt && envelope.expiresAt - envelope.issuedAt <= 60000,'STALE_REQUEST',401)
     if(!this.pairings) { insist(allowsOperation(peer.operations,envelope.operation),'OPERATION_DENIED',403);insist(peer.executionEnabled || ['executorIdentity','projectCollaborate','projectSnapshot','demandRead','sessionMessages','sessionMessageReply','receipt'].includes(envelope.operation),'EXECUTION_DISABLED',403);return peer; }
-    const operations = peer.executionEnabled !== true ? EXECUTOR_OPERATIONS.filter(operation => ['executorIdentity','projectCollaborate','projectSnapshot','demandRead','sessionMessages','sessionMessageReply','receipt'].includes(operation)) : EXECUTOR_OPERATIONS
-    insist(operations.includes(envelope.operation),'OPERATION_DENIED',403)
+    const legacy = peer.executionEnabled !== true ? EXECUTOR_OPERATIONS.filter(operation => ['executorIdentity','projectCollaborate','projectSnapshot','demandRead','sessionMessages','sessionMessageReply','receipt'].includes(operation)) : EXECUTOR_OPERATIONS
+    const operations = peer.explicitOperations ? peer.operations.filter(op=>legacy.includes(op)) : legacy
+    insist(allowsOperation(operations,envelope.operation),'OPERATION_DENIED',403)
     return {...peer,nodeId:envelope.nodeId,operations,managedAccess:true,networkSource:peer.address}
   }
   admitIdentity(envelope:CommandEnvelope,peer:AuthorizedPeer): void {

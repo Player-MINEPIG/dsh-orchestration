@@ -1,3 +1,5 @@
+import { deviceFile, loadDevice } from "./pairing.js";
+import { diagnose } from "./diagnostics.js";
 import { invokeStewardRemote } from "../steward-remote.js";
 import type { StewardRuntime } from "../steward-runtime.js";
 import { ExecutorDemandReads } from "./executor-reads.js";
@@ -93,7 +95,9 @@ export interface Config {
   authMode?: AuthMode;
   trustedNetwork?: NetworkPolicyConfig | null;
   audience: string;
+  pairingListener?:boolean;
   peers: {
+    nickname?:string;
     keyId: string;
     nodeId: string;
     publicKey: string;
@@ -120,6 +124,7 @@ export interface Config {
     audience: string;
     authMode?: AuthMode;
     keyId?: string;
+    managedIdentity?: boolean;
     privateKeyEnv?: string;
     cloudflareAccess?: { origin: string; clientIdEnv: string; clientSecretEnv: string } | null;
     trustedNetwork?: TrustedNetworkTarget | null;
@@ -191,6 +196,7 @@ const networkPolicySchema = z.object({
         role: z
           .union([z.const("planner"), z.const("executor"), z.const("both")])
           .required(false),
+        explicitOperations:z.boolean().required(false),
         executionEnabled: z.boolean().required(false),
         audience: z.string().required(),
         operations: z.array(operationSchema).required(),
@@ -223,10 +229,12 @@ const PlainConfig: z<Config> = z.object({
   statePath: z.string().default(".dsh-task/remote-execution.sqlite"),
   exposeHttp: z.boolean().default(false),
   routePath: z.string().default("/dsh-task/v1/commands"),
+  pairingListener:z.boolean().required(false),
   audience: z.string().default("task-coordinator"),
   peers: z
     .array(
       z.object({
+        nickname:z.string().required(false),
         keyId: z.string().required(),
         nodeId: z.string().required(),
         publicKey: z.string().required(),
@@ -285,6 +293,7 @@ const PlainConfig: z<Config> = z.object({
         audience: z.string().required(),
         authMode: authModeSchema.default("ed25519"),
         keyId: z.string(),
+        managedIdentity:z.boolean().required(false),
         privateKeyEnv: z.string(),
         cloudflareAccess: z.union([z.const(null), z.object({ origin: z.string().required(), clientIdEnv: z.string().required(), clientSecretEnv: z.string().required() })]).default(null),
         trustedNetwork: z
@@ -451,6 +460,7 @@ export class RemoteExecutionService extends Service {
         steward: (method,args,nodeId) => { const service = (this.ctx.get("taskSystem") as TaskSystemPort | undefined)?.steward; insist(service,"STEWARD_UNAVAILABLE",503); return invokeStewardRemote(service,method,args,nodeId); },
         role: config.role,
         nodeId: config.nodeId,
+        pairingAudience: config.authMode==="trusted-network"?undefined:config.audience,
         verifier:
           config.authMode === "trusted-network"
             ? new TrustedNetworkVerifier({
@@ -467,6 +477,10 @@ export class RemoteExecutionService extends Service {
         maxBodyBytes: config.maxBodyBytes,
         maxResponseBytes: config.maxResponseBytes,
       });
+  }
+  protectedDeviceFile(){
+    const coordinator=this.config.coordinator;
+    return coordinator?.managedIdentity && coordinator.keyId ? deviceFile(this.config.statePath,coordinator.keyId) : null;
   }
   private workspaceGrantStore() {
     return this.store ??= new RecoveryStore(resolve(this.config.statePath));
@@ -842,13 +856,14 @@ export class RemoteExecutionService extends Service {
         409,
       );
       insist(this.client, "COORDINATOR_REQUIRED", 503);
-      return await this.client.executorIdentity({ diagnostic: true });
+      return diagnose(this.client,this.config,()=>this.workspaceGrantCatalog());
     }
     const release = await this.beginConfigurationEdit();
     let store: RecoveryStore | undefined, client: RemoteClient | undefined;
     try {
-      let privateKey;
-      if ((coordinator.authMode ?? "ed25519") !== "trusted-network") {
+      const managed=coordinator.managedIdentity ? loadDevice(this.config.statePath,this.config.nodeId,{...coordinator,endpoint}) : null;
+      let privateKey=managed?.privateKey;
+      if (!managed && (coordinator.authMode ?? "ed25519") !== "trusted-network") {
         insist(
           !target &&
             coordinator.privateKeyEnv &&
@@ -868,7 +883,7 @@ export class RemoteExecutionService extends Service {
         authMode: coordinator.authMode,
         keyId: coordinator.keyId,
         privateKey,
-        cloudflareAccess: cloudflareCredentials(coordinator),
+        cloudflareAccess: managed?.cloudflareAccess ?? cloudflareCredentials(coordinator),
         trustedNetwork: target ?? undefined,
         store,
         allowLoopbackHttp: this.config.allowLoopbackHttp,
@@ -876,7 +891,7 @@ export class RemoteExecutionService extends Service {
         maxBodyBytes: this.config.maxBodyBytes,
         maxResponseBytes: coordinator.maxResponseBytes,
       });
-      return await client.executorIdentity({ diagnostic: true });
+      return await diagnose(client,this.config,()=>this.workspaceGrantCatalog());
     } finally {
       await client?.dispose();
       store?.close();
@@ -899,7 +914,11 @@ export class RemoteExecutionService extends Service {
       "AUTH_MODE_MISMATCH",
     );
     let privateKey;
-    if (coordinator.authMode === "trusted-network") {
+    const managed=coordinator.managedIdentity ? loadDevice(this.config.statePath,this.config.nodeId,coordinator) : null;
+    if(managed) {
+      insist(!coordinator.trustedNetwork && !coordinator.privateKeyEnv && !coordinator.cloudflareAccess,"AUTH_CONFIG_CONFLICT");
+      privateKey=managed.privateKey;
+    } else if (coordinator.authMode === "trusted-network") {
       insist(
         coordinator.trustedNetwork &&
           !coordinator.keyId &&
@@ -968,7 +987,7 @@ export class RemoteExecutionService extends Service {
       keyId: coordinator.keyId,
       nodeId: this.config.nodeId,
       privateKey,
-      cloudflareAccess: cloudflareCredentials(coordinator),
+      cloudflareAccess: managed?.cloudflareAccess ?? cloudflareCredentials(coordinator),
       store: this.store!,
       allowLoopbackHttp: this.config.allowLoopbackHttp,
       maxBodyBytes: this.config.maxBodyBytes,
@@ -1378,7 +1397,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   insist(
     !config.exposeHttp ||
       config.authMode === "trusted-network" ||
-      config.peers.length,
+      config.peers.length || config.pairingListener,
     "PEERS_REQUIRED",
   );
   insist(/^\/[A-Za-z0-9/_-]+$/.test(config.routePath), "INVALID_ROUTE");
@@ -1427,7 +1446,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       throw error;
     }
   } else if (config.exposeHttp) {
-    insist(config.peers.length > 0, "PEERS_REQUIRED");
+    insist(config.peers.length > 0 || config.pairingListener, "PEERS_REQUIRED");
     ctx.inject(["webServer"], (host) => {
       const webServer = host.get("webServer") as HostWebServer | undefined;
       insist(webServer && service.gateway, "HTTP_CARRIER_REQUIRED", 503);

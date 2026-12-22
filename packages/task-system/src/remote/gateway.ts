@@ -1,3 +1,4 @@
+import { Invitations } from "./pairing.js";
 import { validateStewardRemote, STEWARD_CONVERSATION_CAPABILITY, type StewardRemoteMethod } from "../steward-remote.js";
 import { demandReadMethods, type DemandReadMethod } from "../demand-reads.js";
 import { parseDemandRead } from "../demand-read-inputs.js";
@@ -314,8 +315,11 @@ export function validatePayload(envelope: CommandEnvelope): void {
       break;
     case "listWork":
     case "nodeStatus":
-    case "executorIdentity":
       fields(p, []);
+      break;
+    case "executorIdentity":
+      fields(p, [], ["inspect"]);
+      insist(p.inspect===undefined || p.inspect===true,"INVALID_INSPECTION");
       break;
     case "executionModelView":
       fields(p, [], ["nodeId", "refresh", "offset", "limit", "read"]);
@@ -693,6 +697,7 @@ export function validatePayload(envelope: CommandEnvelope): void {
   }
 }
 export interface GatewayOptions {
+  pairingAudience?:string;
   steward?: (method: StewardRemoteMethod, args: unknown[], nodeId: string) => Promise<unknown>;
   role: Role;
   nodeId: string;
@@ -705,6 +710,7 @@ export interface GatewayOptions {
 }
 /** Coordinator entrypoint. Authenticated payloads contain no command, shell, cwd or actor override. */
 export class RemoteGateway {
+  readonly invitations=new Invitations();
   private options: GatewayOptions;
   private active = true;
   private configurationPaused = false;
@@ -767,6 +773,12 @@ export class RemoteGateway {
       verifier.authMode,
       this.options.maxBodyBytes,
     );
+    // A proof of key possession may only enqueue an application. Never admit it as a peer.
+    if (envelope.version===1 && envelope.operation==="executorIdentity" && Object.hasOwn(envelope.payload,"code")) {
+      insist(this.options.pairingAudience,"PAIRING_DISABLED",403);
+      insist(envelope.nodeId!==this.options.nodeId,"NODE_ID_COLLISION",403);
+      return this.invitations.receive(envelope,this.options.pairingAudience,now);
+    }
     const peer = verifier.verify(envelope, now, transport);
     validatePayload(envelope);
     if (peer.managedAccess)
@@ -1006,6 +1018,10 @@ export class RemoteGateway {
             "SCHEDULER_IDENTITY_UNSUPPORTED",
             503,
           );
+          if(p.inspect===true){
+            result={operations:peer.operations,workspaces:peer.workspaces,localGrants:!!peer.managedAccess};
+            break;
+          }
           result = store.executorIdentity(
             ledger.schedulerIdentity(),
             peer.nodeId,
