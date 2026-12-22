@@ -815,3 +815,28 @@ test('business leaf rollup inherits parent membership and ignores pool and missi
  assert.equal(result.branches[0].total,3);
  assert.equal(progress(project,[rows[4]],now,7).summary.due,'2027-01-01');
 });
+
+test('project ordering precedes paging, isolates pins and preserves Agent priority',async()=>{
+ const h=await createNativeHarness({config:{role:'planner'}});
+ try{
+  const {Workbench}=await import('../dist/workbench.js');
+  const w=new Workbench(h.ledger),s=h.ctx.taskSystem.steward;
+  for(let i=0;i<25;i++)w.manage('p-'+i,'create_project',{projectId:'p-'+i,title:'项目'+i,goal:'test',state:'active'});
+  const task=h.ledger.createTask('queue',{title:'Existing execution'}).value;
+  const original=h.ledger.getTask(task.taskId);
+  const read=(sort,page=0)=>s.personalOverview({page,sort});
+  const change=(project,operation,revision)=>s.personalWrite({kind:'order',commandId:'move-'+revision,project,operation,revision});
+  change('p-24','pin',0);change('p-23','pin',1);
+  assert.equal(read().items[0].id,'p-23');
+  change('p-24','up',2);change('p-1','up',3);
+  const ids=()=>read().items.map(p=>p.id);
+  const manual=ids();
+  assert.deepEqual(manual.slice(0,4),['p-24','p-23','p-1','p-0']);
+  assert.equal(read({column:'title',reverse:true}).items[2].id,'p-22');
+  assert.equal(read({column:'title',reverse:false}).items[0].id,'p-23');
+  assert.equal(read({column:'title',reverse:true},1).items.at(-1).id,'p-0');
+  assert.deepEqual(ids(),manual);
+  assert.throws(()=>s.personalWrite({kind:'order',commandId:'stale',project:'p-1',operation:'down',revision:0}));
+  assert.deepEqual(h.ledger.getTask(task.taskId),original);
+ }finally{await h.dispose();}
+});

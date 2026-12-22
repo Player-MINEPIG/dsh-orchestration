@@ -1,9 +1,11 @@
+import { manualOrder, sortedProjects, sortInput } from "./personal-order.js";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { TaskError } from "./ledger.js";
 
 const key = z.string().min(1).max(180);
 export const personalOverview = z.strictObject({
+  sort: sortInput.optional(),
   detail: z.boolean().optional(),
   project: key.optional(),
   search: z.string().max(500).optional(),
@@ -187,13 +189,11 @@ export function overview(db: DatabaseSync, now: string, input: unknown) {
     const id = String(m.id),
       project = String(m.project_id);
     owners.set(id, project);
-    projects
-      .get(project)
-      ?.milestones.push({
-        id,
-        title: String(m.title),
-        branches: milestoneBranches.get(id) ?? [],
-      });
+    projects.get(project)?.milestones.push({
+      id,
+      title: String(m.title),
+      branches: milestoneBranches.get(id) ?? [],
+    });
   }
   for (const b of db
     .prepare(
@@ -318,12 +318,25 @@ export function overview(db: DatabaseSync, now: string, input: unknown) {
       ),
     };
   }
+  const order = manualOrder(db);
+  const sorted = sortedProjects(
+    rows.map((r) => r.summary),
+    order,
+    q.sort,
+  );
   const size = 20,
     total = rows.length,
     pages = Math.ceil(total / size),
     page = Math.max(0, Math.min(q.page, pages - 1));
   return {
-    items: rows.slice(page * size, page * size + size).map((r) => r.summary),
+    revision: order.revision,
+    items: sorted
+      .slice(page * size, page * size + size)
+      .map((r, i) => ({
+        ...r,
+        up: sorted[page * size + i - 1]?.pinned === r.pinned,
+        down: sorted[page * size + i + 1]?.pinned === r.pinned,
+      })),
     total,
     pages,
     page,

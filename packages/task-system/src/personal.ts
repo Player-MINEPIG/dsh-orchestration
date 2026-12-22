@@ -1,3 +1,4 @@
+import { orderInput, changeOrder } from "./personal-order.js";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { TaskError, type TaskLedger } from "./ledger.js";
@@ -28,6 +29,7 @@ export const personalRead = z.discriminatedUnion("kind", [
   }),
 ]);
 export const personalWrite = z.discriminatedUnion("kind", [
+  orderInput,
   z.strictObject({
     kind: z.literal("window"),
     commandId: key,
@@ -72,6 +74,7 @@ export class PersonalLedger {
       source TEXT NOT NULL,command TEXT NOT NULL,original TEXT NOT NULL,
       received TEXT NOT NULL, UNIQUE(source,command));
     CREATE TABLE IF NOT EXISTS personal_todos(id TEXT PRIMARY KEY REFERENCES personal_inputs(id),title TEXT NOT NULL,project TEXT,branch TEXT,action TEXT NOT NULL,due TEXT,completed TEXT,revision INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS personal_order(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL,ids TEXT NOT NULL,pins TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS personal_preferences(id INTEGER PRIMARY KEY CHECK(id=1),days INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS personal_project ON personal_todos(project,branch)`);
   }
@@ -137,6 +140,7 @@ export class PersonalLedger {
       "personal",
       q,
       () => {
+        if (q.kind === "order") return changeOrder(this.db, q);
         if (q.kind === "window") {
           this.db
             .prepare(
