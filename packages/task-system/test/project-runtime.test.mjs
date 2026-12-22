@@ -769,9 +769,17 @@ test('personal overview deduplicates active milestones and falls back to proven 
   const {pinned,up,down,...stats}=summary();assert.deepEqual(stats,detail().summary);assert.equal(stats.due,'2026-12-23');
   assert.equal(summary().total,2);
   assert.deepEqual(detail().milestones.map(m=>m.total),[2,2]);
+  assert.deepEqual(summary().counts,{done:0,mine:1,running:0,unstarted:1,waiting:0});
+  assert.equal(summary().focus.phase,'mine');
+  assert.equal(summary().caption,'test');
+  assert.equal(s.personalOverview({}).attention,1);
+  assert.deepEqual(detail().branches[0].counts,summary().counts);
+  assert.deepEqual(detail().milestones[1].counts,summary().counts);
   s.personalWrite({kind:'complete',id:row.id,commandId:'done',done:true,revision:1});
   assert.equal(summary().done,1);assert.equal(summary().due,null);
   assert.equal(summary().focus.title,'清洗记录');
+  assert.equal(summary().focus.phase,'unstarted');
+  assert.equal(s.personalOverview({}).attention,0);
   for(const milestoneId of ['first','second'])create('archive-'+milestoneId,'update_milestone',{milestoneId,expectedRevision:1,state:'archived'});
   assert.equal(summary().done,1);
   h.ledger.managementDatabase().prepare("UPDATE personal_todos SET completed=? WHERE id=?").run(new Date(Date.parse(h.ledger.managementNow())-8*86400000).toISOString(),row.id);
@@ -786,10 +794,12 @@ test('personal overview deduplicates active milestones and falls back to proven 
   const {task,run,lease}=fixtureRun(h,'authorized-work');
   create('authorized-link','link_backlog_task',{taskId:task.taskId,backlogId:'scan'});
   assert.equal(summary().total,2);
+  assert.equal(summary().counts.running,1);
   h.ledger.submit('partial-result',{...lease,outcome:'partial',summary:'需要人工验收',report:{title:'核对工资',body:'隔离数据'}});
   const waiting=runtime.demandRead('taskPage',{presentation:'all',responsibility:'needs_user'});
   assert.deepEqual(waiting.items.map(t=>t.id),[task.taskId]);
   assert.equal(detail().tasks.find(t=>t.id===task.taskId).action,'验收');
+  assert.equal(summary().counts.mine,2);
   runtime.actOnTask(operator(runtime,task.taskId,'accept'));
   assert.equal(summary().done,1);
   assert.equal(summary().missing,0);
@@ -812,6 +822,7 @@ test('business leaf rollup inherits parent membership and ignores pool and missi
  assert.equal(result.summary.total,3);
  assert.equal(result.summary.done,1);
  assert.equal(result.summary.missing,1);
+  assert.deepEqual(result.summary.counts,{done:1,mine:1,running:0,unstarted:1,waiting:0});
  assert.equal(result.branches[0].total,3);
  assert.equal(progress(project,[rows[4]],now,7).summary.due,'2027-01-01');
 });
@@ -837,6 +848,26 @@ test('project ordering precedes paging, isolates pins and preserves Agent priori
   assert.equal(read({column:'title',reverse:true},1).items.at(-1).id,'p-0');
   assert.deepEqual(ids(),manual);
   assert.throws(()=>s.personalWrite({kind:'order',commandId:'stale',project:'p-1',operation:'down',revision:0}));
+  const move=(project,anchor,placement,revision)=>change(project,{anchor,placement},revision);
+  const before=[...ids(),...read(undefined,1).items.map(p=>p.id)];
+  assert.equal(read().nextAnchor,before[20]);
+  assert.equal(read(undefined,1).previousAnchor,before[19]);
+  assert.equal(move('p-1','p-21','after',4).revision,5);
+  assert.equal(move('p-1','p-21','after',4).revision,5,'replaying the command is idempotent');
+  const all=()=>[...ids(),...read(undefined,1).items.map(p=>p.id)];
+  const after=before.filter(id=>id!=='p-1');
+  after.splice(after.indexOf('p-21')+1,0,'p-1');
+  assert.deepEqual(all(),after);
+  for(const anchor of ['p-24','p-1','missing']){
+    assert.throws(()=>move('p-1',anchor,'before',5),/分区/);
+    assert.equal(read().revision,5);
+  }
+  assert.throws(()=>s.personalWrite({kind:'order',commandId:'stale-drop',project:'p-1',operation:{anchor:'p-2',placement:'after'},revision:4}),/顺序已变化/);
+  assert.deepEqual(all(),after);
+  move('p-1','p-0','before',5);
+  assert.deepEqual(all(),before);
+  move('p-24','p-23','after',6);
+  assert.deepEqual(all(),['p-23','p-24',...before.slice(2)]);
   assert.deepEqual(h.ledger.getTask(task.taskId),original);
  }finally{await h.dispose();}
 });
