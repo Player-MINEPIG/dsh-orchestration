@@ -940,6 +940,12 @@ async function overviewAction(action,id,move){
      if(key!==surfaceKey())return;
      if(action==='apply')closeOverlay();
      if(move?.delta)listPages.set(key,page+move.delta);
+   }catch(error){
+     if(data.kind!=='order'||error.code!=='CONFLICT')throw error;
+     if(key!==surfaceKey())return;
+     // Another client won. Reload its order immediately without replaying the move.
+     notify(error.message,'error');
+     move=null;
    }finally{state.orderSaving=false;table?.removeAttribute('aria-busy');}
  }
  readEpoch++;refreshing=false;clearTimeout(pollTimer);

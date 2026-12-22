@@ -220,7 +220,7 @@ export async function testPersonal(browser, { output } = {}) {
       await pay.locator(".ov-main").getAttribute("aria-expanded"),
       "true",
     );
-    const drag = async (source, target, ratio, cancel = false) => {
+    const drag = async (source, target, ratio, beforeDrop) => {
       const grip = source.locator(".ov-grip");
       await grip.scrollIntoViewIfNeeded();
       const a = await grip.boundingBox(),
@@ -229,16 +229,34 @@ export async function testPersonal(browser, { output } = {}) {
       await page.mouse.down();
       await page.mouse.move(b.x + 70, b.y + b.height * ratio, { steps: 8 });
       await frame.locator(".ov-ghost").waitFor();
-      if (cancel) await page.keyboard.press("Escape");
+      await beforeDrop?.();
       await page.mouse.up();
       await frame.locator(".ov-ghost").waitFor({ state: "detached" });
     };
     const initial = await order(),
       rev = () => steward.personalOverview({}).revision;
     const ordinary = frame.locator('[data-project="demo-0"]');
+    const beforeConflict = rev();
+    await drag(pay, other, 0.25, () =>
+      steward.personalWrite({
+        kind: "order",
+        project: "demo-2",
+        commandId: "unpin-from-another-client",
+        operation: "unpin",
+        revision: beforeConflict,
+      }),
+    );
+    await frame
+      .locator("#toast")
+      .filter({ hasText: "项目顺序已变化" })
+      .waitFor();
+    await other.locator('[data-action="overview-pin"]').waitFor();
+    assert.equal(rev(), beforeConflict + 1);
+    await other.locator('[data-action="overview-pin"]').click();
+    await other.locator('[data-action="overview-unpin"]').waitFor();
     const beforeDrag = rev();
     await drag(pay, ordinary, 0.8);
-    await drag(pay, other, 0.2, true);
+    await drag(pay, other, 0.2, () => page.keyboard.press("Escape"));
     assert.equal(rev(), beforeDrag);
     assert.deepEqual(await order(), initial);
     await drag(pay, other, 0.25);
