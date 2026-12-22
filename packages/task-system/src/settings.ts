@@ -1,4 +1,4 @@
-import {personalCapture,personalInbox} from "./personal.js";
+import {personalCapture,personalInbox,personalRead,personalWrite} from "./personal.js";
 import { remoteStewardProxy } from "./steward-remote.js";
 import { stewardCorrectionRead, stewardCorrect, stewardCorrectionHandoff } from "./steward-corrections.js";
 import { topicRelationInput } from "./steward-topic-relations.js";
@@ -374,7 +374,7 @@ export function hasTaskConfigOverride(patches: readonly unknown[]): boolean {
 }
 
 const projectInputs = {
-  personalInbox,personalCapture:personalCapture.omit({source:true}),
+  personalRead,personalWrite,personalInbox,personalCapture:personalCapture.omit({source:true}),
   ...demandReadInputs,
   stewardUpload, stewardUploadRead, stewardAttachmentRead, stewardValidateModel: stewardSelection, stewardModelCatalog: z.strictObject({}), stewardPermissionCatalog: z.strictObject({}), stewardValidatePermission: z.strictObject({preset:z.string().min(1).max(160)}),
   stewardSourceSession,
@@ -717,6 +717,8 @@ export class TaskPluginSettings extends TypertRemoteService {
       throw error;
     }
   }
+  async personalRead(input:unknown){return this.stewardOperation(()=>this.stewardService().personalRead(input));}
+  async personalWrite(input:unknown){return this.stewardOperation(()=>this.stewardService().personalWrite(input));}
   async personalInbox(input:unknown){return this.stewardOperation(()=>this.stewardService().personalInbox(input));}
   async personalCapture(input:unknown){return this.stewardOperation(()=>this.stewardService().personalCapture({...projectInputs.personalCapture.parse(input),source:"web"}));}
   async stewardUpload(input: unknown) { return this.stewardOperation(() => this.stewardService().upload(input)); }

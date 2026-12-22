@@ -126,7 +126,7 @@ test('a real LOADING Loader can reserve a bound chat but cannot authorize centra
 test('note retries across owner IM and Web use central receipts without dispatch',async()=>{
  const {DatabaseSync}=await import('node:sqlite');
  const {PersonalLedger}=await import('../dist/personal.js');
- const db=new DatabaseSync(':memory:'),ledger=new PersonalLedger({managementDatabase:()=>db});
+ const db=new DatabaseSync(':memory:'),ledger=new PersonalLedger({managementDatabase:()=>db,assertManagementWritable(){}});
  const text=' 记一下，培训前准备表格练习 ',f=fixture({text});
  const port={call:async(method,[input])=>{assert.equal(method,'personalCapture');return ledger.capture(input);}};
  for(let i=0;i<2;i++)await routeStewardIm(f.event,()=>assert.fail(),[binding],port);

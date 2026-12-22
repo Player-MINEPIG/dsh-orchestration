@@ -338,8 +338,37 @@ function scheduleRunDetail(id){const r=(state.records.runs||[]).find(r=>runKey(r
 
 function updatePlanDraft(ev){const key=ev.target.dataset?.plan,o=state.overlay;if(!key||o?.type!=='create-schedule'||o.pending)return;o.draft[key]=ev.target.value;if(['nodeId','modelKey','reasoningEffort','workspaceId'].includes(key))syncPlanRoute(o);if(['nodeId','modelKey','reasoningEffort','workspaceId','mode','projectId','executionKind','workflowId'].includes(key))renderOverlay();}
 
+function personalButton(action,id,label,style='outline'){
+ return btn(action,label,style,'data-id="'+esc(id)+'"');
+}
 function personalDialog(o){
- const rows=(o.page?.items||[]).map(item=>`<div class="archive-row"><small>${item.source==='web'?'Web':'飞书'} · ${esc(new Date(item.received).toLocaleString())} · ${esc(item.id)}</small><p class="record-body">${esc(item.original)}</p></div>`).join('');
+ if(o.mode==='file'){
+   const choices=(rows,selected)=>rows.map(row=>`<option value="${esc(row.id)}" ${row.id===selected?'selected':''}>${esc(row.title)}</option>`).join('');
+   return dialog('转为本人待办','仅由你处理，不启动 Agent。',`
+   <label class="form-field">事项<input id="todo-title" value="${esc(o.title)}" maxlength="240"></label>
+   <label class="form-field">项目<select id="todo-project"><option value="">暂不归属</option>${choices(o.projects,o.project)}</select></label>
+   ${o.project?`<label class="form-field">业务分支<select id="todo-branch"><option value="">不分组</option>${choices(o.branches,o.branch)}</select></label>
+   <label class="form-field">或新建分支<input id="todo-new" maxlength="100" value="${esc(o.newBranch)}"></label>`:''}
+   <label class="form-field">本人动作<select id="todo-action">${['执行','决策','授权','验收','解阻'].map(a=>'<option '+(o.action===a?'selected':'')+'>'+a+'</option>').join('')}</select></label>
+   <label class="form-field">目标日<input type="date" id="todo-due" value="${esc(o.due)}"></label>`,
+   btn('personal-open','返回收件箱')+btn('personal-file-save','加入等我处理','fill',o.pending?'disabled':''));
+ }
+ if(o.mode==='board'){
+   const rows=o.todos.items.map(t=>`<div class="archive-row">
+     <small>${esc([t.projectTitle,t.branchTitle].filter(Boolean).join(' / ')||'未归属项目')} · ${esc(t.action)} · ${t.completed?'完成于 '+esc(new Date(t.completed).toLocaleString()):esc(t.due||'无目标日')}</small>
+     <div class="spread wrap"><strong>${esc(t.title)}</strong>${t.project?personalButton('project',t.project,'进入项目'):''}${personalButton('personal-complete',t.id,t.completed?'重开':'完成','fill')}</div>
+     <details><summary>查看原文</summary><small>${esc(t.source)} · ${esc(t.id)}</small><p class="record-body">${esc(t.original)}</p></details></div>`).join('');
+   const agents=(o.agents?.items||[]).map(t=>{
+     const action=t.reviewStatus==='pending_user'?'验收':t.confirmationPending?'授权':t.checkin.responsibility.at?'解阻':null;
+     if(!action||t.observationOnly||['done','cancelled','accepted','archived','handled'].includes(t.status))return '';
+     return `<div class="archive-row"><small>${esc(t.projectTitle)} · ${action}</small><div class="spread wrap"><strong>${esc(t.title)}</strong>${personalButton('task',t.id,'查看并处理')}</div><p>${esc(t.checkin.responsibility.summary||t.stateLabel)}</p></div>`;
+   }).join('');
+   return dialog(o.done?'完成记录':'等我处理','本人待办与需要你介入的 Agent 任务',
+    '<div class="row wrap">'+btn('personal-board','等我处理')+btn('personal-history','完成记录')+btn('personal-open','个人收件箱')+'</div>'+
+    rows+pageControls('personal-page',o.todos)+agents+pageControls('personal-agents',o.agents)+(!rows&&!agents?'<p class="empty">本页暂无事项</p>':''));
+ }
+
+ const rows=(o.page?.items||[]).map(item=>`<div class="archive-row"><small>${item.source==='web'?'Web':'飞书'} · ${esc(new Date(item.received).toLocaleString())} · ${esc(item.id)}</small><p class="record-body">${esc(item.original)}</p>${personalButton('personal-file',item.id,'转为本人待办')}</div>`).join('');
  return dialog('个人收件箱','只保存原文，稍后归类。不会派发给 Agent。',`
  <label class="form-field">随手记<textarea id="personal-text" maxlength="6000" placeholder="记录一件事" ${o.pending?'disabled':''}>${esc(o.text)}</textarea></label>
  <div class="row wrap">${btn('personal-save',o.pending?'保存中…':'保存记录','fill',o.pending?'disabled':'')}${btn('personal-open','最新记录')}</div>
@@ -350,10 +379,55 @@ async function openPersonal(o,before){
  o.page=await api('personalInbox',before?{before}:{});
  if(state.overlay===o)renderOverlay();
 }
+async function personalOptions(project){
+ const rows=[];let offset=0;
+ do{const page=await api('personalRead',{kind:'options',project,offset});rows.push(...page.items);offset=page.next;}while(offset!=null);
+ return rows;
+}
+document.addEventListener('change',async event=>{
+ if(event.target.id!=='todo-project')return;
+ const o=state.overlay,project=event.target.value;
+ Object.assign(o,{title:document.querySelector('#todo-title').value,due:document.querySelector('#todo-due').value,action:document.querySelector('#todo-action').value,project,branches:[],branch:'',newBranch:''});
+ renderOverlay();
+ try{
+   const branches=project?await personalOptions(project):[];
+   if(state.overlay===o&&o.project===project){o.branches=branches;Object.assign(o,{title:document.querySelector('#todo-title').value,due:document.querySelector('#todo-due').value,action:document.querySelector('#todo-action').value,newBranch:document.querySelector('#todo-new')?.value||''});renderOverlay();}
+ }catch(error){notify(error.message);}
+});
+async function showPersonalBoard(o,done=false,page=0,agentPage=0){
+ const [todos,agents]=await Promise.all([api('personalRead',{kind:'todos',done,page}),done?null:api('taskPage',{...viewInput(),responsibility:'needs_user',presentation:'all',page:agentPage,pageSize:10})]);
+ if(state.overlay!==o)return;
+ Object.assign(o,{mode:'board',todos,agents,done});
+ renderOverlay();
+}
 async function personalAction(a,id){
  if(isReadOnly())return;
  const o=state.overlay?.type==='personal'?state.overlay:(state.overlay={type:'personal',text:''});
  if(o.pending)return;
+ if(a==='personal-board'||a==='personal-history')return showPersonalBoard(o,a==='personal-history');
+ if(a==='personal-page'||a==='personal-agents'){
+   const delta=JSON.parse(id).delta;
+   return showPersonalBoard(o,o.done,o.todos.page+(a==='personal-page'?delta:0),(o.agents?.page||0)+(a==='personal-agents'?delta:0));
+ }
+ if(a==='personal-file'){
+   const item=o.page.items.find(row=>row.id===id),projects=await personalOptions();
+   if(state.overlay!==o)return;
+   Object.assign(o,{mode:'file',id,projects,title:item.original.trim().replace(/^(?:帮我记一下|记一下|记一条|\/note)[，,：:\s]*/u,'').slice(0,240),project:'',action:'执行',due:'',newBranch:''});
+   renderOverlay();return;
+ }
+ if(a==='personal-file-save'||a==='personal-complete'){
+   const t=o.todos?.items.find(row=>row.id===id),field=name=>document.querySelector('#todo-'+name)?.value?.trim()||null;
+   const data=a==='personal-complete'?{kind:'complete',id,revision:t.revision,done:!t.completed}:
+     {kind:'file',id:o.id,title:field('title'),project:field('project'),branch:field('branch'),newBranch:field('new')||undefined,due:field('due'),action:field('action')};
+   if(data.kind==='file'&&!data.title)return notify('请填写事项');
+   if(o.lastWrite!==JSON.stringify(data)){o.lastWrite=JSON.stringify(data);o.commandId=requestId();}
+   o.pending=true;
+   try{await api('personalWrite',{...data,commandId:o.commandId});}finally{o.pending=false;}
+   if(state.overlay===o)await showPersonalBoard(o,false);
+   if(await refresh())render();
+   return;
+ }
+ o.mode='inbox';
  o.text=document.querySelector('#personal-text')?.value??o.text;
  if(a==='personal-save'){
    if(!o.text.trim())return notify('请输入原文');
@@ -367,7 +441,7 @@ async function personalAction(a,id){
  }
  await openPersonal(o,a==='personal-older'?o.page.next:undefined);
 }
-function renderProjects(){const ps=state.projectRows||[];return topbar('项目中心','项目工作区与统筹会话',btn('personal-open','个人收件箱')+btn('create','新建项目','fill'))+`<section class="page"><div class="page-inner"><div class="intro"><h1>继续你的项目</h1><p>目标、任务和资料留在项目里，会话可以随着工作阶段更换。</p></div><div class="project-tools"><input class="search" id="project-search" placeholder="搜索项目" aria-label="搜索项目" value="${esc(state.search)}"></div><div class="project-grid">${ps.map(p=>projectCard(p)).join('')||'<p class="empty">暂无项目，点击新建项目选择父目录与统筹模型。</p>'}</div>${pageControls('list-page',state.listResult)}<section class="panel" style="margin-top:24px"><div class="spread"><div><h2>临时任务</h2><p>没有项目归属的任务，各自保留独立工作区与规划对话。</p><small>${state.records.temporaryTaskCount??'待进入查看'} 项任务</small></div>${btn('temporary-tasks','进入临时任务区','outline')}</div></section><section class="panel" style="margin-top:18px"><div class="spread wrap"><div><h2>定时计划</h2><p>按固定间隔或每天触发，归属指定项目，每次保留独立执行历史。</p><small>${state.records.scheduleCount??'待进入查看'} 项计划</small></div>${btn('schedules','进入定时计划','outline')}</div></section></div></section>`;}
+function renderProjects(){const ps=state.projectRows||[];return topbar('项目中心','项目工作区与统筹会话',btn('personal-board','等我处理')+btn('personal-open','个人收件箱')+btn('create','新建项目','fill'))+`<section class="page"><div class="page-inner"><div class="intro"><h1>继续你的项目</h1><p>目标、任务和资料留在项目里，会话可以随着工作阶段更换。</p></div><div class="project-tools"><input class="search" id="project-search" placeholder="搜索项目" aria-label="搜索项目" value="${esc(state.search)}"></div><div class="project-grid">${ps.map(p=>projectCard(p)).join('')||'<p class="empty">暂无项目，点击新建项目选择父目录与统筹模型。</p>'}</div>${pageControls('list-page',state.listResult)}<section class="panel" style="margin-top:24px"><div class="spread"><div><h2>临时任务</h2><p>没有项目归属的任务，各自保留独立工作区与规划对话。</p><small>${state.records.temporaryTaskCount??'待进入查看'} 项任务</small></div>${btn('temporary-tasks','进入临时任务区','outline')}</div></section><section class="panel" style="margin-top:18px"><div class="spread wrap"><div><h2>定时计划</h2><p>按固定间隔或每天触发，归属指定项目，每次保留独立执行历史。</p><small>${state.records.scheduleCount??'待进入查看'} 项计划</small></div>${btn('schedules','进入定时计划','outline')}</div></section></div></section>`;}
 const REPLY_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 4-6 6 6 6M3 10h10a8 8 0 0 1 8 8v2"/></svg>';
 function recipient(){return (state.executorTargets||[]).find(t=>t.sessionId===state.recipientSession);}
 function renderMessages(p){return p.messages.map((m,i)=>{const direct=m.executor,caption=direct?`<div class="message-destination" title="${esc(m.sessionId||'')}">${REPLY_ICON}<span>${m.role==='user'?'发给':'回复来自'}执行端 · ${esc(direct)}</span></div>`:'',status=direct&&m.role==='user'?`<div class="direct-status">${esc(({queued:'等待执行端接收／回复',completed:'已回复',failed:'未能发送',uncertain:'回复未确认，请查看原会话'})[m.state]||'')}</div>`:'';return m.role==='user'?`<div class="message user" data-message-id="${esc(m.id||String(i))}">${caption}${esc(m.text)}${status}</div>`:`<div class="message" data-message-id="${esc(m.id||String(i))}">${caption||`<div class="assistant-label">${MARK}<span>${p.taskId?'临时任务规划':'项目统筹'} · 调度端</span></div>`}<p>${esc(m.text)}</p>${m.task&&task(m.task)?taskInline(task(m.task)):''}</div>`;}).join('')}

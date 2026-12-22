@@ -879,3 +879,31 @@ test("read-only snapshot is available before any management schema has been init
     f.close();
   }
 });
+
+test("personal filing is atomic, retains the source and never starts a run",async()=>{
+ const {PersonalLedger}=await import("../dist/personal.js");
+ const f=fixture();
+ try{
+  project(f);project(f,"other");
+  const l=new PersonalLedger(f.l),id=l.capture({commandId:"capture",source:"web",text:"记一下，确认重复扫码判定规则"}).id;
+  const file={kind:"file",commandId:"file",id,title:"确认重复扫码判定规则",project:"p",branch:null,newBranch:"扫码计件",due:"2026-10-05",action:"决策"};
+  assert.throws(()=>l.write({...file,due:"2026-02-30"}));
+  assert.deepEqual(l.write(file),l.write(file));
+  assert.equal(l.inbox({}).items.length,0);
+  const todos=done=>l.read({kind:"todos",done,page:0}).items;
+  const row=todos(false)[0];
+  assert.equal(row.branchTitle,"扫码计件");
+  assert.equal(row.original,"记一下，确认重复扫码判定规则");
+  assert.equal(row.id,id);
+  const other=l.capture({commandId:"another",source:"web",text:"another"}).id;
+  assert.throws(()=>l.write({...file,id:other,commandId:"cross",project:"other",branch:row.branch,newBranch:undefined}));
+  const complete={kind:"complete",id,revision:1,done:true,commandId:"complete"};
+  l.write(complete);f.advance();l.write(complete);
+  assert.equal(todos(false).length,0);
+  assert.equal(todos(true)[0].completed,"2026-10-04T18:00:00.000Z");
+  l.write({...complete,commandId:"reopen",done:false,revision:2});
+  assert.equal(todos(false)[0].completed,null);
+  assert.equal(f.l.snapshot().tasks.length,0);
+  assert.equal(f.l.snapshot().runs.length,0);
+ }finally{f.close();}
+});
