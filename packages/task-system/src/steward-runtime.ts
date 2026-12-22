@@ -110,6 +110,8 @@ export class StewardRuntime {
   private requestDiagnostic: string | null = null;
   private closed = false;
   private readonly personal: PersonalLedger;
+  personalRead(input:unknown){return this.personal.read(input);}
+  personalWrite(input:unknown){return this.personal.write(input);}
   personalCapture(input:unknown){return this.personal.capture(input);}
   personalInbox(input:unknown){return this.personal.inbox(input);}
   constructor(private readonly task: TaskSystemService, ctx: Context) {
