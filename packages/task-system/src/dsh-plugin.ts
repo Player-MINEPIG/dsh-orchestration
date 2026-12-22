@@ -908,6 +908,11 @@ export class NativeExecutionProvider {
         moduleDirectory,
         ...this.owner.config.protectedPaths.map((path) => resolve(path)),
       ]);
+      const deviceFile=this.ctx.get("remoteExecution")?.protectedDeviceFile?.();
+      if(deviceFile){
+        protectedPaths.add(deviceFile);
+        protectedPaths.add(dirname(deviceFile));
+      }
       const databases = new Set([database, `${database}.results.sqlite`]);
       try {
         for (const path of [...databases]) {

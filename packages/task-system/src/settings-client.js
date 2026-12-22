@@ -46,9 +46,16 @@ window.__ModuleLoader__.load({
         "Executor is off; connection detection does not enable heartbeats or receive tasks.",
       connectionCheckFailed: "Connection check failed",
       connectionError_ECONNREFUSED: "The port refused the connection; check the task-protocol port and listener.",
-      connectionError_EHOSTUNREACH: "The scheduler cannot be reached; check the private network.",
-      connectionError_ENETUNREACH: "The private network is unavailable.",
+      connectionError_EHOSTUNREACH: "The scheduler cannot be reached; check the node network.",
+      connectionError_ENETUNREACH: "The network is unavailable.",
       connectionError_EADDRNOTAVAIL: "The configured local source address is unavailable.",
+      connectionError_ACCESS_DENIED:"Check the device token and Cloudflare Service Auth policy.",
+      connectionError_EXISTING_ACCESS_CREDENTIALS_REQUIRED:"Cloudflare credentials are unavailable.",
+      connectionError_WRONG_AUDIENCE:"Check the coordinator audience.",
+      connectionError_UNKNOWN_KEY:"The signing key has not been approved.",
+      connectionError_BAD_SIGNATURE:"Check the node signing key.",
+      connectionError_ACCESS_ORIGIN_DENIED:"Credentials are bound to a different endpoint.",
+      connectionError_REGISTERED_NODE_REQUIRED:"Register this device on the coordinator.",
       connectionError_OPERATION_DENIED: "The scheduler rejected this identity-query permission.",
       connectionError_NOT_FOUND: "The service is reachable, but this task-protocol path was not found.",
       connectionError_CONNECTION_FAILED: "The response could not be verified as the scheduler task protocol.",
@@ -122,7 +129,7 @@ window.__ModuleLoader__.load({
       startupRestartHint:
         "Startup edits use a separate save. Saving restarts the affected plugin; it does not restart DSH. Identity, credentials and remote permissions stay under their existing owners.",
       startupUnconfigured:
-        "No scheduler connection is configured. This form can create a connection only with an existing trusted-network authentication mode and fixed internal node identity. Other authentication setup uses the official secure configuration flow; no keys or permissions are created here.",
+        "Configure a node endpoint using the selected authentication method. Device approval is separate from DSH sign-in.",
       startupEndpointHint:
         "Saving generates the connection address from the fields above.",
       startupMigration: "Save and restart: enable Task session protocol",
@@ -268,18 +275,25 @@ window.__ModuleLoader__.load({
     const zh = {
       connectionCheck: "检验连接",
       connectionChecking: "正在检验…",
-      connectionCheckOk: "已连通调度端任务协议，并确认此节点获准连接。",
+      connectionCheckOk: "身份已确认，读取和执行权限请分别查看诊断。",
       connectionCheckPaused: "执行端仍关闭；检验连接不会开启心跳或接单。",
       connectionCheckFailed: "连接检验失败",
       connectionError_ECONNREFUSED: "端口拒绝连接，请核对任务协议端口和监听服务。",
-      connectionError_EHOSTUNREACH: "无法到达调度端，请检查私有网络连接。",
-      connectionError_ENETUNREACH: "私有网络当前不可用。",
+      connectionError_EHOSTUNREACH: "无法到达调度端，请检查网络和节点地址。",
+      connectionError_ENETUNREACH: "网络当前不可用。",
       connectionError_EADDRNOTAVAIL: "配置的本机来源地址当前不可用，请核对协作连接。",
+      connectionError_ACCESS_DENIED:"Cloudflare 入口拒绝访问，请核对本机专用令牌和节点应用的 Service Auth。",
+      connectionError_EXISTING_ACCESS_CREDENTIALS_REQUIRED:"本机未加载 Cloudflare 服务凭据。",
+      connectionError_WRONG_AUDIENCE:"签名受众不匹配，请核对中央设备卡中的 audience。",
+      connectionError_UNKNOWN_KEY:"中央端未授权此签名密钥，请核对申请指纹和审批状态。",
+      connectionError_BAD_SIGNATURE:"节点签名不匹配，请核对公钥指纹。",
+      connectionError_ACCESS_ORIGIN_DENIED:"服务凭据绑定的节点地址与当前地址不符。",
+      connectionError_REGISTERED_NODE_REQUIRED:"请在中央端完成此节点登记。",
       connectionError_OPERATION_DENIED: "调度端未允许此节点查询执行端身份。",
       connectionError_NOT_FOUND: "服务可达，但未找到任务协议接口路径。",
       connectionError_CONNECTION_FAILED: "未能把返回内容验证为调度端任务协议。",
       connectionPortHint:
-        "地址、端口和路径应对应调度端任务服务；检验使用当前草稿，无需先保存。",
+        "请填写节点任务接口。运行中仅检验已保存地址，检验不会创建任务。",
       connectionError_NETWORK_TARGET_DENIED: "地址或端口与精确连接绑定不一致。",
       connectionError_REMOTE_REJECTED:
         "服务已响应，但未接受任务协议；请检查端口和接口路径。",
@@ -316,7 +330,7 @@ window.__ModuleLoader__.load({
       schedulerConnection: "调度端连接",
       executorConnections: "执行端连接信息",
       executorSetupStatus:
-        "执行端注册与权限沿用已有 task-system 插件配置；安排远程执行前请在“插件”中确认。",
+        "请在协作连接中展开设备，核对授权及工作区。",
       connectionSetupStatus:
         "连接尚未就绪。请向调度端获取连接信息（audience、认证／权限及目标绑定），再在下方协作连接中补齐。",
       connectionUnconfirmed: "连接已配置；此处尚未确认调度端身份与权限。",
@@ -339,9 +353,9 @@ window.__ModuleLoader__.load({
       startupUnavailable: "此 profile 没有可编辑的任务服务条目。",
       startupReadonly: "当前宿主不允许通过此连接编辑启动配置。",
       startupRestartHint:
-        "全部草稿由下方常驻按钮统一保存。容量、工作区、决策开关和执行限制即时生效；角色、连接及协议变更需要重建受影响的插件。身份、凭据和授权仍由原配置管理。",
+        "全部草稿由下方常驻按钮统一保存。容量、工作区、决策开关和执行限制即时生效；角色、连接及协议变更需要重建受影响的插件。配对申请和审批单独生效。",
       startupUnconfigured:
-        "尚未配置调度端连接。此表单仅可在已有 trusted-network 认证模式和固定内部节点身份的配置上建立连接；其他认证配置请使用官方安全配置流程。此页不创建密钥或授予权限。",
+        "请按当前认证方式配置中央节点地址。配对审批与 DSH 登录相互独立。",
       startupEndpointHint:
         "保存时会根据以上字段生成连接地址。",
       startupMigration: "保存并重启：启用 Task 会话协议",
@@ -351,7 +365,7 @@ window.__ModuleLoader__.load({
       executorEnabled: "启用执行端",
       remoteEnabled: "启用调度连接服务",
       executorEnabledHint: "开关修改先进入草稿，点击下方常驻保存按钮后应用。开启后自动发送心跳并接收任务；关闭后停止接单。此变更需要重建远程服务，活动或未确认工作会阻止保存。",
-      remoteEnabledHint: "开关会立即保存并重启远程服务。仅有调度端身份时不会接收执行任务。",
+      remoteEnabledHint: "保存后重启远程服务。只有启用执行并获得对应授权的节点才可领取任务。",
       heartbeat_disabled: "自动心跳未开启。启用执行端可恢复心跳和接单。",
       heartbeat_waiting: "执行端已启用，等待调度端确认心跳。可刷新查看最新状态。",
       heartbeat_acknowledged: "最近一次心跳已获调度端确认；在线状态以心跳有效期为准。",
@@ -397,13 +411,13 @@ window.__ModuleLoader__.load({
         "检测到 Home 级配置文件。如其中覆写 task-system.config，其优先级高于 profile，宿主会拒绝保存。下方 profile 路径是正常保存位置。",
       deployment: "当前部署 · 只读",
       startupHint:
-        "以下显示实际启动配置。角色、工作区和已有连接由下方常驻按钮统一保存；节点身份、数据库路径、工具授权和凭据仍为只读。",
+        "此处只读展示实际运行配置。请在本机与工作区、协作连接中编辑。",
       nodeId: "内部节点 ID",
       schedulerId: "调度端 ID",
       executorId: "调度端登记号",
       identityTitle: "调度端绑定的执行端身份 · 只读",
       identityHint:
-        "调度端为已授权的执行端分配固定 ID。连接到不同调度端使用各自的身份；此页不编辑 ID，也不授予访问权限。",
+        "调度端为已授权的执行端分配固定 ID。连接到不同调度端使用各自的身份；此项查询不修改授权。",
       identityNone: "尚无调度端确认的执行端身份。",
       rolePlanner: "调度端",
       roleExecutor: "执行端",
@@ -1431,8 +1445,9 @@ window.__ModuleLoader__.load({
           parse(value) {
             if (
               !value ||
-              Object.keys(value).sort().join() !==
+              Object.keys(value).filter(key=>key!=="diagnostics").sort().join() !==
                 "checkedAt,code,connected,endpoint,identity,paused" ||
+              (value.diagnostics!==undefined && (!Array.isArray(value.diagnostics)||!value.diagnostics.every(item=>typeof item==="string"))) ||
               typeof value.connected !== "boolean" ||
               typeof value.paused !== "boolean" ||
               typeof value.checkedAt !== "string" ||
@@ -1518,7 +1533,7 @@ window.__ModuleLoader__.load({
         h("div",{className:"task-connection-grid","data-outbound-address-fields":true},
           input("connectionAddress","调度端地址 / IP"),input("connectionPort","调度端任务协议端口",true),
           input("connectionPath","任务协议路径"),input("audience","调度端受众标识（audience）"),
-          !trusted || fields.connectionProtocol !== "http" ? h("label",{className:"task-connection-field"},h("span",null,"连接协议"),h("select",{id:`${idPrefix}-connectionProtocol`,style:controlStyle,value:fields.connectionProtocol,disabled,onChange:event=>edit("connectionProtocol",event.target.value)},h("option",{value:"https"},"HTTPS"),h("option",{value:"http"},trusted?"HTTP（可信网络）":"HTTP（仅已允许的回环连接）"))) : null),
+          fields.connectionProtocol === "http" && !trusted ? h("label",{className:"task-connection-field"},h("span",null,"连接协议"),h("select",{id:`${idPrefix}-connectionProtocol`,style:controlStyle,value:fields.connectionProtocol,disabled,onChange:event=>edit("connectionProtocol",event.target.value)},h("option",{value:"https"},"HTTPS"),h("option",{value:"http"},trusted?"HTTP（可信网络）":"HTTP（仅已允许的回环连接）"))) : null),
         trusted ? h("div",{"data-outbound-local-address":true},input("targetLocalAddress","本机外连来源地址")) : null,
         mismatch ? h("div",{role:"note","data-outbound-mismatch":true},h("p",{style:hintStyle},`现有协议地址与目标绑定不一致。以上字段来自协议地址；原目标为 ${originalTarget?.address}:${originalTarget?.port}。原配置保持不变，编辑这组连接或点击同步后，保存会按以上地址统一绑定。`),h(Button,{variant:"outline",disabled,onClick:onSynchronize},"按当前地址同步")) : null);
     }
@@ -1856,7 +1871,7 @@ h(
                     t(`heartbeat_${row.heartbeat?.state ?? "waiting"}`),
                     row.heartbeat?.acknowledgedAt ? ` · ${new Date(row.heartbeat.acknowledgedAt).toLocaleString()}` : "")
                 : null,
-              h(OutboundConnectionFields,{fields:draft,edit,disabled,trusted:connectionAuthMode ? connectionAuthMode==="trusted-network" : !!row.values.trustedNetworkTarget || row.values.endpoint===null,idPrefix:"task-startup-remote",mismatch:!draft.connectionTouched && outboundMismatch(row.values.endpoint,row.values.trustedNetworkTarget),originalTarget:row.values.trustedNetworkTarget,onSynchronize:()=>edit("connectionTouched",true)}),
+              h(OutboundConnectionFields,{fields:draft,edit,disabled:disabled||connectionAuthMode==="managed",trusted:connectionAuthMode ? connectionAuthMode==="trusted-network" : !!row.values.trustedNetworkTarget || row.values.endpoint===null,idPrefix:"task-startup-remote",mismatch:!draft.connectionTouched && outboundMismatch(row.values.endpoint,row.values.trustedNetworkTarget),originalTarget:row.values.trustedNetworkTarget,onSynchronize:()=>edit("connectionTouched",true)}),
               h("div",{className:"task-connection-grid"},...["pollIntervalMs","concurrency"].map(key=>field(key))),
               row.values.endpoint === null
                 ? h(
@@ -1937,6 +1952,7 @@ h(
                     : "connectionCheck",
                 ),
               ),
+              connection.value?.diagnostics && h("ul",{"aria-label":"连接诊断"},...connection.value.diagnostics.map(line=>h("li",{key:line,className:/缺少|失败|未确认/.test(line)?"device-warning":undefined},line))),
               connection.value
                 ? h(
                     "p",
@@ -2238,23 +2254,144 @@ h(
         h(Button,{variant:"outline",disabled:saving || state.loading,onClick:()=>load(true)},"刷新模型目录"),
         !saveCoordinator?h(Button,{variant:"outline",disabled:!writable || !active || saving || state.loading || !dirty || !valid,onClick:saveDefault},saving?"保存中…":"保存节点默认模型"):null);
     }
-    function ConnectionSettings({read,save,onSaved,saveCoordinator,role,onCreatedDraft,savedPaused,onAuthMode,nodeModelApi}) {
+    function PairingPanel({current,planner,manageDevice,disabled,reload}) {
+      const [result,setResult]=React.useState({});
+      const [busy,setBusy]=React.useState(false);
+      const [now,setNow]=React.useState(Date.now);
+      const pending=current.pending;
+      const expires=pending?.expiresAt ?? result.expiresAt;
+      React.useEffect(()=>{
+        if (!expires) return;
+        const timer=setTimeout(()=>setNow(Date.now()),Math.max(0,expires-Date.now()+10));
+        return ()=>clearTimeout(timer);
+      },[expires]);
+      const run=async request=>{
+        setBusy(true);
+        try {
+          const response=await saveWithConnectionConfirmation(manageDevice,{expected:current.revision,request});
+          setResult({...response,message:response.approved?"已批准，仅授予身份核对与读取。请在新设备检验连接。":response.rejected?"申请已拒绝。":response.fingerprint?"已提交。请核对两端指纹，批准后在中央服务卡检验连接。":""});
+        }catch(error){
+          const reason=saveErrorCode(error);
+          setResult({error:({
+            INVALID_PAIRING_CODE:"配对码已失效或已使用。请检查中央端待审批列表，或重新生成。",
+            PAIRING_PENDING:"请先处理待审批申请。",
+            PAIRING_EXPIRED:"申请已过期，请重新配对。",
+            NODE_ID_COLLISION:"节点 ID 或密钥已登记，不能覆盖原设备。请核对本机身份。",
+            STARTUP_ROLE_CONFLICT:"请先保存本机角色并核对认证方式。",
+            ACCESS_DENIED:"Cloudflare 拒绝了服务身份。请检查专用令牌与节点应用策略。",
+            WRONG_AUDIENCE:"请核对中央服务 audience。",
+            STARTUP_CONFLICT:"连接配置已变化，请刷新后核对。",
+            PAIRING_DISABLED:"请先启用并保存签名监听。",
+            SETTINGS_SAVE_CANCELLED:"已取消。"
+          })[reason] ?? "请检查节点地址、网络和设备凭据后重试（"+reason+"）。"});
+        }finally{try{await reload();}finally{setBusy(false);}}
+      };
+      const blocked=disabled||busy;
+      const formField=(name,title,secret=false)=>h("label",{key:name,className:"task-connection-field"},title,h("input",{name,required:true,type:secret?"password":"text",autoComplete:secret?"new-password":"off",spellCheck:false,disabled:blocked,style:controlStyle}));
+      const action=(title,request)=>h(Button,{variant:"outline",disabled:blocked,onClick:()=>run(request)},title);
+      const managed=current.managedFingerprint;
+      return h("div",{className:"device-pairing"},
+        planner ? h(React.Fragment,null,
+          h("div",{className:"device-actions"},action("添加设备连接",{action:"issue"}),h(Button,{variant:"outline",disabled:blocked,onClick:reload},"刷新申请")),
+          !pending && result.code && h("div",{role:"status"},now>=expires?"配对码已过期，请重新生成。":h(React.Fragment,null,
+            h("p",null,"请私下交给新设备，5 分钟内仅限一次。生成新码会使旧码失效。"),
+            h("code",null,result.code),h("p",null,current.signedEndpoint||"使用已配置的 HTTPS 节点入口"," · audience ",current.values.serviceAudience),
+            h("p",null,"管理员需在 Cloudflare 为该设备单独签发 Service Token，并将它加入节点应用的 Service Auth 策略。请勿共用凭据或放宽策略。申请后点刷新。"))),
+          pending && h("details",{className:"task-connection-peer",open:true},h("summary",null,pending.nodeId," · 待审批"),
+            h("p",null,"请在新设备核对节点 ID 和完整公钥指纹。确认后仅授予身份核对和读取项目与任务。"),
+            h("code",null,pending.fingerprint),
+            now>=expires?h("p",null,"已过期，请刷新并生成新码。"):h("div",{className:"device-actions"},
+              action("已核对指纹，批准接入",{action:"approve",fingerprint:pending.fingerprint}),
+              action("拒绝申请",{action:"reject",fingerprint:pending.fingerprint}))))
+        : h("details",{className:"task-connection-peer"},
+           h("summary",null,managed?"本机签名身份 · 核对指纹":"使用配对码连接中央服务"),
+           h("p",null,"本机 ID · ",current.values.nodeId),
+           managed && h("code",null,managed),
+           h("p",null,"本机生成 Ed25519 密钥。请联系管理员为此设备创建专用 Cloudflare Service Token，并在节点应用的 Service Auth 中单独允许。DSH 登录码不能用于节点配对。"),
+           h("p",null,"仅在本机或 HTTPS 下操作。核对节点域名，勿填网页登录地址。提交后凭据只保存在该设备，连接保持暂停。"),
+           !window.isSecureContext ? h("p",{role:"alert"},"请在本机 localhost 或 HTTPS 页面录入凭据。") : (!managed||current.paused) && h("form",{onSubmit:event=>{
+             event.preventDefault();
+             const form=event.currentTarget;
+             const fields=Object.fromEntries(new FormData(form));
+             if(fields.endpoint){
+               let url;
+               try{url=new URL(fields.endpoint);}catch{}
+               if(url?.protocol!=="https:"||url.username||url.password||url.search||url.hash){setResult({error:"请使用不带凭据和查询参数的 HTTPS 节点地址。"});return;}
+               if(url.pathname==="/")url.pathname="/dsh-task/v1/commands";
+               if(!window.confirm("请核对管理员提供的节点地址。仅向 "+url.href+" 发送本机服务凭据和配对申请。"))return;
+               fields.endpoint=url.href;
+             }
+             if(!/^[a-f0-9]{32}$/.test(fields.code)){setResult({error:"请填写完整的 32 位设备配对码。"});return;}
+             for(const field of form.querySelectorAll('input[type=password]'))field.value="";
+             run({...fields,action:managed?"retry":"apply"});
+           }},
+             h("div",{className:"task-connection-grid"},!managed && formField("endpoint","中央节点 HTTPS 地址"),!managed && formField("audience","中央服务 audience"),
+               !managed && formField("clientId","Client ID",true),!managed && formField("clientSecret","Client Secret",true),formField("code","一次性设备配对码",true)),
+             h("button",{type:"submit",disabled:blocked},managed?"使用新码重试":"保存并申请接入"))),
+        busy && h("p",{role:"status"},"正在核对…"), result.error && h("p",{role:"alert"},result.error),result.message && h("p",{role:"status"},result.message));
+    }
+    function DeviceCard({row,index,current,evidence,edit,disabled,remove,save,dirty,children}){
+      const signed=current.values.authMode==="ed25519",enabled=row.executionEnabled;
+      const [opened,setOpened]=React.useState(false);
+      const groups=current.groups??{};
+      const legacy=!signed && !row.operations;
+      const available=Object.values(groups).flat();
+      const operations=new Set(row.operations??(enabled?available:["executorIdentity","demandRead","projectSnapshot","projectCollaborate","sessionMessages","sessionMessageReply","receipt"]));
+      const read=operations.has("demandRead")||operations.has("projectSnapshot");
+      const state=({online:"在线",stale:"心跳过期",waiting:"待心跳",disabled:"已停用",unregistered:"未登记",unavailable:"执行未就绪",unknown:"待确认",unpaired:"待握手"})[evidence?.state]??"待确认";
+      const input=(key,label,list=false)=>h("label",{className:"task-connection-field"},label,h("input",{style:controlStyle,disabled,value:list?(row[key]??[]).join(","):row[key],onChange:e=>edit(key,list&&!e.target.value?[]:list?e.target.value.split(/[,，]/).map(s=>s.trim()):e.target.value)}));
+      const toggle=(list,on)=>{
+        const next=new Set(operations);
+        for(const op of list)on?next.add(op):next.delete(op);
+        edit("operations",[...next]);
+      };
+      const allows=op=>signed||enabled||["executorIdentity","projectCollaborate","projectSnapshot","demandRead","sessionMessages","sessionMessageReply","receipt"].includes(op);
+      return h("details",{className:"task-connection-peer",onToggle:event=>{if(event.currentTarget.open)setOpened(true);},ref:node=>{if(node&&!opened&&!row.address)node.open=true;}},
+        h("summary",null,h("strong",null,row.nickname||row.nodeId||"新设备")," · ",!operations.has("heartbeat") && evidence?.registered?"已登记":state,
+          !read && h("span",{className:"device-warning"}," · 缺少读取权限"),dirty?" · 未保存":""),
+        h("p",null,"节点 ID · ",row.nodeId||"首次合法握手后绑定"),
+        signed && h("p",null,"密钥 ID · ",row.address,h("br"),"指纹 · ",h("code",null,row.fingerprint)),
+        h("div",{className:"task-connection-grid"},input("nickname","设备昵称"),!signed && input("address","执行端来源地址")),
+        !signed && h("label",{className:"task-switch-row"},"允许此设备领取执行任务",h(Switch,{label:"允许此设备领取执行任务",checked:!!enabled,disabled,onChange:v=>edit("executionEnabled",v)})),
+        legacy && h("p",null,"旧版受信网络按执行开关授权。修改下列权限后改为逐项限制。"),
+        h("h4",null,"操作权限"),
+        h("p",{style:hintStyle},"项目协作通常还需要读取。领取执行需同时授权结果提交、回执及对应工作区。会话回传可独立启用。"),
+        operations.has("claim") && (!operations.has("submit")||!operations.has("receipt")) && h("p",{role:"alert"},"领取后还需提交结果与回执权限。"),
+        operations.has("steward") && !row.capabilities?.includes("steward:main") && h("p",{role:"alert"},"中央管家还需要 steward:main 能力。"),
+        !read && h("p",{role:"alert"},(row.nodeId||row.nickname)+" 缺少 demandRead，即使心跳正常也无法读取看板。"),
+        operations.has("projectSnapshot") && h("p",null,"旧版快照已包含 demandRead，完全撤销读取需同时关闭两项。"),
+        h("div",{className:"task-connection-grid device-grants"},...Object.entries(groups).filter(([,list])=>list.every(allows)).map(([name,list])=>{
+          const count=list.filter(op=>operations.has(op)).length;
+          const box=(label,ops,checked,partial=false)=>h("label",{key:label},h("input",{type:"checkbox",disabled,checked,ref:el=>{if(el)el.indeterminate=partial;},onChange:event=>toggle(ops,event.target.checked)})," ",label);
+          return h("div",{key:name},box(name,list,count===list.length,count>0&&count<list.length),
+            list.length>1?h("details",null,h("summary",null,count+" / "+list.length+" 项"),...list.map(op=>h("div",{key:op},box(op,[op],operations.has(op))))):h("div",{style:hintStyle},list[0]));
+        })),
+        h("div",{className:"task-connection-grid"},signed&&input("workspaces","允许的工作区 ID（逗号分隔）",true),input("capabilities","能力标识（逗号分隔）",true)),
+        h("p",{style:hintStyle},signed?"须同时在执行端授权目录。请从该设备的本机工作区复制 ID。":"工作区由此执行端本机授权；关闭执行开关后仅保留协作类操作。"),
+        opened && (!signed || operations.has("claim")) && children,
+        h("p",{role:"status"},(evidence?.sampledAt?"最近心跳 "+new Date(evidence.sampledAt).toLocaleString():"尚未收到心跳。只读设备可直接检验读取。")),
+        h("div",{className:"device-actions"},
+          h(Button,{variant:"outline",disabled:disabled||!dirty,onClick:save},"保存连接更改"),
+          h(Button,{variant:"outline",disabled,onClick:remove},"撤销授权")));
+    }
+    function ConnectionSettings({manageDevice,read,save,onSaved,saveCoordinator,role,onCreatedDraft,savedPaused,onAuthMode,nodeModelApi}) {
       const {state,replace,refresh}=useReadSnapshot(read);
-      const [draft,setDraft]=React.useState(null),[expected,setExpected]=React.useState(null),[status,setStatus]=React.useState({saving:false}),[checks,setChecks]=React.useState({});
+      const [draft,setDraft]=React.useState(null),[expected,setExpected]=React.useState(null),[status,setStatus]=React.useState({saving:false});
       const current=state.value,value=draft ?? current?.values;
       const paused=savedPaused ?? current?.paused;
-      React.useEffect(()=>{if(current)onAuthMode?.(current.values.authMode);},[current?.values.authMode]);
+      React.useEffect(()=>{if(current)onAuthMode?.(current.managedFingerprint?"managed":current.values.authMode);},[current?.values.authMode,current?.managedFingerprint]);
       const edit=(key,next)=>{setExpected(old=>old ?? current.revision);setDraft(old=>({...old ?? current.values,[key]:next}));setStatus({saving:false});};
       const policy=typeof role === "object" && role ? role : deployment({role});
-      const planner=policy.centralMode === "host",executor=true;
-      const schedulerKeys=["listenerEnabled","listenAddress","listenPort","routePath","serviceAudience","peers"];
+      const planner=policy.centralMode === "host",executor=!planner,signed=value?.authMode==="ed25519";
+      const schedulerKeys=["authMode","listenerEnabled","listenAddress","listenPort","routePath","serviceAudience","peers"];
       const outboundEditor=value?.outbound?._fields;
       const outboundParsed=outboundEditor?buildOutbound(outboundEditor,value.authMode==="trusted-network"):null;
       const selectedOutbound=outboundParsed?{endpoint:outboundParsed.endpoint,audience:outboundParsed.audience,target:outboundParsed.target}:value?.outbound;
-      const schedulerReady=!!value && connectionHost(value.listenAddress,true) && Number.isInteger(value.listenPort) && value.listenPort>=1 && value.listenPort<=65535 && /^\/[A-Za-z0-9/_-]+$/.test(value.routePath) && !!value.serviceAudience?.trim() && !value.peers.some(peer=>!peer.nickname?.trim() || !connectionHost(peer.address,true));
+      const schedulerReady=signed ? !!value.serviceAudience.trim() && /^\/[A-Za-z0-9/_-]+$/.test(value.routePath) && value.peers.every(row=>row.nickname.trim()) : !!value && connectionHost(value.listenAddress,true) && Number.isInteger(value.listenPort) && value.listenPort>=1 && value.listenPort<=65535 && /^\/[A-Za-z0-9/_-]+$/.test(value.routePath) && !!value.serviceAudience?.trim() && !value.peers.some(peer=>!peer.nickname?.trim() || !connectionHost(peer.address,true));
       const schedulerRetained=planner && !value?.listenerEnabled && !schedulerReady && ["listenAddress","listenPort","peers"].some(key=>JSON.stringify(value?.[key])!==JSON.stringify(current?.values[key]));
       const outboundRetained=executor && !!outboundParsed?.invalid.length && (paused || !current?.exists);
       const projected=value?{...current.values,...Object.fromEntries(schedulerKeys.filter(()=>planner && !schedulerRetained).map(key=>[key,value[key]])),...(planner?{listenerEnabled:value.listenerEnabled}:{}),...(executor && !outboundRetained?{outbound:selectedOutbound}:{})}:null;
+      if(projected)projected.peers=projected.peers.map(row=>({...row,...(row.workspaces?{workspaces:row.workspaces.filter(Boolean)}:{}),...(row.capabilities?{capabilities:row.capabilities.filter(Boolean)}:{})}));
       const dirty=!!draft && JSON.stringify(projected)!==JSON.stringify(current?.values);
       const hiddenDraft=!!draft && (schedulerRetained || outboundRetained || (!planner && schedulerKeys.some(key=>JSON.stringify(value[key])!==JSON.stringify(current.values[key]))) || (!executor && JSON.stringify(value.outbound)!==JSON.stringify(current.values.outbound)));
       const saveConfig=async()=>{if(!current?.writable || !value || status.saving || (executor && !paused && current?.exists && outboundParsed?.invalid.length))return false;setStatus({saving:true});try{const result=await saveWithConnectionConfirmation(save,{expected:expected ?? current.revision,value:projected});
@@ -2262,58 +2399,55 @@ h(
         if(!current.exists && !executor && value.outbound && JSON.stringify(value.outbound)!==JSON.stringify(current.values.outbound)){
           onCreatedDraft?.({...outboundFields(value.outbound.endpoint,value.outbound.audience,value.outbound.target),...value.outbound._fields,connectionTouched:true});retained.outbound=result.values.outbound;
         }
-        replace(result);setDraft(JSON.stringify(retained)===JSON.stringify(result.values)?null:retained);setExpected(result.revision);setStatus({saving:false,saved:true});await onSaved();return true;}catch(error){reportSaveFailure(saveCoordinator,error);setStatus(saveErrorCode(error)==="SETTINGS_SAVE_CANCELLED"?{saving:false}:{saving:false,error:saveErrorCode(error)});return false;}};
+        replace(result);setDraft(JSON.stringify(retained)===JSON.stringify(result.values)?null:retained);setExpected(JSON.stringify(retained)===JSON.stringify(result.values)?null:result.revision);setStatus({saving:false,saved:true});await onSaved();return true;}catch(error){reportSaveFailure(saveCoordinator,error);setStatus(saveErrorCode(error)==="SETTINGS_SAVE_CANCELLED"?{saving:false}:{saving:false,error:saveErrorCode(error)});return false;}};
       useSaveParticipant(saveCoordinator,"connection-settings",{meta:{dirty,retainedDirty:hiddenDraft,invalid:!current?.writable || (planner && value?.listenerEnabled && !schedulerReady) || (executor && !paused && current?.exists && !!outboundParsed?.invalid.length),busy:status.saving,restart:true},save:saveConfig,discard:()=>{setDraft(null);setExpected(null);setStatus({saving:false});}});
-      if(!value)return h("p",{role:state.failed?"alert":"status"},state.failed?"连接设置读取失败，请刷新重试。":"正在读取连接设置…");
-      const field=(key,label,numeric=false)=>h("label",{className:"task-connection-field"},h("span",null,label),h("input",{id:`task-connection-${key}`,style:controlStyle,value:value[key] ?? "",inputMode:numeric?"numeric":undefined,disabled:status.saving || !current.writable || (value.authMode!=="trusted-network" && ["listenAddress","listenPort"].includes(key)),onChange:event=>edit(key,numeric?(event.target.value?Number(event.target.value):null):event.target.value)}));
-      const editPeer=(index,key,next)=>{setChecks(old=>{const copy={...old};delete copy[value.peers[index].address];return copy;});edit("peers",value.peers.map((row,i)=>i===index?{...row,[key]:next}:row));};
+      if(!value)return state.failed?h("div",{role:"alert"},"连接设置读取失败。",h(Button,{onClick:refresh},"重新读取")):h("p",{role:"status"},"正在读取连接设置…");
+      const field=(key,label,numeric=false)=>h("label",{className:"task-connection-field"},h("span",null,label),h("input",{id:`task-connection-${key}`,style:controlStyle,value:value[key] ?? "",inputMode:numeric?"numeric":undefined,disabled:status.saving || !current.writable || (signed && key==="serviceAudience" && !!value.peers.length),onChange:event=>edit(key,numeric?(event.target.value?Number(event.target.value):null):event.target.value)}));
+      const editPeer=(index,key,next)=>{edit("peers",value.peers.map((row,i)=>i===index?{...row,[key]:next}:row));};
       const outbound=value.outbound ?? {endpoint:"",audience:"",target:{address:"",port:null,localAddress:"",allowHttp:true}};
       const outgoingFields=outbound._fields ?? outboundFields(outbound.endpoint,outbound.audience,outbound.target);
       const editOutbound=(key,next)=>edit("outbound",{...outbound,_fields:{...outgoingFields,[key]:next}});
+      const blocked=status.saving||!current.writable;
+      const pairing=manageDevice && h(PairingPanel,{current,planner,manageDevice,disabled:blocked||dirty||hiddenDraft,reload:async()=>{await refresh();await onSaved();}});
       return h("section",{"data-connection-settings":true},
-        h("div",{"data-connection-role":"planner",hidden:!planner,style:{order:1}},
-        h("h3",null,"调度端 · 本机任务服务"),
-        h("p",{style:hintStyle},"接收执行端轮询和心跳；来源地址列表限定哪些执行端可以连接。"),
-        h("label",{className:"task-switch-row"},"启用任务服务监听",h(Switch,{label:"启用任务服务监听",checked:value.listenerEnabled,disabled:!current.exists || !current.writable || status.saving,onChange:enabled=>edit("listenerEnabled",enabled)})),
-        h("p",{role:"status",style:hintStyle},current.values.listenerEnabled?"已保存配置允许入站监听；服务状态和网络可达性需单独确认。":"已保存配置未启用入站任务接口。执行端连接可独立运行。"),
-        h("div",{className:"task-connection-grid"},field("listenAddress","本机监听地址"),field("listenPort","本机监听端口",true),field("routePath","任务协议路径"),field("serviceAudience","本机任务服务受众标识（audience）")),
-        h("h4",null,"执行端节点"),
-        h("p",{style:hintStyle},"保存节点昵称和允许的来源地址后，首次合法握手会绑定真实执行端 ID。昵称不改变身份；只接受双方已明确配置的连接。"),
-        ...value.peers.map((row,index)=>{
-          const saved=current.values.peers.find(peer=>peer.address===row.address),evidence=current.peersStatus?.find(peer=>peer.address===row.address),check=checks[row.address];
-          return h("div",{key:index,className:"task-connection-peer"},
-            h("div",{className:"task-connection-grid"},...[ ["nickname","节点昵称"],["address","执行端来源地址"] ].map(([key,label])=>h("label",{key,className:"task-connection-field"},h("span",null,label),h("input",{style:controlStyle,value:row[key] ?? "",disabled:status.saving || !current.writable,onChange:event=>editPeer(index,key,event.target.value)})))),
-            h("p",{style:hintStyle},row.nodeId?`执行端 ID：${row.nodeId}`:"执行端 ID：等待此来源首次握手后绑定"),
-            row.nodeId && nodeModelApi?h(NodeModelSettings,{key:row.nodeId,nodeId:row.nodeId,...nodeModelApi,saveCoordinator,writable:current.writable,active:planner}):h("p",{style:hintStyle},"先连接并绑定执行端身份，随后可设置此节点的默认执行模型。"),
-            h("p",{style:hintStyle},"允许此节点连接并执行分配给它的任务。新会话使用 PTC 和默认工具。"),
-            check ? h("p",{role:"status"},check) : evidence?.state==="unpaired" ? h("p",{style:hintStyle},"尚未连接") : null,
-            h("div",{style:{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}},
-              h("label",{className:"task-switch-row"},"允许此设备领取执行任务",h(Switch,{label:"允许此设备领取执行任务",checked:row.executionEnabled ?? ["executor","both"].includes(row.role),disabled:status.saving || !current.writable,onChange:enabled=>edit("peers",value.peers.map((peer,i)=>i===index?{...peer,executionEnabled:enabled}:peer))})),
-              h(Button,{variant:"outline",disabled:status.saving || !current.writable,onClick:()=>{setChecks(old=>{const copy={...old};delete copy[row.address];return copy;});edit("peers",value.peers.filter((_,i)=>i!==index));}},"移除设备连接"),
-              h(Button,{variant:"outline",disabled:status.saving,onClick:async()=>{
-                if(!saved || row.nickname!==saved.nickname || row.address!==saved.address){setChecks(old=>({...old,[row.address]:"此节点草稿尚未保存，未检测。"}));return;}
-                try{const snapshot=await read(),item=snapshot.peersStatus?.find(peer=>peer.address===row.address);replace(snapshot);
-                  const message=!item?.nodeId?"尚未连接：等待执行端发来首次合法握手。":`执行端 ID：${item.nodeId}；${item.sampledAt?`最近心跳 ${new Date(item.sampledAt).toLocaleString()}`:"尚无心跳"}；${{online:"在线",stale:"心跳已过期",unavailable:"已连接但执行环境未就绪",disabled:"节点已停用",unknown:"尚无已确认心跳",waiting:"尚无已确认心跳",unregistered:"尚未完成登记"}[item.state] ?? item.state}。依据最近心跳判断连接状态；模型目录在节点卡片中按需读取。`;
-                  setChecks(old=>({...old,[row.address]:message}));
-                }catch{setChecks(old=>({...old,[row.address]:"检测状态读取失败，未确认连接。"}));}
-              }},"检测")));
-        }),
-        h(Button,{variant:"outline",disabled:!current.writable || status.saving || value.authMode!=="trusted-network",onClick:()=>edit("peers",[...value.peers,{address:"",nodeId:"",nickname:"",executionEnabled:false}])},"添加设备连接"),
-        ),
-        !current.exists ? h("div",{"data-connection-role":"executor",hidden:!executor,style:{order:2}},
-          h("h3",null,"连接中央服务"),h("p",{style:hintStyle},"本机通过中央服务的任务协议地址建立连接。会话协作与任务执行分别授权。"),
+        planner ? h("div",{"data-connection-role":"planner",style:{order:1}},
+          h("h3",null,"中央服务 · ",signed?"Ed25519 签名":"受信网络"),
+          !current.exists && h("label",{className:"task-connection-field"},"认证方式",h("select",{value:value.authMode,disabled:blocked||!!value.peers.length,onChange:event=>{
+            setDraft({...current.values,authMode:event.target.value,serviceAudience:value.serviceAudience||"task-coordinator"});
+          }},h("option",{value:"trusted-network"},"受信网络"),h("option",{value:"ed25519"},"Ed25519 签名"))),
+          h("label",{className:"task-switch-row"},"启用任务服务监听",h(Switch,{label:"启用任务服务监听",checked:value.listenerEnabled,disabled:!current.exists||blocked,onChange:enabled=>edit("listenerEnabled",enabled)})),
+          h("p",{role:"status",style:hintStyle},current.values.listenerEnabled?"已配置入站监听。请在新设备上检验网络和权限。":"入站监听未启用。请保存配置后启用监听。"),
+          h("details",null,h("summary",null,"监听与连接参数"),
+            signed && h("p",null,current.signedEndpoint||"使用宿主签名接口。Cloudflare 节点应用需管理员预先配置专用入口和 Service Auth。"),
+            h("div",{className:"task-connection-grid"},!signed&&field("listenAddress","本机监听地址"),!signed&&field("listenPort","本机监听端口",true),field("routePath","任务协议路径"),field("serviceAudience","本机任务服务受众标识（audience）"))),
+          h("h4",null,"接入设备"),
+          !value.peers.length && h("p",{style:hintStyle},"尚无授权设备。"),
+          ...value.peers.map((row,index)=>{
+            const saved=current.values.peers.find(peer=>peer.address===row.address);
+            const evidence=current.peersStatus?.find(peer=>peer.address===row.address);
+            return h(DeviceCard,{key:signed?row.address:row.nodeId||index,row,index,current,evidence,disabled:blocked,dirty:JSON.stringify(row)!==JSON.stringify(saved),
+              edit:(key,v)=>editPeer(index,key,v),save:saveConfig,
+              remove:()=>{if(!saved||window.confirm("撤销 "+row.nickname+" 的节点授权？保存连接后生效，历史任务保留。"+(signed?"请另行撤销该设备专用的 Cloudflare 令牌。":"")))edit("peers",value.peers.filter((_,i)=>i!==index));},
+              },row.nodeId && nodeModelApi ? h(NodeModelSettings,{key:row.nodeId,nodeId:row.nodeId,...nodeModelApi,saveCoordinator,writable:current.writable,active:planner}):h("p",{style:hintStyle},"先连接并绑定执行端身份，随后可设置默认执行模型。"));
+          }),
+          signed ? current.exists && current.values.listenerEnabled && pairing :
+            h(Button,{variant:"outline",disabled:blocked,onClick:()=>edit("peers",[...value.peers,{address:"",nodeId:"",nickname:"",operations:["executorIdentity","demandRead"],executionEnabled:false}])},"添加设备连接"),
+          dirty && current.exists && h(Button,{variant:"outline",disabled:blocked||!schedulerReady,onClick:saveConfig},"保存全部连接更改")
+        ) : (!current.exists || (signed && (!value.outbound||current.managedFingerprint))) && pairing,
+        !current.exists && executor ? h("details",{"data-connection-role":"executor",style:{order:2}},
+          h("summary",null,"通过受信网络连接"),
           h(OutboundConnectionFields,{fields:outgoingFields,edit:editOutbound,disabled:status.saving || !current.writable,trusted:value.authMode==="trusted-network",idPrefix:"task-connection-outbound",mismatch:!outbound._fields && outboundMismatch(outbound.endpoint,outbound.target),originalTarget:outbound.target,onSynchronize:()=>edit("outbound",{...outbound,_fields:outgoingFields})}),
           executor && outboundParsed?.invalid.length ? h("p",{role:"note",style:hintStyle},"当前执行端未启用，不完整草稿已保留；启用前需补全调度端地址、端口、路径、受众标识和本机来源地址。") : null,
           ) : null,
-        !current.exists ? h("div",{style:{order:3}},h(Button,{variant:"outline",disabled:!current.writable || status.saving || (executor && !paused && current?.exists && !!outboundParsed?.invalid.length),onClick:saveConfig},status.saving?"保存中…":"保存连接配置"),h("p",{style:hintStyle},"首次保存后保持暂停，可在完成配置后启用。")) : null,
+        !current.exists && (planner||value.outbound) ? h("div",{style:{order:3}},h(Button,{variant:"outline",disabled:!current.writable || status.saving || (executor && !paused && current?.exists && !!outboundParsed?.invalid.length),onClick:saveConfig},status.saving?"保存中…":"保存连接配置"),h("p",{style:hintStyle},"首次保存后保持暂停，可在完成配置后启用。")) : null,
         hiddenDraft ? h("p",{role:"note",style:{...hintStyle,order:3}},"未启用或未选中的连接草稿已保留，本次保存不提交不完整内容。") : null,
         status.error ? h("p",{role:"alert",style:{order:3}},`未能保存连接配置：${status.error}。草稿已保留。`) : null,
         status.saved ? h("p",{role:"status",style:{order:3}},"连接配置已保存；尚未据此验证网络或执行能力。") : null,
-        h("details",{style:{order:3}},h("summary",null,"连接信息与刷新"),h("p",{style:hintStyle},`节点 ${value.nodeId} · ${value.authMode==="trusted-network"?"可信网络协议":"既有签名协议"}`),h(Button,{variant:"outline",disabled:status.saving,onClick:refresh},"刷新连接配置")));
+        h("details",{style:{order:3}},h("summary",null,"连接信息与刷新"),h("p",{style:hintStyle},`节点 ${value.nodeId} · ${value.authMode==="trusted-network"?"可信网络协议":"Ed25519 签名"}`),h(Button,{variant:"outline",disabled:status.saving,onClick:refresh},"刷新连接配置")));
     }
     function StartupSettings({
       t,
-      readConnectionSettings,saveConnectionSettings,
+      readConnectionSettings,saveConnectionSettings,manageDevice,
       nodeModelApi,
       startup,
       saveStartup,
@@ -2384,8 +2518,8 @@ h(
                     readExecutionPresets,
                     renderProjectDirectory,
                     renderConnection: () => h("div",{className:"task-collaboration-settings"},
-                      state.value.remote ? h(StartupRow,{key:state.value.remote.entryId,t,target:"remote",connectionRole:role,connectionAuthMode,initialDraft:createdRemoteDraft,checkConnection,visible:true,row:state.value.remote,writable:state.value.writable,saveStartup,saveCoordinator,onSaved:afterSave}) : null,
-                      h(ConnectionSettings,{key:"network-settings",role,savedPaused:state.value.remote?.values.paused,read:readConnectionSettings,save:saveConnectionSettings,onSaved:afterSave,saveCoordinator,onCreatedDraft:setCreatedRemoteDraft,onAuthMode:setConnectionAuthMode,nodeModelApi})),
+                      role.centralMode==="remote" && state.value.remote && (state.value.remote.values.endpoint||connectionAuthMode==="trusted-network") ? h("details",{className:"task-connection-peer"},h("summary",null,"中央服务 · ",connectionUrl(state.value.remote.values.endpoint)?.host||"未配置"," · ",state.value.remote.values.paused?"已暂停":state.value.remote.heartbeat?.state==="failed"?"心跳失败":"已启用"),h(StartupRow,{key:state.value.remote.entryId,t,target:"remote",connectionRole:role,connectionAuthMode,initialDraft:createdRemoteDraft,checkConnection,visible:true,row:state.value.remote,writable:state.value.writable,saveStartup,saveCoordinator,onSaved:afterSave})) : null,
+                      h(ConnectionSettings,{key:"network-settings",role,manageDevice,savedPaused:state.value.remote?.values.paused,read:readConnectionSettings,save:saveConnectionSettings,onSaved:afterSave,saveCoordinator,onCreatedDraft:setCreatedRemoteDraft,onAuthMode:setConnectionAuthMode,nodeModelApi})),
                     row: state.value.task,
                     decisionAvailable: state.value.task.decisionAvailable === true,
                     writable: state.value.writable,
@@ -2607,11 +2741,11 @@ h(
       const change=async item=>{setSaving(true);setNotice("");try {const value=await setGrant({registryId:item.registryId,enabled:!item.enabled,expectedRevision:state.value.revision});replace(value);setNotice(item.enabled?"本机工作区已停用；已运行任务保留原上下文。":"本机工作区已启用；调度端收到公告且通过连接授权后可选择。");}catch(reason){const failure=reason?.rpcError??reason;setNotice(["CONFLICT","WORKSPACE_GRANT_CONFLICT"].includes(failure?.details?.reason)?"授权已被其他操作更改，请刷新后重试。":failure?.details?.reason==="CONFIGURATION_BUSY"?"本机仍有活动执行或待回传结果，暂不能更改授权。":"目录授权保存失败，请检查目录是否存在并刷新；没有自动授权其他目录。");}finally {setSaving(false);}};
       return h("section",{"data-executor-workspace-grants":true,className:"task-workspace-grants"},
         h("h3",{style:headingStyle},"本机执行 · 工作区"),
-        h("p",{style:hintStyle},"受信网络调度可选择此设备已登记且有效的 DSH 工作区；可在此停用特定目录。静态连接仍遵循其目录授权。这里只管理本机目录，不接受调度端传入任意路径。"),
+        h("p",{style:hintStyle},"此处管理本机目录。签名连接还需在中央设备卡授权下方工作区 ID。受信网络只能选择本机已授权且有效的目录。"),
         state.loading&&!state.value?h("p",{role:"status"},"正在读取本机工作区…"):null,
         state.failed?h("p",{role:"alert"},"本机工作区读取失败，请刷新重试。"):null,
         ...(state.value?.items??[]).map(item=>h("div",{key:item.workspaceId,style:{borderTop:"1px solid var(--dsw-alias-border-l3,#8884)",padding:"12px 0",display:"flex",gap:12,alignItems:"center"}},
-          h("div",{style:{flex:1,minWidth:0}},h("strong",null,item.label),h("p",{style:{...hintStyle,overflowWrap:"anywhere",margin:"4px 0"}},item.path),h("small",null,item.source==="configuration"?"插件配置授权":item.enabled?(item.state==="ready"?(item.source==="registry"?"本机已登记 · 受信调度可选":"已启用"):"目录不可用"):item.state==="revoked"?"已停用":"未授权")),
+          h("div",{style:{flex:1,minWidth:0}},h("strong",null,item.label),h("p",{style:{...hintStyle,overflowWrap:"anywhere",margin:"4px 0"}},item.path),h("code",null,item.workspaceId),h("br"),h("small",null,item.source==="configuration"?"插件配置授权":item.enabled?(item.state==="ready"?(item.source==="registry"?"本机已登记 · 受信调度可选":"已启用"):"目录不可用"):item.state==="revoked"?"已停用":"未授权")),
           h(Button,{variant:"outline",disabled:saving||!item.registryId||item.source==="configuration"||!item.enabled&&!(item.available ?? item.state==="ready"),onClick:()=>change(item)},item.source==="configuration"?"由插件配置管理":item.enabled?"停用此工作区":"启用此工作区"))),
         state.value&&!state.value.items.length?h("p",{role:"status"},"没有本机工作区登记。请先在此执行端的 DSH 工作区中添加已有目录，再刷新；调度端不能替本机填写任意路径。"):null,
         notice?h("p",{role:"status",style:hintStyle},notice):null,
@@ -2731,6 +2865,16 @@ h(
           [data-task-plugin-settings] button:not([role=switch]):hover:not(:disabled){background:var(--imp-selected);border-color:var(--imp-accent)!important;}
           [data-task-plugin-settings] button:not([role=switch]):active:not(:disabled){background:var(--imp-selected);}
           [data-task-plugin-settings] :is(button,input,select,a,summary):focus-visible{outline:2px solid var(--imp-accent);outline-offset:3px;}
+          [data-task-plugin-settings] .device-grants{gap:8px 24px;}
+          [data-task-plugin-settings] .device-grants > div{padding:8px 0;border-top:1px solid var(--imp-line);}
+          [data-task-plugin-settings] .device-grants details{padding:4px 0;}
+          [data-task-plugin-settings] .device-grants label{display:flex;align-items:center;gap:6px;min-height:34px;cursor:pointer;}
+          [data-task-plugin-settings] .device-grants input[type=checkbox]{min-height:0;}
+          [data-task-plugin-settings] .device-actions{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0;}
+          [data-task-plugin-settings] .device-warning,[data-task-plugin-settings] [role=alert]{color:var(--dsw-alias-label-danger,#c55639);}
+          [data-task-plugin-settings] .task-connection-peer > summary{cursor:pointer;padding:8px 0;min-height:42px;}
+          [data-task-plugin-settings] .task-connection-peer code,[data-task-plugin-settings] .device-pairing code{word-break:break-all;white-space:normal;}
+          [data-task-plugin-settings] .task-connection-peer input[type=checkbox]{width:17px;height:17px;vertical-align:middle;accent-color:var(--imp-accent);}
           [data-task-plugin-settings] .task-connection-peer{border-radius:8px;background:var(--imp-bg);padding:20px;margin:16px 0;border:0;border-top:1px solid var(--imp-line);}
           [data-task-plugin-settings] [data-task-runtime-form]{max-width:760px;}
           [data-task-plugin-settings] [data-task-runtime-form] > div > label{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,180px);align-items:center;gap:16px;border-bottom:1px solid var(--imp-line);padding:16px 0;}
@@ -2789,6 +2933,7 @@ h(
         props.startup
           ? h(StartupSettings, {
               t,
+              manageDevice:props.manageDevice,
               readConnectionSettings:props.readConnectionSettings,
               saveConnectionSettings:props.saveConnectionSettings,
               nodeModelApi:props.nodeModelApi,
@@ -2972,7 +3117,7 @@ h(
       "stewardGateRead", "stewardGateArm", "stewardGateDecide", "stewardGateAmend", "stewardGateContinue", "stewardGateAcceptContinue",
       "stewardGateIndependent",
       "executionPresets",
-      "connectionSettings","saveConnectionSettings",
+      "connectionSettings","saveConnectionSettings","manageDevice",
       "nodeModelSettings","refreshNodeModels","saveNodeModelDefault",
       "setTaskPresentation", "readProjectReport", "getProjectReportPresentation",
       "workflowPage", "saveWorkflow", "startWorkflow", "retryWorkflowStep", "cancelWorkflow", "configureWorkflowTask", "adoptWorkflow", "createProjectTask", "runProjectTask",
@@ -3303,7 +3448,7 @@ h(
           if (
             event.source !== frame.current?.contentWindow ||
             event.data?.channel !== "dsh-project-runtime" ||
-            !projectMethods.includes(event.data.method) && !["projectDirectoryList", "projectDirectoryPick", "projectOpenSettings", "projectOpenModels", "projectOpenTaskSession", "projectOpenTaskTimeline", "projectCancelTaskTimeline", "projectOpenStewardTopic"].includes(event.data.method) ||
+            ["manageDevice","saveConnectionSettings"].includes(event.data.method) || !projectMethods.includes(event.data.method) && !["projectDirectoryList", "projectDirectoryPick", "projectOpenSettings", "projectOpenModels", "projectOpenTaskSession", "projectOpenTaskTimeline", "projectCancelTaskTimeline", "projectOpenStewardTopic"].includes(event.data.method) ||
             ["projectPage", "workflowPage"].includes(event.data.method)
           )
             return;
@@ -3327,7 +3472,9 @@ h(
             const failure = error?.rpcError ?? error;
             const code = failure?.code === "task/project" ? failure.details?.reason : failure?.code;
             const messages = {
-              COORDINATOR_UNAVAILABLE: "中央进度暂时无法连接，请检查执行端与调度端的 Tailscale 连接。",
+              CENTRAL_READ_DENIED: "设备 "+failure.details?.detail+" 缺少 demandRead。请在中央端的设置 → 协作连接中展开此设备，授权读取项目与任务后保存。",
+              ACCESS_DENIED: "节点入口拒绝访问，请检查本机 Cloudflare 服务凭据与中央 Service Auth 策略。",
+              COORDINATOR_UNAVAILABLE: "请在协作连接中检查中央端地址、身份与读取权限。",
               PLANNER_REQUIRED: "当前节点为执行端，项目任务中心需要调度端身份。",
               PROJECT_UNAVAILABLE: "本机项目服务尚未就绪，请检查任务插件是否启用。",
               "gateway/internal": "项目服务内部错误，请检查调度端日志后重试。",
@@ -3751,6 +3898,7 @@ h(
               ...controller.inject(),
               read,
               readQueue,
+              manageDevice:input=>invoke("manageDevice",input),
               readConnectionSettings:()=>invoke("connectionSettings"),
               saveConnectionSettings:input=>invoke("saveConnectionSettings",input),
               nodeModelApi:{read:input=>invoke("nodeModelSettings",input),refresh:input=>invoke("refreshNodeModels",input),save:input=>invoke("saveNodeModelDefault",input)},

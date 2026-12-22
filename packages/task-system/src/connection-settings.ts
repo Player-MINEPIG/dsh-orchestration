@@ -1,3 +1,7 @@
+import {DeviceAction,submitNewDevice,fingerprint,requestDevice,loadDevice} from "./remote/pairing.js";
+import {deploymentPolicy} from "./deployment.js";
+import {grants} from "./remote/diagnostics.js";
+import {insist} from "./remote/protocol.js";
 import { independentRemoteControls, remoteListenerEnabled, remoteExecutorPaused } from "./remote/controls.js";
 import type { Context } from "@deepseek-ai/cordis";
 import type {} from "@deepseek-ai/dsh-config-editor";
@@ -37,6 +41,7 @@ const peer = z
     nodeId: z.string().trim().default(""),
     nickname: z.string().trim().min(1).max(100),
     role:role.optional(),
+    fingerprint:z.string().optional(),
     executionEnabled:z.boolean().optional(),
     audience:z.string().optional(),
     operations:z.array(z.enum(connectionOperations)).optional(),
@@ -79,6 +84,10 @@ export const ConnectionSnapshot = z
     revision: z.string(),
     paused: z.boolean(),
     values: ConnectionValues,
+    pending:z.object({nodeId:z.string(),keyId:z.string(),fingerprint:z.string(),expiresAt:z.number()}).nullable(),
+    groups:z.record(z.string(),z.array(z.string())),
+    managedFingerprint:z.string().nullable(),
+    signedEndpoint:z.string().nullable(),
     peersStatus:z.array(z.object({address:z.string(),nodeId:z.string().nullable(),nickname:z.string(),state:z.string(),sampledAt:z.number().nullable(),registered:z.boolean(),models:z.number()})),
     executionNodes: z.array(
       z.object({
@@ -126,7 +135,7 @@ function projection(ctx: Context, config: Raw, exists: boolean) {
   const network = asRaw(config.trustedNetwork),
     listen = asRaw(network.listen),
     coordinator = asRaw(config.coordinator);
-  const mode = config.authMode === "ed25519" ? "ed25519" : "trusted-network";
+  const mode = exists ? (config.authMode ?? "ed25519") : "trusted-network";
   return ConnectionValues.parse({
     nodeId:
       config.nodeId ??
@@ -137,7 +146,14 @@ function projection(ctx: Context, config: Raw, exists: boolean) {
     listenPort: listen.port ?? null,
     routePath: config.routePath ?? "/dsh-task/v1/commands",
     serviceAudience: config.audience ?? (exists ? "task-coordinator" : ""),
-    peers: (Array.isArray(network.peers)?network.peers.map(asRaw):[]).map(peer=>({address:peer.address,nodeId:peer.nodeId ?? "",nickname:peer.nickname || peer.nodeId || peer.address,capabilities:peer.capabilities ?? [],executionEnabled:typeof peer.executionEnabled === "boolean" ? peer.executionEnabled : ["executor","both"].includes(String(peer.role))})),
+    peers: mode==="ed25519" ? (Array.isArray(config.peers)?config.peers.map(asRaw):[]).map(row=>({
+      address:row.keyId,nodeId:row.nodeId,nickname:row.nickname||row.nodeId,fingerprint:fingerprint(String(row.publicKey)),
+      operations:row.operations,capabilities:row.capabilities,workspaces:row.workspaces
+    })) : (Array.isArray(network.peers)?network.peers.map(asRaw):[]).map(peer=>({
+      address:peer.address,nodeId:peer.nodeId ?? "",nickname:peer.nickname || peer.nodeId || peer.address,capabilities:peer.capabilities ?? [],
+      executionEnabled:typeof peer.executionEnabled === "boolean" ? peer.executionEnabled : ["executor","both"].includes(String(peer.role)),
+      ...(peer.explicitOperations?{operations:peer.operations}:{})
+    })),
     outbound: publicEndpoint(coordinator.endpoint)
       ? {
           endpoint: publicEndpoint(coordinator.endpoint),
@@ -163,9 +179,17 @@ export async function readConnectionSettings(ctx: Context) {
     config = asRaw(entry?.options.config),
     taskIdentity = (ctx.get("taskSystem") as TaskSystemService|undefined)?.config.nodeId;
   const task = ctx.get("taskSystem") as TaskSystemService | undefined;
-  const values=projection(ctx,config,!!entry),pairings=readNetworkPairings(resolve(String(config.statePath ?? join(dirname(task?.config.databasePath ?? ".dsh-task/tasks.sqlite"),"remote-execution.sqlite"))));
+  const values=projection(ctx,config,!!entry),pairings=values.authMode==="ed25519"?new Map<string,string>():readNetworkPairings(resolve(String(config.statePath ?? join(dirname(task?.config.databasePath ?? ".dsh-task/tasks.sqlite"),"remote-execution.sqlite"))));
   const statuses=task?.ledger.nodeStatuses() ?? [];
+  const coordinator=asRaw(config.coordinator),host=asRaw(config.signedLoopbackListener).host;
+  let managedFingerprint=null;
+  if(coordinator.managedIdentity)try{
+    managedFingerprint=fingerprint(loadDevice(String(config.statePath),values.nodeId,coordinator as {endpoint:string;audience:string}).publicKey);
+  }catch{managedFingerprint="unavailable";}
   return ConnectionSnapshot.parse({
+    managedFingerprint,groups:grants,
+    signedEndpoint:host?"https://"+host+values.routePath:null,
+    pending:ctx.get("remoteExecution")?.gateway?.invitations?.review()??null,
     exists: !!entry,
     writable: !!ctx.get("configEditor"),
     revision: digest({ entry: entry?.options.id ?? null, config, taskIdentity }),
@@ -201,21 +225,31 @@ function nextConfig(
       "Existing identity and authentication mode cannot be changed here",
     );
   const network = asRaw(current.trustedNetwork);
-  const previous = Array.isArray(network.peers) ? network.peers.map(asRaw) : [];
-  const paired=readNetworkPairings(resolve(String(current.statePath ?? ".dsh-task/remote-execution.sqlite")));
+  const signed=value.authMode==="ed25519";
+  const previous = signed ? (Array.isArray(current.peers)?current.peers.map(asRaw):[]).map(row=>({...row,address:row.keyId} as Raw)) : Array.isArray(network.peers) ? network.peers.map(asRaw) : [];
+  const paired=signed?new Map<string,string>():readNetworkPairings(resolve(String(current.statePath ?? ".dsh-task/remote-execution.sqlite")));
   for(const row of value.peers) {
     const original=previous.find(peer=>peer.address===row.address || (peer.nodeId && peer.nodeId===row.nodeId));
+    if(signed && (!original || original.address!==row.address || original.nodeId!==row.nodeId || row.fingerprint!==fingerprint(String(original.publicKey))))
+      reject("STARTUP_IDENTITY_FIXED","Only pending public keys may be approved");
     const bound=original?.nodeId || (original ? paired.get(String(original.address)) : undefined);
     if(row.nodeId && row.nodeId!==bound)reject("STARTUP_IDENTITY_FIXED","The device identity must come from its authenticated handshake");
   }
   if (value.authMode === "ed25519") {
-    if (value.peers.length || value.listenAddress || value.listenPort !== null)
+    if (value.listenAddress || value.listenPort !== null || !identifier(value.serviceAudience) || new Set(value.peers.map(p=>p.address)).size!==value.peers.length)
       reject(
         "STARTUP_AUTH_MODE_FIXED",
-        "Signed mode shares the existing DSH listener; network peers are configured through the existing signed identity flow",
+        "Check signed audience and key IDs",
       );
+    if(previous.length && value.serviceAudience!==(current.audience??"task-coordinator"))reject("STARTUP_AUTH_MODE_FIXED","Cannot change the audience of registered peers");
+    const peers=value.peers.map(row=>{
+      const {address,...prior}=previous.find(p=>p.address===row.address)!;
+      return {...prior,...(row.nickname!==(prior.nickname||prior.nodeId)?{nickname:row.nickname}:{}),
+        operations:row.operations??prior.operations,capabilities:row.capabilities??prior.capabilities,workspaces:row.workspaces??prior.workspaces};
+    });
+    Object.assign(next,{peers,...(!peers.length?{pairingListener:true}:{})});
   } else {
-    const changed = value.listenAddress !== (asRaw(network.listen).address ?? "") || value.listenPort !== (asRaw(network.listen).port ?? null) || !isDeepStrictEqual(value.peers.map(peer=>({address:peer.address,nickname:peer.nickname,capabilities:peer.capabilities ?? previous.find(row=>row.address===peer.address)?.capabilities ?? [],executionEnabled:peer.executionEnabled ?? false})),previous.map(peer=>({address:peer.address,nickname:peer.nickname || peer.nodeId || peer.address,capabilities:peer.capabilities ?? [],executionEnabled:typeof peer.executionEnabled === "boolean" ? peer.executionEnabled : ["executor","both"].includes(String(peer.role))})));
+    const changed = value.peers.some(row=>row.operations&&!isDeepStrictEqual(row.operations,previous.find(p=>p.address===row.address&&p.explicitOperations)?.operations)) || value.listenAddress !== (asRaw(network.listen).address ?? "") || value.listenPort !== (asRaw(network.listen).port ?? null) || !isDeepStrictEqual(value.peers.map(peer=>({address:peer.address,nickname:peer.nickname,capabilities:peer.capabilities ?? previous.find(row=>row.address===peer.address)?.capabilities ?? [],executionEnabled:peer.executionEnabled ?? false})),previous.map(peer=>({address:peer.address,nickname:peer.nickname || peer.nodeId || peer.address,capabilities:peer.capabilities ?? [],executionEnabled:typeof peer.executionEnabled === "boolean" ? peer.executionEnabled : ["executor","both"].includes(String(peer.role))})));
     if (value.listenerEnabled || changed) {
       if (!value.listenAddress || value.listenPort === null)
         reject(
@@ -259,7 +293,7 @@ function nextConfig(
         allowedAddresses,
         peers: value.peers.map(row=>{
           const original=previous.find(peer=>peer.address===row.address || (peer.nodeId && peer.nodeId===row.nodeId));
-          return {...original,address:row.address,nodeId:String(original?.nodeId || (original ? paired.get(String(original.address)) : "") || ""),nickname:row.nickname,executionEnabled:row.executionEnabled ?? (original ? typeof original.executionEnabled === "boolean" ? original.executionEnabled : ["executor","both"].includes(String(original.role)) : false),audience:value.serviceAudience,operations:Array.isArray(original?.operations)?original.operations:[...connectionOperations],workspaces:Array.isArray(original?.workspaces)?original.workspaces:[],capabilities:row.capabilities ?? (Array.isArray(original?.capabilities)?original.capabilities:[])};
+          return {...original,address:row.address,nodeId:String(original?.nodeId || (original ? paired.get(String(original.address)) : "") || ""),nickname:row.nickname,executionEnabled:row.executionEnabled ?? (original ? typeof original.executionEnabled === "boolean" ? original.executionEnabled : ["executor","both"].includes(String(original.role)) : false),audience:value.serviceAudience,...(row.operations?{explicitOperations:true}:{}),operations:row.operations??(Array.isArray(original?.operations)?original.operations:["executorIdentity","demandRead"]),workspaces:Array.isArray(original?.workspaces)?original.workspaces:[],capabilities:row.capabilities ?? (Array.isArray(original?.capabilities)?original.capabilities:[])};
         }),
       };
       if (value.listenerEnabled)
@@ -322,7 +356,34 @@ function nextConfig(
   }
   return next;
 }
-export async function saveConnectionSettings(ctx: Context, input: unknown) {
+export const ManageDeviceInput=z.strictObject({expected:z.string(),request:DeviceAction,confirmTaskInterruption:z.boolean().optional()});
+export async function manageDevice(ctx:Context,input:unknown){
+ const {expected,request,confirmTaskInterruption}=ManageDeviceInput.parse(input);
+ const current=await readConnectionSettings(ctx);
+ insist(current.writable && expected===current.revision,"STARTUP_CONFLICT",409);
+ const task=ctx.get("taskSystem");
+ insist(task,"STARTUP_UNAVAILABLE");
+ const hosting=deploymentPolicy(task.config).centralMode==="host";
+ if(request.action==="apply"||request.action==="retry"){
+   insist(!hosting && (!current.exists || current.values.authMode==="ed25519") && current.values.nodeId===task.config.nodeId,"STARTUP_ROLE_CONFLICT");
+   if(request.action==="apply"){
+     insist(!current.values.outbound,"ALREADY_CONFIGURED",409);
+     const saved=await saveConnectionSettings(ctx,{expected,confirmTaskInterruption,value:{...current.values,authMode:"ed25519",serviceAudience:current.values.serviceAudience||"task-coordinator"}},request);
+     return {fingerprint:saved.managedFingerprint};
+   }
+   const config=asRaw(selected(ctx)?.options.config),coordinator=asRaw(config.coordinator);
+   insist(coordinator.managedIdentity && config.paused===true,"CHECK_PAUSE_REQUIRED");
+   const id=await requestDevice(String(config.statePath),task.config.nodeId,coordinator as {endpoint:string;audience:string},request.code);
+   return {fingerprint:id};
+ }
+ const gateway=ctx.get("remoteExecution")?.gateway;
+ insist(hosting && gateway?.authMode==="ed25519" && current.values.listenerEnabled,"PAIRING_DISABLED",409);
+ if(request.action==="issue")return gateway.invitations.issue();
+ if(request.action==="reject"){gateway.invitations.reject(request.fingerprint);return {rejected:true};}
+ await saveConnectionSettings(ctx,{expected,confirmTaskInterruption,value:current.values},request);
+ return {approved:true};
+}
+export async function saveConnectionSettings(ctx: Context, input: unknown,action?:DeviceAction) {
   const request = SaveConnectionInput.parse(input),
     before = await readConnectionSettings(ctx);
   if (request.expected !== before.revision)
@@ -347,21 +408,42 @@ export async function saveConnectionSettings(ctx: Context, input: unknown) {
       | RemoteExecutionService
       | undefined;
     if (remote) releases.push(await remote.beginConfigurationEdit(connectionRestart));
+    if((await readConnectionSettings(ctx)).revision!==request.expected)reject("STARTUP_CONFLICT","Reload before editing devices");
+    const provision=async(config:Raw)=>{
+      if(action?.action!=="apply")return;
+      insist(!config.coordinator && config.authMode==="ed25519" && !config.exposeHttp,"ALREADY_CONFIGURED",409);
+      config.statePath??=resolve(".dsh-task/remote-execution.sqlite");
+      config.coordinator=await submitNewDevice(String(config.statePath),task.config.nodeId,action);
+      config.paused=true;
+    };
     if (entry) {
       const original = structuredClone(asRaw(entry.options.config));
       const value = nextConfig(original, request.value, false);
+      await provision(value);
+      const signed=request.value.authMode==="ed25519";
+      const approval=action?.action==="approve"?remote?.gateway?.invitations.select(action.fingerprint):undefined;
+      if(action?.action==="approve"){
+        insist(approval && signed && Array.isArray(value.peers),"PAIRING_EXPIRED");
+        insist(approval.nodeId!==task.config.nodeId && !before.executionNodes.some(n=>n.nodeId===approval.nodeId) &&
+          !before.values.peers.some(p=>p.address===approval.keyId || p.fingerprint===approval.fingerprint),"NODE_ID_COLLISION");
+        value.peers.push({nodeId:approval.nodeId,keyId:approval.keyId,publicKey:approval.publicKey,audience:value.audience,operations:["executorIdentity","demandRead"],workspaces:[],capabilities:[]});
+      }
       const unbound=before.values.peers.filter(peer=>!request.value.peers.some(row=>row.address===peer.address));
       const removed=before.values.peers.filter(peer=>!request.value.peers.some(row=>row.address===peer.address || (row.nodeId && row.nodeId===peer.nodeId)));
       await host.edit(entry, (current) => {
+        if(approval)remote!.gateway!.invitations.select(approval.fingerprint);
         if (digest(current) !== digest(original))
           reject("STARTUP_CONFLICT", "Connection changed before saving");
         return value;
       });
-      const configuredPeers = asRaw(value.trustedNetwork).peers;
+      if(approval)task.ledger.registerPairedExecutor("approve:"+randomUUID(),approval.nodeId,undefined,false);
+      const configuredPeers = signed?value.peers:asRaw(value.trustedNetwork).peers;
       if (Array.isArray(configuredPeers)) {
         for (const configured of configuredPeers.map(asRaw)) {
           const nodeId = String(configured.nodeId || "");
-          const prior = before.values.peers.find(peer => peer.address === configured.address || (peer.nodeId && peer.nodeId === nodeId));
+          const prior = before.values.peers.find(peer => signed ? peer.address===configured.keyId : peer.address === configured.address || (peer.nodeId && peer.nodeId === nodeId));
+          if(signed && prior && Array.isArray(configured.operations) && configured.operations.includes("claim")!==prior.operations?.includes("claim"))
+            task.ledger.registerPairedExecutor("execution:"+randomUUID(),nodeId,undefined,configured.operations.includes("claim"));
           if (!prior || !nodeId || prior.nodeId !== nodeId || nodeId === task.config.nodeId ||
               isDeepStrictEqual(prior.capabilities, configured.capabilities) ||
               !task.ledger.nodeStatuses().some(node => node.nodeId === nodeId)) continue;
@@ -372,7 +454,7 @@ export async function saveConnectionSettings(ctx: Context, input: unknown) {
           );
         }
       }
-      removeNetworkPairings(resolve(String(original.statePath ?? join(dirname(task.config.databasePath),"remote-execution.sqlite"))),unbound.map(peer=>peer.address));
+      if(!signed)removeNetworkPairings(resolve(String(original.statePath ?? join(dirname(task.config.databasePath),"remote-execution.sqlite"))),unbound.map(peer=>peer.address));
       for(const peer of removed)if(peer.nodeId)task.ledger.deactivatePairedExecutor(`remove-peer:${digest([request.expected,peer.nodeId])}`,peer.nodeId);
     } else {
       const profile = ctx.get("profileContext");
@@ -401,6 +483,7 @@ export async function saveConnectionSettings(ctx: Context, input: unknown) {
         request.value,
         true,
       );
+      await provision(config);
       config.paused = true;
       config.exposeHttp = false;
       const { reconcileProfilePatches } = (await import(

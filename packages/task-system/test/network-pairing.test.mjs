@@ -55,3 +55,14 @@ test('real HTTP source pairing validates before bind, persists identity, accepts
   assert.ok(ledger.getNode('new-device'),'removal must not delete historical node or task records');
  } finally {await client?.dispose();await gateway?.dispose();store.close();await new Promise(done=>server.close(done));ledger.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+test('managed trusted source keeps legacy permissions until the administrator selects explicit operations',()=>{
+ const peer={address:'127.0.0.2',nodeId:'fixture',audience:'planner',operations:['executorIdentity'],workspaces:[],capabilities:[],executionEnabled:false};
+ const transport={localAddress:'127.0.0.1',localPort:3055,remoteAddress:peer.address};
+ const verifier=row=>new TrustedNetworkVerifier({listen:{address:transport.localAddress,port:transport.localPort},allowHttp:true,allowedAddresses:[peer.address],audience:'planner',peers:[row],pairings:{}});
+ const command={nodeId:'fixture',audience:'planner',version:2,authMode:'trusted-network',issuedAt:100,expiresAt:200,operation:'demandRead'};
+ assert.equal(verifier(peer).verify(command,150,transport).nodeId,peer.nodeId);
+ assert.throws(()=>verifier({...peer,explicitOperations:true}).verify(command,150,transport),/OPERATION_DENIED/);
+ assert.equal(verifier({...peer,explicitOperations:true,operations:['projectSnapshot']}).verify(command,150,transport).nodeId,peer.nodeId);
+ assert.throws(()=>verifier({...peer,explicitOperations:true,operations:['claim']}).verify({...command,operation:'claim'},150,transport),/OPERATION_DENIED/);
+});

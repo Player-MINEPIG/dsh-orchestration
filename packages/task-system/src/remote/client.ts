@@ -77,7 +77,7 @@ export interface ClientOptions {
   fetch?: typeof fetch;
   cloudflareAccess?: { origin: string; clientId: string; clientSecret: string };
 }
-/** Existing key material is injected by the host. This package never generates or saves credentials. */
+/** The transport receives resolved keys from the host and never persists service credentials. */
 export class RemoteClient {
   private options: ClientOptions;
   private readonly busy = new Set<string>();
@@ -331,7 +331,7 @@ export class RemoteClient {
               "CF-Access-Client-Secret": this.options.cloudflareAccess.clientSecret,
             } : {}) },
             body,
-            redirect: "error",
+            redirect: diagnostic && this.options.cloudflareAccess ? "manual" : "error",
             credentials: "omit",
             signal: AbortSignal.any([
               this.lifetime.signal,
@@ -340,7 +340,7 @@ export class RemoteClient {
             ]),
           });
           if (!response.ok) {
-            let code = "REMOTE_REJECTED";
+            let code = this.options.cloudflareAccess && [301,302,303,307,308,401,403].includes(response.status) ? "ACCESS_DENIED" : "REMOTE_REJECTED";
             if ((diagnostic || response.status === 409) && response.body) {
               const reader = response.body.getReader(),
                 chunks: Uint8Array[] = [];
@@ -716,7 +716,7 @@ export class RemoteLedgerClient implements LedgerPort {
     return result;
   }
   async projectDemandRead(_nodeId:string,method:import('../demand-reads.js').DemandReadMethod,input:unknown):Promise<Json> {
-    return this.command<Json>('demandRead',`demand-read:${randomUUID()}`,{method,input:JSON.parse(JSON.stringify(input))});
+    return this.command<Json>('demandRead',`demand-read:${randomUUID()}`,{method,input:JSON.parse(JSON.stringify(input))},{diagnostic:true});
   }
   async projectSnapshot(_nodeId?: string): Promise<Json> {
     // Scope is derived by the gateway; never send a caller-supplied node id.

@@ -20,7 +20,7 @@ import {executorAlertFingerprint} from "./executor-alerts.js";
 import { executorPanelSnapshot, type ExecutorPanelRecord } from "./executor-panel.js";
 import { ExecutionModelChoice, ExecutionModelsError, sameExecutionModel } from "./execution-models.js";
 import { randomUUID } from "node:crypto";
-import {readConnectionSettings,saveConnectionSettings,SaveConnectionInput} from "./connection-settings.js";
+import {readConnectionSettings,saveConnectionSettings,SaveConnectionInput,manageDevice,ManageDeviceInput} from "./connection-settings.js";
 import { SaveWorkflow, StartWorkflow, RetryWorkflowStep, CancelWorkflow, ConfigureWorkflowTask, AdoptWorkflow } from "./workflow-contracts.js";
 import { scheduledPlanInput, scheduledPlanControl } from "./scheduled-plans.js";
 import { SessionDispatchIndex, sessionDispatchOperations, sessionTaskSnapshot, sortSessionTasks } from "./session-task-monitor.js";
@@ -393,6 +393,7 @@ const projectInputs = {
   refreshNodeModels:z.object({nodeId:z.string().min(1).max(128)}).strict(),
   saveNodeModelDefault:z.object({nodeId:z.string().min(1).max(128),expectedRevision:z.number().int().nonnegative(),expectedCatalogRevision:z.string().min(1),choice:ExecutionModelChoice}).strict(),
   connectionSettings:null,
+  manageDevice:ManageDeviceInput,
   saveConnectionSettings:SaveConnectionInput,
   workflowView:z.object({workflowRunId:z.string().min(1).max(200).nullable()}).strict(),
   setTaskPresentation:z.object({commandId:z.string().min(1).max(200),taskId:z.string().min(1).max(200),visibility:z.enum(["primary","execution"])}).strict(),
@@ -647,7 +648,7 @@ export class TaskPluginSettings extends TypertRemoteService {
       if(deploymentPolicy(task.config).centralMode==='remote') {
         if(!remote?.coordinatorLedger?.projectDemandRead||remote.settingsSnapshot().paused)throw new TaskError('CENTRAL_UNAVAILABLE','Central task center unavailable');
         try {const value=await remote.coordinatorLedger.projectDemandRead(task.config.nodeId,method,parsed);return value&&typeof value==='object'&&!Array.isArray(value)&&'viewContext' in value?{...value,viewContext:{role:'planner',scope:'central',nodeId:task.config.nodeId}}:value;}
-        catch(error){if(error instanceof ProtocolError&&['UNKNOWN_OPERATION','BOUNDED_READS_UNSUPPORTED'].includes(error.code))throw new TaskError('BOUNDED_READS_UNSUPPORTED','Update the central task plugin');throw error;}
+        catch(error){if((error as {code?:string})?.code==='OPERATION_DENIED')throw new TaskError('CENTRAL_READ_DENIED',task.config.nodeId);if(error instanceof ProtocolError&&['UNKNOWN_OPERATION','BOUNDED_READS_UNSUPPORTED'].includes(error.code))throw new TaskError('BOUNDED_READS_UNSUPPORTED','Update the central task plugin');throw error;}
       }
       if(!task.projects)throw new TaskError('PROJECT_UNAVAILABLE','Project service unavailable');
       return task.projects.demandRead(method,parsed);
@@ -816,7 +817,7 @@ export class TaskPluginSettings extends TypertRemoteService {
       if (error instanceof TaskError || error instanceof ProtocolError)
         throw new RemoteError("task/project", "Project operation rejected", {
           reason: error.code,
-          ...(["WORKFLOW_SCOPE","WORKFLOW_UNBOUND","CLARIFICATION"].includes(error.code) ? {detail:error.message} : {}),
+          ...(["WORKFLOW_SCOPE","WORKFLOW_UNBOUND","CLARIFICATION","CENTRAL_READ_DENIED"].includes(error.code) ? {detail:error.message} : {}),
         });
       throw error;
     }
@@ -1194,6 +1195,13 @@ export class TaskPluginSettings extends TypertRemoteService {
         return authority.executionModels.setDefault(`settings-default:${randomUUID()}`,{...value,expectedCatalogRevision:snapshot.revision});
       }catch(error){if(error instanceof ExecutionModelsError)throw new TaskError(error.code,error.message);throw error;}
     });
+  }
+  async manageDevice(input:unknown){
+    try{return await manageDevice(this.ctx,input);}
+    catch(error){
+      const reason=error instanceof StartupSettingsError || error instanceof ProtocolError || error instanceof TaskError ? error.code:"PAIRING_FAILED";
+      throw new RemoteError("task/startup","Device pairing could not be completed",{reason});
+    }
   }
   async connectionSettings(){return await readConnectionSettings(this.ctx);}
   async saveConnectionSettings(input:unknown){try{return await saveConnectionSettings(this.ctx,input);}catch(error){if(error instanceof StartupSettingsError)throw new RemoteError("task/startup",error.message,{reason:error.code});throw error;}}
