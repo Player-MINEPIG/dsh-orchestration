@@ -97,24 +97,8 @@ select{appearance:none;-webkit-appearance:none;padding-right:42px!important;back
 @media(max-width:1100px){.project-context{position:fixed;inset:0 0 0 auto;width:min(350px,calc(100vw - 24px));height:100dvh;max-width:none;z-index:19;box-shadow:-15px 0 60px #0003;display:flex;overscroll-behavior:contain}.project-context-backdrop{display:block;position:fixed;inset:0;z-index:18;border:0;border-radius:0;background:#0008;cursor:default}.project-context-backdrop:hover{background:#0008}.project-context-head .icon-btn{min-width:40px;min-height:40px}.project-chat-actions{gap:8px}.project-chat-actions .btn{min-height:38px}}
 @media(max-width:760px){.project-chat-actions .action-label{display:none}.project-chat-actions .btn{width:38px;padding:8px;justify-content:center}.project-chat-actions .icon-btn{width:38px;height:38px}.project-context{padding:18px}.project-context-links .btn{min-height:44px}.project-context-session>.btn{min-height:44px}}
 .task-filter-groups{display:grid;gap:16px;margin:18px 0 12px}.task-filter-group{min-width:0;border:1px solid var(--line);border-radius:12px;padding:14px}.task-filter-group legend{font-size:13px;font-weight:600;padding:0 6px}.task-filter-group>.hint{font-size:12px;margin:0 0 10px}.task-filter-options{display:flex;flex-wrap:wrap;gap:8px}.task-filter-options .filter-chip{display:flex;align-items:center;gap:10px;min-height:40px;white-space:nowrap}.task-filter-options b{font-weight:500;font-variant-numeric:tabular-nums}.task-filter-result{font-size:12px}.responsibility-badge{display:block;font-size:11px;margin:8px 0}.board-card-topline{grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:7px 12px}.board-card-topline h3{grid-column:1/-1;margin-top:0}.board-card-badges{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:flex-start;gap:5px;min-width:0}.board-card-badges .badge{font-size:11px}.board-card-badges .responsibility-badge{margin:0;padding:4px 8px;border-radius:6px;background:var(--raised);line-height:1.5}.task-filter-options .filter-chip[aria-pressed="true"]{box-shadow:inset 0 0 0 1px var(--state-color,var(--strong-line));border-color:var(--state-color,var(--strong-line))}@media(max-width:760px){.task-filter-group{padding:10px}.task-filter-options{gap:6px}.task-filter-options .filter-chip{font-size:11px;padding:8px 10px;gap:7px;flex:0 1 auto}}
-.ov-controls,.ov-tools,.ov-leaf,.ov-name>div{display:flex;align-items:center;gap:8px}
-.ov-controls{justify-content:space-between;flex-wrap:wrap;color:var(--muted);font-size:12px;margin:18px 0 10px}
-.ov-table{border-radius:14px;background:var(--panel);border:1px solid var(--line);overflow:hidden;font-size:13px}
-.ov-project{border-top:1px solid var(--line)}.ov-row{display:grid;grid-template-columns:1.15fr .86fr 1.26fr minmax(96px,.55fr);align-items:center;gap:20px;padding:14px 18px}
-.ov-row>*{min-width:0;overflow-wrap:anywhere}.ov-row button{text-align:left;font-weight:550;min-height:30px;line-height:1.5;overflow-wrap:anywhere}
-.ov-row button:hover,.ov-head .selected,.ov-tools button[data-action=overview-unpin]{color:var(--accent);background:var(--hover)}
-.ov-head,.ov-group,.ov-leaf{background:var(--soft)}.ov-head{padding-block:7px;color:var(--muted)}
-.ov-head button span{padding-left:4px}.ov-name>div{gap:4px}.ov-name button{font-size:15px}.ov-tools small{margin-left:6px;color:var(--muted)}
-.ov-tools button,.ov-name [data-action=overview-expand]{min-width:28px;text-align:center;border-radius:6px;font-size:16px}
-.ov-meter{font-variant-numeric:tabular-nums;display:grid;gap:6px}.ov-meter progress{width:95%;height:7px;accent-color:var(--green)}
-.ov-action{color:var(--amber);margin-right:8px;font-weight:600}.ov-focus{line-height:1.65}
-.ov-group{padding-block:9px;border-top:1px solid var(--line)}.ov-group>button{padding-left:26px}
-.ov-leaf{border-top:1px solid var(--line);padding:12px 18px 12px 68px;gap:14px;flex-wrap:wrap;overflow-wrap:anywhere}.ov-leaf>small{margin-left:auto;color:var(--muted)}
-.ov-leaf>span{color:var(--accent)}.ov-leaf>strong{font-weight:500}
-@media(max-width:850px){.ov-row{padding:12px;gap:10px;grid-template-columns:1fr 1fr}.ov-row:not(.ov-head)>:nth-child(3){grid-column:1/2}.ov-name>div{flex-wrap:wrap}.ov-tools small{width:100%}.ov-leaf{padding:12px 14px;gap:8px}.ov-name button{font-size:13px}.ov-group>button{padding-left:10px}.ov-head button{font-size:12px}.ov-head{grid-template-columns:repeat(4,1fr);gap:3px;padding-inline:6px}.ov-table{font-size:12px}}
 .ov-shortcuts{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.ov-head button{white-space:nowrap}
-@media(max-width:760px){.ov-shortcuts{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:6px;width:100%}.ov-shortcuts .btn{padding-inline:3px;font-size:12px;min-width:0}.ov-head{grid-template-columns:.8fr 1.1fr 1.1fr .95fr}.ov-head button{padding:0;font-size:11px}.ov-head button span{padding-left:0}}
+@media(max-width:760px){.ov-shortcuts{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:6px;width:100%}.ov-shortcuts .btn{padding-inline:3px;font-size:12px;min-width:0}}
 </style>
 <style id="task-operate">
 body{line-height:1.5;letter-spacing:0;caret-color:var(--accent)}
@@ -213,6 +197,202 @@ input,select,textarea{border-radius:8px;background:var(--input);min-height:40px}
 @media(max-width:760px){.project-task-section{margin:24px 0 28px}.project-task-section>header{align-items:flex-start}.project-task-section .task-row{flex-wrap:wrap;gap:10px}.project-task-section .task-row>.task-copy{flex-basis:calc(100% - 48px)}.project-task-section .task-row>.badge{margin-left:30px}.task-timeline-item{padding-left:20px}}
 .session-timeline-card{display:grid;gap:8px;min-width:0;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}.session-timeline-card h3{font-size:14px!important;line-height:1.6;margin:0!important;overflow-wrap:anywhere}.session-timeline-card .session-identity{font-size:12px;overflow-wrap:anywhere;color:var(--muted)}.session-actions{display:flex;align-items:stretch;flex-wrap:wrap;gap:8px;margin-top:8px}.session-actions>.btn{flex:1 1 140px;min-height:44px}.single-session-timeline>.session-timeline-card{margin-top:18px}.task-session{padding:0;margin:16px 0 24px}.task-session .session-actions{margin-top:16px}.task-session-record{margin-top:20px;padding-top:20px;border-top:1px solid var(--line)}.task-session-record>.task-session{margin:10px 0 0}@media(max-width:760px){.session-actions>.btn{flex-basis:100%}}
 </style>
+<style id="personal-overview">
+.ov-page,.ov-top{
+ --ov-accent:light-dark(#5643c4,#b5a9ff);--ov-active:light-dark(#f0edff,#34334e);--ov-soft:light-dark(#f8f9fd,#222c3c);
+ --ov-line:light-dark(#e3e6f0,#394657);--ov-hover:light-dark(#f6f6ff,#2c344b);--ov-ink:light-dark(#202438,#eff0ff);
+ background:var(--panel);color:var(--ov-ink);font-variant-numeric:tabular-nums
+}
+.ov-top{padding:0 3.5%;min-height:64px;justify-content:space-between;border-color:var(--ov-line);flex-wrap:wrap;gap:8px}
+.ov-top .primary-nav{gap:24px}
+.ov-top .primary-nav button .icon{width:17px;height:17px}
+.ov-top .primary-nav button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:64px;border-radius:0;padding:0 5px;font-weight:550;position:relative}
+.ov-top .primary-nav button[aria-current=page]{background:transparent;color:var(--ov-accent)}
+.ov-top .primary-nav [aria-current=page]::after{content:"";position:absolute;inset:auto 0 -1px;height:3px;background:currentColor}
+.ov-top .primary-nav button:hover,.ov-page button:not(.fill):hover{background:var(--ov-hover)}
+.ov-page{padding:28px 3.5%;--accent:var(--ov-accent)}
+.ov-page .page-inner{max-width:1500px}
+.ov-page .btn{font-size:13px;font-weight:550;min-height:38px;padding:8px 13px;border-radius:8px}
+.ov-page .btn .icon{width:17px;height:17px}
+.ov-page .btn.fill{background:var(--ov-accent);color:light-dark(white,#17162b);border-color:var(--ov-accent)}
+.ov-page .btn.fill:hover{background:light-dark(#4330af,#c6bdff)}
+.ov-title,.ov-controls,.ov-filters,.ov-foot,.ov-legend,.ov-links{display:flex;align-items:center;flex-wrap:wrap;gap:12px;justify-content:space-between}
+.ov-title h1{font-size:24px;line-height:1.4;letter-spacing:-.02em;font-weight:670}
+.ov-title p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.ov-controls{margin:20px 0 15px}
+.ov-filters{gap:10px;flex-wrap:nowrap}
+.ov-filters label{position:relative;min-width:0}
+.ov-filters label .icon{position:absolute;width:16px;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.ov-filters #project-search{height:38px;min-height:38px;padding:7px 10px 7px 36px;border:1px solid var(--line);width:218px;max-width:100%;font-size:13px}
+.ov-filters #project-search::placeholder{color:var(--muted);opacity:1}
+.ov-filters .btn{flex:none;color:var(--muted)}
+.ov-legend,.ov-foot,.ov-links{color:var(--muted);font-size:12px;gap:10px 16px}
+.ov-legend{justify-content:flex-start}
+.ov-legend span,.ov-state{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.ov-done{--swatch:light-dark(#42b692,#53caa2);--status:light-dark(#146848,#87e4c1)}
+.ov-mine{--swatch:light-dark(#f5ab51,#f0b062);--status:light-dark(#97440a,#ffc47f)}
+.ov-running{--swatch:light-dark(#9586f1,#a799ff);--status:light-dark(#5440b6,#c5baff)}
+.ov-unstarted{--swatch:light-dark(#c4c9d9,#5a6780);--status:var(--muted)}
+.ov-waiting{--swatch:light-dark(#77a6d8,#81b7e8);--status:light-dark(#335e89,#a4d4ff)}
+.ov-state{font-size:12px;line-height:1.5;color:var(--status);font-weight:600}
+.ov-state::before,.ov-legend span::before{content:"";width:9px;height:9px;border-radius:3px;background:var(--swatch)}
+.ov-state::before{width:7px;height:7px;border-radius:50%}
+.ov-table{border:1px solid var(--ov-line);border-radius:13px;overflow:clip;--start:43px;--end:105px}
+.ov-project,.ov-leaf,.ov-group{border-top:1px solid var(--ov-line)}
+.ov-project[data-pinned=true]+.ov-project[data-pinned=false]{border-top:2px solid color-mix(in srgb,var(--ov-accent) 26%,var(--ov-line))}
+.ov-entry,.ov-project{position:relative}
+.ov-row{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,.96fr) minmax(0,1.25fr) 75px;align-items:center;gap:24px;width:100%;text-align:left;padding:12px var(--end) 12px var(--start);border-radius:0;position:relative;min-height:75px;font-size:14px}
+.ov-row>*{min-width:0;overflow-wrap:anywhere}
+.ov-page .ov-row:focus-visible{outline-offset:-3px}
+.ov-head,.ov-group,.ov-leaf{background:var(--ov-soft)}
+.ov-row.ov-head{min-height:44px;padding-block:4px}
+.ov-head button,.ov-reset{display:inline-flex;align-items:center;justify-self:start;gap:6px;font-size:12px;font-weight:600;min-height:34px;color:var(--muted);white-space:nowrap;padding:4px 6px;margin-left:-6px;border-radius:6px}
+.ov-head .icon{width:15px;height:15px;opacity:.66}
+.ov-head button.selected{color:var(--ov-accent);background:var(--ov-active)}
+.ov-head button.selected .icon{opacity:1;stroke-width:2.25}
+.ov-name,.ov-progress,.ov-actions,.ov-leaf{display:flex;align-items:center;gap:11px}
+.ov-symbol{width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:color-mix(in srgb,var(--symbol) 13%,var(--panel));color:var(--symbol);flex:none}
+.ov-blue{--symbol:light-dark(#336eca,#90bcff)}.ov-purple{--symbol:light-dark(#7551cb,#bcacff)}
+.ov-rose{--symbol:light-dark(#b34879,#f69ac4)}.ov-teal{--symbol:light-dark(#0b8088,#66d4d2)}
+.ov-amber{--symbol:light-dark(#b46014,#ffbb73)}.ov-green{--symbol:light-dark(#18825b,#60d4aa)}
+.ov-copy{display:block;min-width:0}
+.ov-name strong{display:block;font-weight:620;line-height:1.45;font-size:14px}
+.ov-copy small{display:block;font-size:12px;line-height:1.5;color:var(--muted);margin-top:4px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.ov-entry:has(.ov-actions button:hover) .ov-main,.ov-group[aria-expanded=true],.ov-main[aria-expanded=true]{background:color-mix(in srgb,var(--ov-active) 35%,var(--panel))}
+.ov-actions,.ov-grip,.ov-fold{align-items:center;justify-content:center;position:absolute;top:50%;transform:translateY(-50%);color:var(--muted);display:flex}
+.ov-actions{gap:1px;right:40px}
+.ov-actions button,.ov-grip{display:grid;place-items:center;width:32px;height:36px;padding:0;border-radius:7px}
+.ov-actions button .icon{width:17px;height:17px}
+.ov-actions button[aria-pressed] .icon{transform:rotate(30deg);transition:transform .18s ease-out}
+.ov-actions button[aria-pressed=true] .icon{transform:rotate(0)}
+.ov-actions button[aria-pressed=true]{color:var(--ov-accent);background:var(--ov-active)}
+.ov-actions button[aria-pressed=true] .icon{fill:color-mix(in srgb,currentColor 22%,transparent)}
+.ov-grip{left:5px;cursor:grab;touch-action:none;color:var(--strong-line);z-index:1}
+.ov-grip .icon{stroke-width:3.2;width:18px;height:18px}
+.ov-page .ov-actions button:hover,.ov-page .ov-grip:hover,.ov-reset{color:var(--ov-accent)}
+.ov-fold{right:14px;width:20px;height:32px}
+.ov-fold .icon{height:16px;width:16px;transition:transform .18s cubic-bezier(.2,.7,.2,1)}
+[aria-expanded=true]>.ov-fold .icon{transform:rotate(90deg);color:var(--ov-accent)}
+.ov-meter,.ov-focus{display:grid;gap:4px}
+.ov-meter,.ov-date{font-size:13px;color:var(--muted)}
+.ov-meter small{font-size:11px;color:var(--amber)}
+.ov-bar{display:flex;gap:3px;flex:1;min-width:0}
+.ov-bar i{height:9px;background:var(--swatch);border-radius:3px;flex:1}
+.ov-bar.dense{gap:1px}
+.ov-bar.dense i{min-width:2px}
+.ov-ratio{white-space:nowrap;font-size:12px}
+.ov-focus{line-height:1.45}
+.ov-subject:empty{display:none}
+.ov-date.today{font-weight:600;color:var(--ov-accent)}
+.ov-date.late{color:var(--status-error)}
+.ov-row.ov-group{min-height:60px;padding-block:9px}
+.ov-group .ov-name{padding-left:22px;gap:8px}
+.ov-group .ov-name strong,.ov-group .ov-subject,.ov-leaf{font-size:13px}
+.ov-group .ov-name .icon{width:17px;height:17px;color:var(--muted)}
+.ov-leaf,.ov-empty{padding:10px 26px 10px calc(var(--start) + 48px);min-height:52px;flex-wrap:wrap;gap:8px 14px;overflow-wrap:anywhere}
+.ov-leaf{background:color-mix(in srgb,var(--ov-soft) 40%,var(--panel))}
+.ov-leaf>strong{font-weight:500}
+.ov-leaf>small{margin-left:auto;color:var(--muted);font-size:12px}
+.ov-leaf .btn{padding:5px 10px;min-height:32px}
+.ov-leaf .ov-task{color:var(--ov-accent);padding-inline:0;text-align:left}
+.ov-empty{margin:0;padding:22px;text-align:center;font-size:13px;color:var(--muted)}
+.ov-foot{margin-top:14px;line-height:1.6}
+.ov-foot .ov-reset{display:inline-flex;margin:0;padding:4px 6px;font-size:12px;min-height:30px}
+.ov-links{margin-top:20px;justify-content:flex-start;border-top:1px solid var(--ov-line);padding-top:10px}
+.ov-links .btn{padding-inline:6px;font-weight:500}
+.ov-foot{position:relative}
+.ov-table[aria-busy=true] .ov-grip,.ov-table[aria-busy=true] .ov-actions button{cursor:progress;opacity:.5}
+.ov-page.reordering,.ov-page.reordering *{cursor:grabbing!important;user-select:none}
+.ov-project.moving{opacity:.45}
+.ov-project[data-drop]::after{content:"";position:absolute;left:6px;right:6px;height:3px;border-radius:4px;background:var(--ov-accent);z-index:2;pointer-events:none}
+.ov-project[data-drop=before]::after{top:0}.ov-project[data-drop=after]::after{bottom:0}
+.ov-page .ov-ghost{position:fixed;left:0;top:0;z-index:30;pointer-events:none;width:max-content;max-width:min(290px,90vw);padding:9px 14px;gap:9px;background:var(--panel);box-shadow:0 8px 28px #15173938;border-radius:10px}
+.ov-ghost .ov-copy small{display:none}.ov-ghost .ov-symbol{width:26px;height:26px}
+.ov-ghost.invalid{opacity:.72}
+[data-drop-page]{position:absolute;inset:0;display:grid;place-content:center;min-height:36px;background:var(--ov-active);color:var(--ov-accent);font-size:13px}
+[data-drop-page][data-drop]{background:var(--ov-accent);color:var(--panel)}
+.ov-top .task-view-switch{align-self:center}
+@media(prefers-reduced-motion:no-preference){
+ .ov-group,.ov-leaf{animation:ov-reveal .17s cubic-bezier(.2,.7,.2,1)}
+ @keyframes ov-reveal{from{opacity:.65;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
+}
+@media(max-width:850px){.ov-top .primary-nav button .icon{display:none}}
+@media(min-width:1250px){
+ .ov-name strong{font-size:15px}.ov-head button,.ov-state,.ov-ratio{font-size:13px}
+ .ov-progress{padding-right:6%}
+ .ov-top .primary-nav{gap:30px}
+ .ov-main .ov-subject,.ov-top .primary-nav button{font-size:15px}
+ .ov-group .ov-name strong,.ov-group .ov-subject{font-size:14px}
+}
+@media(max-width:960px){
+ .ov-table{--start:35px;--end:92px}
+ .ov-row{gap:14px;grid-template-columns:minmax(0,1.45fr) minmax(0,.85fr) minmax(0,1.3fr) 64px}
+ .ov-grip{left:1px}.ov-fold{right:7px}.ov-actions{right:28px}
+ .ov-name,.ov-progress{gap:8px}.ov-symbol{width:31px;height:31px}
+ .ov-name strong{font-size:13px}.ov-subject{font-size:13px}.ov-copy small{margin-top:2px}
+ .ov-page,.ov-top{padding-inline:18px}.ov-top .primary-nav{gap:12px;width:auto}
+ .ov-top .primary-nav button{flex:none}.ov-top{align-items:center}
+ .ov-page .ov-shortcuts{display:flex;gap:7px;width:auto}
+ .ov-page .ov-shortcuts .btn{padding-inline:10px}
+ .ov-legend{gap:8px 12px}.ov-filters #project-search{width:182px}
+}
+@media(max-width:700px){
+ .ov-top{min-height:0;padding:0 14px;gap:6px}
+ .ov-top .primary-nav{gap:8px}.ov-top .primary-nav button{min-height:48px;padding:0 4px;font-size:13px}
+ .ov-top .task-view-switch button{font-size:12px;min-height:28px;padding:4px 8px}
+ .ov-page{padding:18px 14px}
+ .ov-title h1{font-size:21px}.ov-title p{font-size:12px;margin-top:2px}
+ .ov-title>div:first-child{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+ .ov-page .ov-shortcuts{width:100%;flex-wrap:nowrap}
+ .ov-page .ov-shortcuts .btn{flex:auto;padding-inline:5px;font-size:12px;white-space:nowrap;gap:5px}
+ .ov-controls{margin:12px 0;gap:13px}
+ .ov-filters{width:100%;gap:8px}.ov-filters label{flex:1}
+ .ov-filters #project-search{width:100%;min-width:0}
+ .ov-legend{gap:6px 14px}.ov-legend span{gap:4px}
+ .ov-table{--start:35px}
+ .ov-row.ov-head{display:flex;align-items:center;justify-content:space-between;gap:0;padding:3px 10px;min-height:40px}
+ .ov-head button{font-size:12px;gap:2px;margin:0;padding:4px 3px}.ov-head .icon{width:14px}
+ .ov-row:not(.ov-head){grid-template-columns:minmax(0,1fr) auto;padding:12px 14px 14px var(--start);gap:8px 12px}
+ .ov-name{grid-column:1/-1;padding-right:86px;align-self:start;min-height:36px}
+ .ov-symbol{width:30px;height:30px;border-radius:9px}
+ .ov-symbol .icon{width:18px;height:18px}.ov-copy small{font-size:11px}
+ .ov-grip,.ov-actions,.ov-main .ov-fold{top:31px}
+ .ov-actions button,.ov-grip{height:42px}
+ .ov-focus:not(:has(.ov-state)){display:none}
+ .ov-focus{grid-column:1/-1;display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 8px}
+ .ov-meter{grid-row:2;grid-column:1}.ov-date{grid-row:2;grid-column:2;font-size:12px}
+ .ov-row.ov-group{padding-left:var(--start);padding-block:10px}
+ .ov-group .ov-name{padding:0 20px 0 0;min-height:22px}
+ .ov-group .ov-fold{top:22px}.ov-leaf{padding:12px 14px 12px var(--start);gap:8px}
+ .ov-leaf>small{margin:0 auto 0 0}.ov-leaf strong,.ov-leaf .ov-task{max-width:100%}
+ .ov-foot{gap:4px}.ov-progress{gap:9px}.ov-bar i{height:8px}
+}
+@media(max-width:490px){
+ .ov-top{padding:0 12px 8px;justify-content:center;gap:9px}
+ .ov-top .primary-nav{width:100%;justify-content:space-between;gap:2px}
+ .ov-top .primary-nav button{flex:1;min-height:44px}
+ .ov-top .task-view-switch{margin-left:auto}
+ .ov-page{padding:14px 12px}.ov-legend{font-size:11px;gap:6px 9px}
+ .ov-page .ov-shortcuts .btn{font-size:12px;gap:4px}
+ .ov-page .ov-shortcuts .icon{width:15px;height:15px}
+ .ov-table{--start:31px}.ov-row:not(.ov-head){gap:7px 10px;padding-right:10px}
+ .ov-grip{width:30px;left:0}.ov-head button{font-size:11px}.ov-row.ov-head{padding-inline:4px}
+ .ov-leaf{padding-left:16px}.ov-foot{font-size:11px}
+}
+@media(max-width:360px){
+ .ov-page .ov-shortcuts .icon{display:none}.ov-page .ov-shortcuts .btn{padding-inline:2px}
+ .ov-legend{gap:6px 9px;justify-content:space-between}.ov-legend span::before{width:7px;height:7px}
+ .ov-head button{padding-inline:1px}.ov-head .icon{width:11px}
+ .ov-name{gap:6px;padding-right:80px}.ov-actions{right:24px;gap:0}.ov-fold{right:3px}
+ .ov-table{--start:29px}.ov-grip{width:28px}.ov-symbol{width:26px;height:26px}.ov-name strong{font-size:13px}
+}
+@media(max-width:295px){
+ .ov-head button{font-size:10px;gap:1px}.ov-legend{display:grid;grid-template-columns:auto auto;justify-content:start;column-gap:16px}
+ .ov-title>div:first-child{gap:6px}.ov-title h1{font-size:18px}.ov-symbol{display:none}
+ .ov-page,.ov-top{padding-inline:8px}.ov-table{--start:27px}.ov-head .icon{width:10px}
+ .ov-page .ov-shortcuts{gap:4px}.ov-page .ov-shortcuts .btn{font-size:11px}
+}
+</style>
 </head>
 <body><div id="app"></div><div id="overlays"></div><div id="prototype"></div><div id="toast" role="status" hidden></div>
 <script>
@@ -239,7 +419,8 @@ const labels={observed:'仅观察',inbox:'等待执行端接收',waiting:'等待
 const runStatus=t=>t.runStatus,resultStatus=t=>t.resultStatus;
 const badge=(status,label=labels[status])=>`<span class="badge ${status}" data-status="${status}"><span class="dot"></span>${esc(label)}</span>`;
 function rail(){return `<aside class="rail" aria-label="DSH 导航"><div class="brand" aria-label="DeepSeek Harness">${MARK}</div><button data-action="new-chat" title="新会话" aria-label="新会话">${icon('chat')}</button><button data-action="home" class="selected" title="项目与任务" aria-label="项目与任务">${icon('projects')}</button><button data-action="plugins" title="插件" aria-label="插件">${icon('plug')}</button><button data-action="workspaces" title="工作区" aria-label="工作区">${icon('folder')}</button><button data-action="search" title="搜索项目" aria-label="搜索项目">${icon('search')}</button><span class="sample">交互原型 · 示例数据</span><div class="spacer"></div></aside>`}
-function primaryNavigation(){if(isReadOnly())return `<nav class="primary-nav" aria-label="任务系统导航"><button data-action="home" aria-current="page">本机任务</button><button data-action="task-settings">设置</button></nav>`;const active=state.view==='hub'?'tasks':state.view==='fullpanel'?'fullpanel':'projects';return `<nav class="primary-nav" aria-label="任务系统导航">${[['global-tasks','tasks','任务'],['projects','projects','项目'],['fullpanel','fullpanel','完整面板'],['task-settings','settings','设置']].map(([action,key,label])=>`<button type="button" data-action="${action}"${active===key?' aria-current="page"':''}>${label}</button>`).join('')}</nav>`;}
+function primaryNavigation(showIcons=false){if(isReadOnly())return `<nav class="primary-nav" aria-label="任务系统导航"><button data-action="home" aria-current="page">本机任务</button><button data-action="task-settings">设置</button></nav>`;const active=state.view==='hub'?'tasks':state.view==='fullpanel'?'fullpanel':'projects';
+ const symbols={tasks:'tasks',projects:'projects',fullpanel:'ovPanel',settings:'ovSettings'};return `<nav class="primary-nav" aria-label="任务系统导航">${[['global-tasks','tasks','任务'],['projects','projects','项目'],['fullpanel','fullpanel','完整面板'],['task-settings','settings','设置']].map(([action,key,label])=>`<button type="button" data-action="${action}"${active===key?' aria-current="page"':''}>${showIcons?icon(symbols[key]):''}${label}</button>`).join('')}</nav>`;}
 function viewSwitcher(){const capabilities=state.records?.viewCapabilities ?? {planner:true,executor:true};return `<div class="task-view-switch" role="group" aria-label="任务面板视图">${[['planner','中央任务中心'],['executor','本机活动']].map(([view,label])=>`<button type="button" data-action="task-view" data-id="${view}" aria-pressed="${state.taskView===view}"${capabilities[view]?'':` disabled title="当前无法读取${label}"`}>${label}</button>`).join('')}</div>`;}
 function topbar(title,subtitle,actions=''){return `<header class="topbar"><div class="title-wrap"><h1>${title}</h1>${subtitle?`<small>${subtitle}</small>`:''}</div><div class="topbar-actions">${actions}${viewSwitcher()}${primaryNavigation()}</div></header>`}
 
@@ -468,43 +649,133 @@ async function personalAction(a,id){
 }
 const overviewOpen=new Set(),groupOpen=new Set();
 const sortLabels={title:['名称升序','名称降序'],progress:['完成率从高到低','完成率从低到高'],focus:['需介入优先','其他优先'],due:['日期从近到远','日期从远到近']};
+Object.assign(paths,{
+ ovPanel:'M3 4h18v16H3zM3 9h18M10 9v11',ovSettings:'M3 7h5m5 0h8M3 17h9m5 0h4M13 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M17 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0',
+ ovBranch:'M5 4v10h14m-5-5 5 5-5 5',ovFold:'m9 5 7 7-7 7',
+ ovPin:'M6 3h12v2l-2 1v5l3 3v2H5v-2l3-3V6L6 5zM12 16v6',
+ ovGrip:'M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1',
+ ovOpen:'M14 4h6v6m0-6-9 9 M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4',
+ ovPeople:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2',
+ ovInbox:'M3 13 6 4h12l3 9v7H3zM3 13h6l1 3h4l1-3h6',
+ ovCalendar:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4M17 3v4M3 10h18M8 15h3',
+ ovSort:'M4 6h16M4 12h12M4 18h8',ovAsc:'M4 6h6M4 12h11M4 18h16',
+ ovDesc:'M4 6h16M4 12h11M4 18h6',ovMap:'M9 3h6v6H9zM3 15h6v6H3zM15 15h6v6h-6zM12 9v3M6 15v-3h12v3',
+ ovBook:'M12 6Q8 3 2 4v14q6-1 10 2 4-3 10-2V4q-6-1-10 2v14',
+ ovGlasses:'M2 12l2-7h2M22 12l-2-7h-2M10 13q2-3 4 0M2 11h8v4a4 4 0 0 1-8 0zM14 11h8v4a4 4 0 0 1-8 0z',
+ ovLearn:'M2 9l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v7',
+ ovCalc:'M5 2h14v20H5zM8 6h8M9 11h.1M15 11h.1M9 15h.1M15 15h.1M9 18h.1M15 18h.1',
+ ovChat:'M21 11a9 8 0 0 1-9 8l-4-1-5 3 1-6a9 8 0 1 1 17-4M8 11h.2M12 11h.2M16 11h.2'
+});
+const overviewKinds=[
+ [/工资|薪酬|核算|财务|预算|计件|payroll|financ/i,'ovCalc','green'],
+ [/眼镜|穿戴|glasses|wearable/i,'ovGlasses','teal'],
+ [/培训|学习|课程|教育|training|course/i,'ovLearn','amber'],
+ [/编排|工作流|调度|orchestrat|workflow/i,'ovMap','purple'],
+ [/阅读|创作|小说|角色|文档|book|story|writing/i,'ovBook','rose'],
+ [/消息|聊天|群聊|对话|chat|messag/i,'ovChat','blue']
+];
+function overviewSymbol(r){
+ const kind=overviewKinds.find(([match])=>match.test(r.title))||overviewKinds.find(([match])=>match.test(r.caption));
+ let seed=0;
+ for(const c of r.id)seed=(31*seed+c.codePointAt(0))>>>0;
+ const [,name,color]=kind||[null,['folder','projects','file','memory'][seed%4],overviewKinds[seed%overviewKinds.length][2]];
+ return `<span class="ov-symbol ov-${color}">${icon(name)}</span>`;
+}
+const overviewLabels={done:'已完成',mine:'等我处理',running:'Agent 执行中',unstarted:'未开始',waiting:'待跟进'};
+function overviewPhase(r){
+ if(r.focus?.action)return 'mine';
+ if(r.focus)return r.focus.phase||'waiting';
+ return r.total&&r.done===r.total?'done':null;
+}
+function overviewMeter(r){
+ const missing=r.missing?`<small>${r.missing} 项完成时间缺失</small>`:'';
+ if(!r.total)return `<span class="ov-meter">暂无活跃任务${missing}</span>`;
+ const percent=Math.round(100*r.done/r.total)+'%';
+ const counts=r.counts||{done:r.done,waiting:r.total-r.done};
+ const slices=Object.keys(overviewLabels).filter(k=>counts[k]);
+ const label=slices.map(k=>overviewLabels[k]+' '+counts[k]+' 项').join('，');
+ const dense=r.total>16;
+ const bar=slices.map(k=>dense?`<i class="ov-${k}" style="flex:${counts[k]}"></i>`:`<i class="ov-${k}"></i>`.repeat(counts[k])).join('');
+ const scope=r.active===undefined?'本组':r.active?r.active+' 个进行中里程碑':'近 '+state.listResult.days+' 天';
+ return `<span class="ov-meter" title="${scope} · ${percent} · ${label}">
+  <span class="ov-progress"><span role="img" aria-label="${label}" class="ov-bar${dense?' dense':''}">${bar}</span>
+  <span class="ov-ratio">${r.done} / ${r.total}</span></span>${missing}</span>`;
+}
+function overviewDate(day){
+ if(!day)return '<span class="ov-date">—</span>';
+ const now=new Date(),today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+ const label=day===today?'今天':day.slice(0,4)===today.slice(0,4)?day.slice(5).replace('-','/'):day;
+ return `<time class="ov-date ${day<today?'late':day===today?'today':''}" datetime="${esc(day)}" title="${esc(day)}">${esc(label)}</time>`;
+}
+function overviewCells(r){
+ const phase=overviewPhase(r);
+ const status=phase?`<span class="ov-state ov-${phase}">${overviewLabels[phase]}${r.focus?.action?' · '+esc(r.focus.action):''}</span>`:'';
+ return `${overviewMeter(r)}<span class="ov-focus">${status}<span class="ov-subject">${esc(r.focus?.title||(phase?'':'—'))}</span></span>
+  ${overviewDate(r.due)}<span class="ov-fold">${icon('ovFold')}</span>`;
+}
+function overviewLeaf(t){
+ const phase=t.done?'done':t.action?'mine':t.running?'running':t.unstarted?'unstarted':'waiting';
+ return `<div class="ov-leaf">
+  <span class="ov-state ov-${phase}">${esc(t.action||overviewLabels[phase])}</span>
+  ${t.personal?`<strong>${esc(t.title)}</strong>`:personalButton('task',t.id,esc(t.title),'ov-task')}
+  <small>${t.personal?'本人':'Agent'} · ${t.done?(t.completed?'完成于 '+esc(t.completed.slice(0,10)):'完成时间缺失'):esc(t.due||'无目标日')}</small>
+  ${t.personal?personalButton('overview-done',JSON.stringify([t.id,t.revision,!t.done]),t.done?'重开':'完成'):''}</div>`;
+}
+function overviewGroups(p,kind){
+ const detail=p.detail;
+ return (detail?.[kind]||[]).map(g=>{
+   const key=JSON.stringify([p.id,kind,g.id]),expanded=groupOpen.has(key);
+   const tasks=expanded?detail.tasks.filter(t=>g.id?t[kind].includes(g.id):!t.branches.some(id=>detail.branches.some(b=>b.id===id))):[];
+   return `<button type="button" class="ov-row ov-group" data-action="overview-group" aria-expanded="${expanded}" data-id="${esc(key)}">
+     <span class="ov-name">${icon('ovBranch')}<strong>${kind==='milestones'?'里程碑 · ':''}${esc(g.title)}</strong></span>
+     ${overviewCells(g)}</button>${expanded?tasks.map(overviewLeaf).join('')||'<p class="ov-empty">暂无活跃任务</p>':''}`;
+ }).join('');
+}
+function overviewManual(){return !state.overviewSort&&!state.search;}
+function overviewProject(p){
+ const r=p.progress,expanded=overviewOpen.has(p.id),id=esc(p.id),name=esc(p.title);
+ const caption=r.caption&&r.caption!==p.title?r.caption:r.active?r.active+' 个进行中里程碑':'近 '+state.listResult.days+' 天';
+ const pin=r.pinned?'取消置顶':'置顶';
+ const description=[caption,r.total?'已完成 '+r.done+' / '+r.total:'暂无活跃任务',overviewLabels[overviewPhase(r)],r.focus?.action,r.focus?.title,r.due?'目标日 '+r.due:null].filter(Boolean).join('，');
+ const grip=overviewManual()&&(r.up||r.down)?`<button type="button" class="ov-grip" data-id="${id}" title="拖动调整顺序" aria-label="拖动排序，${name}" aria-describedby="ov-move-help">${icon('ovGrip')}</button>`:'';
+ return `<section class="ov-project" data-dom-key="overview:${id}" data-project="${id}" data-pinned="${r.pinned}">
+  <div class="ov-entry">
+   ${grip}
+   <button type="button" class="ov-row ov-main" data-action="overview-expand" data-id="${id}" aria-expanded="${expanded}" aria-label="${expanded?'收起':'展开'}${name}" aria-description="${esc(description)}">
+    <span class="ov-name">${overviewSymbol(r)}<span class="ov-copy"><strong>${name}</strong><small title="${esc(caption)}">${esc(caption)}</small></span></span>
+    ${overviewCells(r)}
+   </button>
+   <div class="ov-actions">
+    <button type="button" data-action="overview-${r.pinned?'unpin':'pin'}" data-id="${id}" title="${pin}" aria-label="${pin}${name}" aria-pressed="${r.pinned}">${icon('ovPin')}</button>
+    <button type="button" data-action="project" data-id="${id}" title="项目详情" aria-label="进入${name}详情">${icon('ovOpen')}</button>
+   </div>
+  </div>
+  ${expanded?overviewGroups(p,'milestones')+overviewGroups(p,'branches')||'<p class="ov-empty">暂无活跃任务</p>':''}
+ </section>`;
+}
 function overviewTable(ps){
  const header=(column,name)=>{
    const sort=state.overviewSort?.column===column?state.overviewSort:null;
    const next=!sort?sortLabels[column][0]:sort.reverse?'恢复手排':sortLabels[column][1];
-   return `<button data-action="overview-sort" data-id="${column}" title="${next}" aria-label="${name}，切换到${next}" class="${sort?'selected':''}">${name} <span>${sort?((sort.reverse!==['title','due'].includes(column))?'↑':'↓'):'↕'}</span></button>`;
+   const glyph=!sort?'ovSort':sort.reverse!==['title','due'].includes(column)?'ovAsc':'ovDesc';
+   return `<button type="button" data-action="overview-sort" data-id="${column}" title="${next}" aria-label="${name}，切换到${next}" class="${sort?'selected':''}">${name}${icon(glyph)}</button>`;
  };
- const cells=r=>`<div class="ov-meter">${r.total?`<span>${r.done} / ${r.total} · ${Math.round(100*r.done/r.total)}%</span><progress value="${r.done}" max="${r.total}"></progress>`:'暂无活跃任务'}
- ${r.missing?`<small>${r.missing} 项完成时间缺失</small>`:''}</div>
- <div class="ov-focus">${r.focus?.action?`<span class="ov-action">${esc(r.focus.action)}</span>`:''}${esc(r.focus?.title||'—')}</div><time>${esc(r.due||'—')}</time>`;
- const control=(id,a,label,glyph,disabled=false)=>`<button data-action="overview-${a}" data-id="${esc(id)}" aria-label="${label}" title="${label}" ${disabled?'disabled':''}>${glyph}</button>`;
- const leaf=t=>`<div class="ov-leaf"><span>${t.done?'✓':t.action?esc(t.action):t.running?'执行中':'待开始'}</span>
- ${t.personal?`<strong>${esc(t.title)}</strong>`:personalButton('task',t.id,esc(t.title))}
- <small>${t.personal?'本人':'Agent'} · ${t.done?(t.completed?'完成于 '+esc(t.completed.slice(0,10)):'完成时间缺失'):esc(t.due||'无目标日')}</small>
- ${t.personal?personalButton('overview-done',JSON.stringify([t.id,t.revision,!t.done]),t.done?'重开':'完成'):''}</div>`;
- function groups(p,kind){
-   const detail=p.detail;
-   return (detail?.[kind]||[]).map(g=>{
-     const key=JSON.stringify([p.id,kind,g.id]),expanded=groupOpen.has(key);
-     const tasks=detail.tasks.filter(t=>g.id?t[kind].includes(g.id):!t.branches.some(id=>detail.branches.some(b=>b.id===id)));
-     return `<div class="ov-row ov-group"><button data-action="overview-group" aria-expanded="${expanded}" data-id="${esc(key)}">${expanded?'▾':'▸'} ${kind==='milestones'?'里程碑 · ':''}${esc(g.title)}</button>${cells(g)}</div>${expanded?tasks.map(leaf).join('')||'<p class="hint">暂无活跃任务</p>':''}`;
-   }).join('');
- }
- const body=ps.map(p=>{
-   const r=p.progress,expanded=overviewOpen.has(p.id),hand=!state.overviewSort&&!state.search;
-   return `<section class="ov-project" data-project="${esc(p.id)}">
-    <div class="ov-row"><div class="ov-name">
-     <div><button data-action="overview-expand" data-id="${esc(p.id)}" aria-expanded="${expanded}" aria-label="${expanded?'收起':'展开'}${esc(p.title)}">${expanded?'▾':'▸'}</button>
-     <button data-action="project" data-id="${esc(p.id)}">${esc(p.title)}</button></div>
-     <div class="ov-tools">${control(p.id,r.pinned?'unpin':'pin',r.pinned?'取消置顶':'置顶',r.pinned?'★':'☆')}
-     ${hand?control(p.id,'up','上移','↑',!r.up)+control(p.id,'down','下移','↓',!r.down):''}
-     <small>${r.active?r.active+' 个进行中里程碑':'近 '+state.listResult.days+' 天'}</small></div></div>${cells(r)}</div>
-     ${expanded?groups(p,'milestones')+groups(p,'branches')||'<p class="hint">暂无活跃任务</p>':''}</section>`;
- }).join('');
- return `<div class="ov-controls"><span>业务叶任务等权计数 · ${state.overviewSort?sortLabels[state.overviewSort.column][Number(state.overviewSort.reverse)]:'手动顺序'}</span>
- ${btn('overview-window','全局近期窗口 · '+state.listResult.days+' 天')}</div>
- <div class="ov-table"><div class="ov-row ov-head">${header('title','项目')}${header('progress','完成比例')}${header('focus','当前关注')}${header('due','目标日')}</div>
- ${body||'<p class="empty">没有匹配的项目</p>'}</div>`;
+ const {days}=state.listResult;
+ const phases=['done','mine','running','unstarted'];
+ if(ps.some(p=>p.progress.counts?.waiting))phases.push('waiting');
+ const legend=phases.map(k=>`<span class="ov-${k}">${overviewLabels[k]}</span>`).join('');
+ const sort=state.overviewSort;
+ const hint=sort?sortLabels[sort.column][Number(sort.reverse)]+' · '+btn('overview-reset','恢复手排','ov-reset'):state.search?'清空搜索后可拖动排序':'拖动项目左侧的手柄调整顺序';
+ return `<div class="ov-controls">
+   <div class="ov-filters"><label>${icon('search')}<input type="search" id="project-search" placeholder="搜索项目" aria-label="搜索项目" maxlength="500" value="${esc(state.search)}"></label>
+    ${btn('overview-window',icon('ovCalendar')+'近 '+days+' 天','outline',`aria-label="全局近期窗口 · ${days} 天" title="全局近期窗口，适用于没有进行中里程碑的项目"`)}</div>
+   <div class="ov-legend">${legend}</div>
+  </div>
+  <div class="ov-table"><div class="ov-row ov-head">${header('title','项目')}${header('progress','完成比例')}${header('focus','当前关注')}${header('due','目标日')}</div>
+   ${ps.map(overviewProject).join('')||`<p class="ov-empty">${state.search?'没有匹配的项目':'暂无项目，点「新建项目」开始。'}</p>`}
+  </div>
+  <div class="ov-foot"><span>每格代表一项任务，颜色表示状态。任务较多时按比例显示。</span><span>${hint}</span></div>
+  <span hidden id="ov-move-help">在同一分区内拖动，或按住 Alt 键并使用方向键移动。</span>`;
 }
 async function overviewRead(page){
  const value=await api('personalOverview',{page,search:state.search||undefined,sort:state.overviewSort||undefined});
@@ -523,19 +794,131 @@ async function overviewRead(page){
  }));
  return value;
 }
-async function overviewAction(action,id){
+let overviewDrag=null;
+function overviewDrop(d){
+ const el=document.elementFromPoint(d.x,d.y);
+ const edge=el?.closest('[data-drop-page]');
+ if(edge)return {target:edge,anchor:edge.dataset.anchor,placement:edge.dataset.dropPage,delta:edge.dataset.dropPage==='before'?-1:1};
+ const target=el?.closest('.ov-project');
+ if(!target||target===d.source||target.dataset.pinned!==d.source.dataset.pinned)return null;
+ const box=target.querySelector('.ov-main').getBoundingClientRect();
+ const ratio=(d.y-box.top)/box.height;
+ const after=Math.abs(ratio-.5)<.08
+   ? Boolean(d.source.compareDocumentPosition(target)&Node.DOCUMENT_POSITION_FOLLOWING)
+   : ratio>.5;
+ const sibling=after?target.nextElementSibling:target.previousElementSibling;
+ if(sibling===d.source)return null;
+ return {target,anchor:target.dataset.project,placement:after?'after':'before',delta:0};
+}
+function updateOverviewDrag(d){
+ if(!d.source.isConnected)return finishOverviewDrag();
+ if(d.drop)delete d.drop.target.dataset.drop;
+ d.drop=overviewDrop(d);
+ if(d.drop)d.drop.target.dataset.drop=d.drop.placement;
+ d.ghost.style.transform=`translate(${Math.min(d.x+14,innerWidth-d.ghost.offsetWidth-6)}px,${d.y-18}px)`;
+ d.ghost.classList.toggle('invalid',!d.drop);
+ const box=d.page.getBoundingClientRect();
+ const edge=d.y<box.top+42?-1:d.y>box.bottom-42?1:0;
+ cancelAnimationFrame(d.frame);
+ if(edge&&d.y>=box.top&&d.y<=box.bottom)d.frame=requestAnimationFrame(()=>{
+   const before=d.page.scrollTop;
+   d.page.scrollTop+=edge*10;
+   if(before!==d.page.scrollTop)updateOverviewDrag(d);
+ });
+}
+function finishOverviewDrag(){
+ const d=overviewDrag;
+ if(!d)return;
+ overviewDrag=null;
+ if(d.grip.hasPointerCapture(d.pointer))d.grip.releasePointerCapture(d.pointer);
+ if(!d.ghost)return;
+ cancelAnimationFrame(d.frame);
+ d.ghost.remove();
+ d.edges.forEach(e=>e.remove());
+ d.source.classList.remove('moving');
+ d.page.classList.remove('reordering');
+ if(d.drop)delete d.drop.target.dataset.drop;
+ schedulePoll();
+}
+function moveOverviewProject(id,revision,drop){
+ if(!drop||!overviewManual()||state.view!=='projects')return;
+ const {anchor,placement,delta}=drop;
+ void overviewAction('move',id,{operation:{anchor,placement},delta,revision})
+   .catch(error=>notify(error.message||'排序未保存，请重试','error'));
+}
+document.addEventListener('pointerdown',event=>{
+ const grip=event.target.closest('.ov-grip');
+ if(!grip||event.button!==0||!event.isPrimary||overviewDrag||state.orderSaving||!overviewManual())return;
+ const source=grip.closest('.ov-project');
+ overviewDrag={source,grip,page:grip.closest('.ov-page'),pointer:event.pointerId,x:event.clientX,y:event.clientY,revision:state.listResult.revision,edges:[]};
+ grip.setPointerCapture(event.pointerId);
+});
+document.addEventListener('pointermove',event=>{
+ const d=overviewDrag;
+ if(!d||event.pointerId!==d.pointer)return;
+ if(!d.ghost){
+   if(Math.hypot(event.clientX-d.x,event.clientY-d.y)<5)return;
+   // Keep pointer capture and original revision stable while the list is moving.
+   readEpoch++;refreshing=false;clearTimeout(pollTimer);
+   d.ghost=d.source.querySelector('.ov-name').cloneNode(true);
+   d.ghost.classList.add('ov-ghost');
+   d.ghost.setAttribute('aria-hidden','true');
+   d.page.append(d.ghost);
+   d.source.classList.add('moving');
+   d.page.classList.add('reordering');
+   const {items,previousAnchor,nextAnchor}=state.listResult;
+   function edge(row,enabled,anchor,placement,label,container){
+     if(!enabled||!anchor||String(row.progress.pinned)!==d.source.dataset.pinned)return;
+     const el=document.createElement('div');
+     el.dataset.dropPage=placement;el.dataset.anchor=anchor;el.textContent=label;
+     d.page.querySelector(container).append(el);d.edges.push(el);
+   }
+   edge(items[0],items[0]?.progress.up,previousAnchor,'before','移到上一页末尾','.ov-head');
+   edge(items.at(-1),items.at(-1)?.progress.down,nextAnchor,'after','移到下一页开头','.ov-foot');
+ }
+ d.x=event.clientX;d.y=event.clientY;
+ updateOverviewDrag(d);
+});
+document.addEventListener('pointerup',event=>{
+ const d=overviewDrag;
+ if(!d||event.pointerId!==d.pointer)return;
+ d.x=event.clientX;d.y=event.clientY;
+ const drop=d.ghost&&overviewDrop(d);
+ finishOverviewDrag();
+ if(drop)moveOverviewProject(d.source.dataset.project,d.revision,drop);
+});
+for(const eventName of ['pointercancel','lostpointercapture']){
+ document.addEventListener(eventName,event=>{if(overviewDrag?.pointer===event.pointerId)finishOverviewDrag();});
+}
+window.addEventListener('blur',finishOverviewDrag);
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&overviewDrag){
+   event.preventDefault();event.stopImmediatePropagation();finishOverviewDrag();return;
+ }
+ const grip=event.target?.closest?.('.ov-grip');
+ if(!grip||!event.altKey||!['ArrowUp','ArrowDown'].includes(event.key)||overviewDrag)return;
+ event.preventDefault();
+ const {items,revision,previousAnchor,nextAnchor}=state.listResult;
+ const index=items.findIndex(p=>p.id===grip.dataset.id),prev=event.key==='ArrowUp';
+ if(!items[index]?.progress[prev?'up':'down'])return;
+ const neighbor=items[index+(prev?-1:1)];
+ moveOverviewProject(grip.dataset.id,revision,{
+   anchor:neighbor?.id||(prev?previousAnchor:nextAnchor),placement:prev?'before':'after',delta:neighbor?0:prev?-1:1
+ });
+});
+async function overviewAction(action,id,move){
  if(isReadOnly()||state.orderSaving)return;
  if(action==='group'){
-   if(!groupOpen.delete(id))groupOpen.add(id);render();return;
+   if(!groupOpen.delete(id))groupOpen.add(id);render({incremental:true});return;
  }
  if(action==='window'){
    state.overlay={type:'window'};renderOverlay();return;
  }
  if(action==='expand'){
    if(!overviewOpen.delete(id))overviewOpen.add(id);
- }else if(action==='sort'){
+ }else if(action==='sort'||action==='reset'){
    const sort=state.overviewSort?.column===id?state.overviewSort:null;
-   state.overviewSort=sort?.reverse?null:{column:id,reverse:!!sort};
+   state.overviewSort=action==='reset'||sort?.reverse?null:{column:id,reverse:!!sort};
    listPages.set(surfaceKey(),0);
  }else{
    let data;
@@ -546,18 +929,47 @@ async function overviewAction(action,id){
    }else if(action==='done'){
      const [taskId,revision,done]=JSON.parse(id);data={kind:'complete',id:taskId,revision,done};
    }else{
-     if(['up','down'].includes(action)&&(state.overviewSort||state.search))return;
-     data={kind:'order',project:id,revision:state.listResult.revision,operation:action};
+     if(action==='move'&&(!overviewManual()||!move))return;
+     data={kind:'order',project:id,revision:move?.revision??state.listResult.revision,operation:move?.operation??action};
    }
-   state.orderSaving=true;
-   try{await api('personalWrite',{...data,commandId:requestId()});if(action==='apply')closeOverlay();}
-   finally{state.orderSaving=false;}
+   const key=surfaceKey(),page=state.listResult.page;
+   const table=document.querySelector('.ov-table');
+   state.orderSaving=true;table?.setAttribute('aria-busy','true');
+   try{
+     await api('personalWrite',{...data,commandId:requestId()});
+     if(key!==surfaceKey())return;
+     if(action==='apply')closeOverlay();
+     if(move?.delta)listPages.set(key,page+move.delta);
+   }finally{state.orderSaving=false;table?.removeAttribute('aria-busy');}
  }
- readEpoch++;
- if(await refresh())render();
+ readEpoch++;refreshing=false;clearTimeout(pollTimer);
+ try{
+   if(!await refresh())return;
+   render({incremental:true});
+   if(move){
+     const moved=Array.from(document.querySelectorAll('.ov-grip')).find(el=>el.dataset.id===id);
+     moved?.focus({preventScroll:true});moved?.scrollIntoView({block:'nearest'});
+   }
+ }finally{schedulePoll();}
 }
 
-function renderProjects(){const ps=state.projectRows||[];return topbar('项目中心','项目工作区与统筹会话','<div class="ov-shortcuts">'+btn('personal-board','等我处理')+btn('personal-open','个人收件箱')+btn('create','新建项目','fill')+'</div>')+`<section class="page"><div class="page-inner"><div class="intro"><h1>项目总览</h1><p>展开查看业务分支和任务，点击项目名称进入详情。</p></div><div class="project-tools"><input class="search" id="project-search" placeholder="搜索项目" aria-label="搜索项目" value="${esc(state.search)}"></div>${state.listResult?.days?overviewTable(ps):'<div class="project-grid">'+(ps.map(p=>projectCard(p)).join('')||'<p class="empty">暂无项目</p>')+'</div>'}${pageControls('list-page',state.listResult)}<section class="panel" style="margin-top:24px"><div class="spread"><div><h2>临时任务</h2><p>没有项目归属的任务，各自保留独立工作区与规划对话。</p><small>${state.records.temporaryTaskCount??'待进入查看'} 项任务</small></div>${btn('temporary-tasks','进入临时任务区','outline')}</div></section><section class="panel" style="margin-top:18px"><div class="spread wrap"><div><h2>定时计划</h2><p>按固定间隔或每天触发，归属指定项目，每次保留独立执行历史。</p><small>${state.records.scheduleCount??'待进入查看'} 项计划</small></div>${btn('schedules','进入定时计划','outline')}</div></section></div></section>`;}
+function renderOverview(ps){
+ const {total,attention}=state.listResult;
+ const summary=[(state.search?'找到 ':'')+total+' 个项目',attention?attention+' 个等我处理':''].filter(Boolean).join('，');
+ return `<header class="topbar ov-top">${primaryNavigation(true)}${viewSwitcher()}</header>
+ <section class="page ov-page"><div class="page-inner">
+  <div class="ov-title">
+   <div><h1>项目总览</h1><p>${summary}</p></div>
+   <div class="ov-shortcuts">${btn('personal-board',icon('ovPeople')+'等我处理')}${btn('personal-open',icon('ovInbox')+'个人收件箱')}${btn('create',icon('plus')+'新建项目','fill')}</div>
+  </div>
+  ${overviewTable(ps)}${pageControls('list-page',state.listResult)}
+  <nav class="ov-links" aria-label="更多任务">
+   ${btn('temporary-tasks',icon('tasks')+'临时任务'+(state.records.temporaryTaskCount!=null?' · '+state.records.temporaryTaskCount:''),'ov-link','aria-label="进入临时任务区"')}
+   ${btn('schedules',icon('ovCalendar')+'定时计划'+(state.records.scheduleCount!=null?' · '+state.records.scheduleCount:''),'ov-link','aria-label="进入定时计划"')}
+  </nav>
+ </div></section>`;
+}
+function renderProjects(){const ps=state.projectRows||[];if(state.listResult?.days)return renderOverview(ps);return topbar('项目中心','项目工作区与统筹会话','<div class="ov-shortcuts">'+btn('personal-board','等我处理')+btn('personal-open','个人收件箱')+btn('create','新建项目','fill')+'</div>')+`<section class="page"><div class="page-inner"><div class="intro"><h1>项目总览</h1><p>点击项目进入详情。</p></div><div class="project-tools"><input class="search" id="project-search" placeholder="搜索项目" aria-label="搜索项目" value="${esc(state.search)}"></div>${'<div class="project-grid">'+(ps.map(p=>projectCard(p)).join('')||'<p class="empty">暂无项目</p>')+'</div>'}${pageControls('list-page',state.listResult)}<section class="panel" style="margin-top:24px"><div class="spread"><div><h2>临时任务</h2><p>没有项目归属的任务，各自保留独立工作区与规划对话。</p><small>${state.records.temporaryTaskCount??'待进入查看'} 项任务</small></div>${btn('temporary-tasks','进入临时任务区','outline')}</div></section><section class="panel" style="margin-top:18px"><div class="spread wrap"><div><h2>定时计划</h2><p>按固定间隔或每天触发，归属指定项目，每次保留独立执行历史。</p><small>${state.records.scheduleCount??'待进入查看'} 项计划</small></div>${btn('schedules','进入定时计划','outline')}</div></section></div></section>`;}
 const REPLY_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 4-6 6 6 6M3 10h10a8 8 0 0 1 8 8v2"/></svg>';
 function recipient(){return (state.executorTargets||[]).find(t=>t.sessionId===state.recipientSession);}
 function renderMessages(p){return p.messages.map((m,i)=>{const direct=m.executor,caption=direct?`<div class="message-destination" title="${esc(m.sessionId||'')}">${REPLY_ICON}<span>${m.role==='user'?'发给':'回复来自'}执行端 · ${esc(direct)}</span></div>`:'',status=direct&&m.role==='user'?`<div class="direct-status">${esc(({queued:'等待执行端接收／回复',completed:'已回复',failed:'未能发送',uncertain:'回复未确认，请查看原会话'})[m.state]||'')}</div>`:'';return m.role==='user'?`<div class="message user" data-message-id="${esc(m.id||String(i))}">${caption}${esc(m.text)}${status}</div>`:`<div class="message" data-message-id="${esc(m.id||String(i))}">${caption||`<div class="assistant-label">${MARK}<span>${p.taskId?'临时任务规划':'项目统筹'} · 调度端</span></div>`}<p>${esc(m.text)}</p>${m.task&&task(m.task)?taskInline(task(m.task)):''}</div>`;}).join('')}
@@ -974,7 +1386,18 @@ document.addEventListener('pointerup',event=>{const drag=projectFlowDrag;if(!dra
 document.addEventListener('pointercancel',()=>{projectFlowDrag=null;});
 
 document.addEventListener('click',ev=>{if(projectFlowSuppressClick&&Date.now()<projectFlowSuppressClick.until&&Math.hypot(ev.clientX-projectFlowSuppressClick.x,ev.clientY-projectFlowSuppressClick.y)<4&&ev.target.closest('.project-flow-viewport')){ev.preventDefault();return;}const port=ev.target.closest('[data-project-port]');if(port?.dataset.projectPort){const edit=projectFlowEdit();if(!edit)return;try{if(port.dataset.projectPort==='out'){state.projectConnectFrom=port.dataset.projectStep;render();}else if(state.projectConnectFrom)changeProjectCall(state.projectConnectFrom,port.dataset.projectStep);}catch(error){edit.error=error.message;render();}return;}let el=ev.target.closest('[data-action]');if(!el)return;if(el.dataset.action==='backdrop'){if(ev.target===el)closeOverlay();return;}actions(el.dataset.action,el.dataset.id,el.dataset.taskId)});
-document.addEventListener('input',ev=>{captureProjectDraft();updatePlanDraft(ev);if(ev.target.id==='retry-prompt'&&state.overlay?.action==='retry')state.overlay.retryPrompt=ev.target.value;if(ev.target.id==='message-input')state.draft=ev.target.value;if(ev.target.id==='project-search'){let pos=ev.target.selectionStart;state.search=ev.target.value;void refresh().then(()=>render());const field=document.getElementById('project-search');field.focus();field.setSelectionRange(pos,pos)}if(ev.target.dataset.handoff)state.handoffSelections[ev.target.dataset.handoff]=ev.target.checked});
+document.addEventListener('input',ev=>{captureProjectDraft();updatePlanDraft(ev);if(ev.target.id==='retry-prompt'&&state.overlay?.action==='retry')state.overlay.retryPrompt=ev.target.value;if(ev.target.id==='message-input')state.draft=ev.target.value;if(ev.target.id==='project-search'){
+ if(ev.isComposing)return;
+ const input=ev.target;
+ state.search=input.value;
+ void refresh().then(ok=>{
+   if(!ok)return;
+   const focused=input===document.activeElement,start=input.selectionStart,end=input.selectionEnd;
+   render();
+   const field=document.getElementById('project-search');
+   if(focused&&field){field.focus({preventScroll:true});field.setSelectionRange(start,end);}
+ }).catch(error=>notify(error.message,'error'));
+}if(ev.target.dataset.handoff)state.handoffSelections[ev.target.dataset.handoff]=ev.target.checked});
 document.addEventListener('change',ev=>{const o=state.overlay;if(o?.type==='project-settings'&&o.draft&&!o.pending&&!o.uncertain){const d=o.draft,t=ev.target;if(t.id==='settings-coordinator-node'){d.coordinatorNodeId=t.value;d.coordinatorWorkspaceId='';}else if(t.id==='settings-coordinator-workspace')d.coordinatorWorkspaceId=t.value;else if(t.id==='settings-allowed-mode')d.allowedNodeIds=t.value==='unrestricted'?null:[];else if(t.dataset.settingsNode){const id=t.dataset.settingsNode;d.allowedNodeIds=t.checked?[...new Set([...(d.allowedNodeIds||[]),id])]:(d.allowedNodeIds||[]).filter(n=>n!==id);}else if(t.dataset.settingsWorkspace){const id=t.dataset.settingsWorkspace;if(t.value)d.executionBindings[id]=t.value;else delete d.executionBindings[id];}else return;o.commandId=null;o.error='';renderOverlay();return;}});
 document.addEventListener('change',ev=>{if(ev.target.id==='project-flow-choice'){state.projectFlowId=ev.target.value;render();return;}updatePlanDraft(ev);if(ev.target.id==='project-scope'){state.scope=ev.target.value;if(state.scope!=='all')state.project=state.scope;render()}});
 document.addEventListener('change',ev=>{if(state.overlay?.type==='create'){captureProjectDraft();const o=state.overlay;if(ev.target.id==='project-workspace-mode'){o.workspaceMode=ev.target.value;o.workspace=undefined;o.browsing=false;}else if(ev.target.id==='project-workspace-id'){const w=state.records.workspaceOptions?.workspaces.find(w=>w.workspaceId===ev.target.value);o.workspace=w?{kind:'registered',nodeId:w.nodeId,workspaceId:w.workspaceId}:undefined;}else if(ev.target.id==='project-directory-hidden')o.showHidden=ev.target.checked;else if(ev.target.id==='project-provider')o.selection={provider:ev.target.value,model:''};else if(ev.target.id==='project-model')o.selection={provider:o.selection.provider,model:ev.target.value};else if(ev.target.id==='project-effort')o.selection={...o.selection,reasoningEffort:ev.target.value||undefined};else return;saveProjectDraft();renderOverlay();return;}if(state.overlay?.type==='manual-confirm'&&ev.target.name==='manual-choice'){state.overlay.choice=ev.target.value;return;}if(state.overlay?.type!=='conversation-model')return;const o=state.overlay,providers=state.conversationModels.providers;if(ev.target.id==='conversation-provider'){const provider=providers.find(p=>p.id===ev.target.value);o.selection={provider:provider.id,model:provider.models[0]?.id??''};}else if(ev.target.id==='conversation-model'){o.selection={provider:o.selection.provider,model:ev.target.value};}else if(ev.target.id==='conversation-effort'){o.selection={...o.selection,reasoningEffort:ev.target.value||undefined};}else return;renderOverlay();});
@@ -1056,7 +1479,7 @@ let refreshing=false,last='';async function poll(){
 let hostActive=false,hostGeneration=-1,readEpoch=0,disposed=false,pollTimer,elapsedTimer;
 function readsActive(){return !disposed&&hostActive&&document.visibilityState!=='hidden';}
 function schedulePoll(){clearTimeout(pollTimer);if(readsActive())pollTimer=setTimeout(poll,state.loadError?.code==='READ_MODEL_UPDATING'?500:3000);}
-function updateReadActivity(){readEpoch++;for(const [key,value]of reportPresentationCache)if(value.status==='loading')reportPresentationCache.delete(key);refreshing=false;clearTimeout(pollTimer);clearInterval(elapsedTimer);if(readsActive()){void poll();elapsedTimer=setInterval(updateElapsed,1000);}}
+function updateReadActivity(){finishOverviewDrag();readEpoch++;for(const [key,value]of reportPresentationCache)if(value.status==='loading')reportPresentationCache.delete(key);refreshing=false;clearTimeout(pollTimer);clearInterval(elapsedTimer);if(readsActive()){void poll();elapsedTimer=setInterval(updateElapsed,1000);}}
 window.addEventListener('message',event=>{if(event.source!==parent||event.data?.channel!=='dsh-project-runtime'||event.data.method!=='active')return;const input=event.data.input;if(!input||typeof input.active!=='boolean'||!Number.isSafeInteger(input.generation)||input.generation<hostGeneration)return;hostGeneration=input.generation;if(hostActive===input.active)return;hostActive=input.active;updateReadActivity();});
 document.addEventListener('visibilitychange',updateReadActivity);
 window.addEventListener('pageshow',event=>{if(!event.persisted)return;disposed=false;hostActive=false;hostGeneration=-1;readEpoch++;parent.postMessage({channel:'dsh-project-runtime',method:'ready'},'*');});

@@ -67,7 +67,7 @@ export async function testActiveSurfaces(browser,{output}={}) {
         await frame.getByRole('button',{name:'项目',exact:true}).click();
         await frame.getByText('Native browser project',{exact:true}).first().waitFor();
         await noOverflow(frame.locator('body'));await capture(`official-projects-${width}-${mode}`);
-        await frame.getByText('Native browser project',{exact:true}).first().click();
+        await frame.getByRole('button',{name:'进入Native browser project详情',exact:true}).click();
         await frame.getByRole('button',{name:'项目对话',exact:true}).waitFor();
         if(width===1440&&mode==='light'){
           await frame.locator(`[data-action="task-timeline"][data-id="${singleSessionTask.taskId}"]`).click();
@@ -100,7 +100,7 @@ export async function testActiveSurfaces(browser,{output}={}) {
     }
     console.log('active surfaces: projects and full panel passed');
     await page.setViewportSize({width:1440,height:1000});
-    await frame.getByRole('button',{name:'项目',exact:true}).click();await frame.getByText('Native browser project',{exact:true}).first().click();
+    await frame.getByRole('button',{name:'项目',exact:true}).click();await frame.getByRole('button',{name:'进入Native browser project详情',exact:true}).click();
     await frame.getByRole('button',{name:'新建工作流',exact:true}).click();
     const workflow=page.frameLocator('iframe[title="项目工作流"]');
     await workflow.locator('#workflow-title').waitFor();

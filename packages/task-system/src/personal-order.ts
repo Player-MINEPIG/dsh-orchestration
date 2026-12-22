@@ -6,7 +6,13 @@ export const orderInput = z.strictObject({
   kind: z.literal("order"),
   commandId: z.string().min(1).max(180),
   project: z.string().min(1).max(180),
-  operation: z.enum(["up", "down", "pin", "unpin"]),
+  operation: z.union([
+    z.enum(["up", "down", "pin", "unpin"]),
+    z.strictObject({
+      anchor: z.string().min(1).max(180),
+      placement: z.enum(["before", "after"]),
+    }),
+  ]),
   revision: z.number().int().nonnegative(),
 });
 export const sortInput = z.strictObject({
@@ -39,16 +45,26 @@ export function changeOrder(db: DatabaseSync, q: z.infer<typeof orderInput>) {
   if (q.operation === "pin") pins.add(q.project);
   else if (q.operation === "unpin") pins.delete(q.project);
   else {
-    const section = current.filter(
-      (id) => pins.has(id) === pins.has(q.project),
-    );
-    const neighbor =
-      section[section.indexOf(q.project) + (q.operation === "up" ? -1 : 1)];
-    if (!neighbor) throw new TaskError("INVALID", "已到分区边界");
-    const from = current.indexOf(q.project),
-      to = current.indexOf(neighbor);
-    current[from] = neighbor;
-    current[to] = q.project;
+    // A drag moves one project in one revision. Leave the other section's slots intact.
+    const pinned = pins.has(q.project);
+    const section = current.filter((id) => pins.has(id) === pinned);
+    const from = section.indexOf(q.project);
+    section.splice(from, 1);
+    let to: number;
+    if (typeof q.operation === "object") {
+      const index = section.indexOf(q.operation.anchor);
+      if (index < 0) throw new TaskError("INVALID", "只能在同一分区内移动项目");
+      to = index + Number(q.operation.placement === "after");
+    } else {
+      to = from + (q.operation === "up" ? -1 : 1);
+      if (to < 0 || to > section.length)
+        throw new TaskError("INVALID", "已到分区边界");
+    }
+    if (from === to) return { revision };
+    section.splice(to, 0, q.project);
+    let cursor = 0;
+    for (const [i, id] of current.entries())
+      if (pins.has(id) === pinned) current[i] = section[cursor++]!;
   }
   db.prepare("INSERT OR REPLACE INTO personal_order VALUES(1,?,?,?)").run(
     revision + 1,

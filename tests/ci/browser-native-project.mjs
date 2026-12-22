@@ -139,7 +139,7 @@ export async function testNativeProject(browser, { output } = {}) {
     await page.getByRole('button', { name: '项目与任务', exact: true }).click();
     const frame = page.frameLocator('iframe[title="项目与任务"]');
     await frame.locator('.primary-nav [data-action="projects"][aria-current="page"]').waitFor();
-    await frame.getByText('Native browser project', { exact: true }).first().click();
+    await frame.getByRole('button',{name:'进入Native browser project详情',exact:true}).click();
     await frame.getByRole('button', { name: '项目对话', exact: true }).click();
     await frame.locator('#message-input').waitFor();
     console.log('native browser: legacy ProjectPanel opened');

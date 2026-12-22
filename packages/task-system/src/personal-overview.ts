@@ -29,11 +29,21 @@ export type Leaf = {
 };
 type Group = { id: string; title: string };
 type Project = Group & {
+  caption: string;
   branches: Group[];
   milestones: (Group & { branches: string[] })[];
 };
 
+function phase(t: Leaf) {
+  if (t.done) return "done";
+  if (t.action) return "mine";
+  if (t.running) return "running";
+  return t.unstarted ? "unstarted" : "waiting";
+}
+
 function summarize(rows: Leaf[]) {
+  const counts = { done: 0, mine: 0, running: 0, unstarted: 0, waiting: 0 };
+  for (const row of rows) counts[phase(row)]++;
   const open = rows
     .filter((t) => !t.done)
     .sort((a, b) =>
@@ -43,9 +53,12 @@ function summarize(rows: Leaf[]) {
     open.find((t) => t.action) ?? open.find((t) => t.running) ?? open[0];
   return {
     total: rows.length,
-    done: rows.length - open.length,
+    done: counts.done,
+    counts,
     due: open[0]?.due ?? null,
-    focus: focus ? { title: focus.title, action: focus.action } : null,
+    focus: focus
+      ? { title: focus.title, action: focus.action, phase: phase(focus) }
+      : null,
   };
 }
 
@@ -113,12 +126,22 @@ export function progress(
       ids: other.map((t) => t.id),
     });
   const summary = summarize(selected);
+  const namedBranches = branches.filter((b) => b.id);
+  const caption =
+    namedBranches.length > 1
+      ? namedBranches
+          .slice(0, 3)
+          .map((b) => b.title)
+          .join("、")
+          .slice(0, 120) + (namedBranches.length > 3 ? "…" : "")
+      : project.caption;
   // A scheduled future start is not active yet, but its deadline is still useful.
   if (!project.milestones.length) summary.due = summarize(leaves).due;
   return {
     summary: {
       id: project.id,
       title: project.title,
+      caption,
       ...summary,
       missing: leaves.filter((t) => t.done && !t.completed).length,
       active: project.milestones.length,
@@ -151,13 +174,14 @@ export function overview(db: DatabaseSync, now: string, input: unknown) {
   const projects = new Map<string, Project>();
   for (const p of db
     .prepare(
-      "SELECT project_id id,title FROM wb_projects WHERE (? IS NULL OR project_id=?) AND instr(lower(title||' '||description||' '||goal),lower(?))>0 ORDER BY created_at,project_id",
+      "SELECT project_id id,title,substr(coalesce(nullif(trim(description),''),goal),1,120) caption FROM wb_projects WHERE (? IS NULL OR project_id=?) AND instr(lower(title||' '||description||' '||goal),lower(?))>0 ORDER BY created_at,project_id",
     )
     .all(q.project ?? null, q.project ?? null, q.search ?? "")) {
     const id = String(p.id);
     projects.set(id, {
       id,
       title: String(p.title),
+      caption: String(p.caption),
       branches: [],
       milestones: [],
     });
@@ -327,16 +351,18 @@ export function overview(db: DatabaseSync, now: string, input: unknown) {
   const size = 20,
     total = rows.length,
     pages = Math.ceil(total / size),
-    page = Math.max(0, Math.min(q.page, pages - 1));
+    page = Math.max(0, Math.min(q.page, pages - 1)),
+    start = page * size;
   return {
     revision: order.revision,
-    items: sorted
-      .slice(page * size, page * size + size)
-      .map((r, i) => ({
-        ...r,
-        up: sorted[page * size + i - 1]?.pinned === r.pinned,
-        down: sorted[page * size + i + 1]?.pinned === r.pinned,
-      })),
+    attention: sorted.filter((r) => r.counts.mine > 0).length,
+    previousAnchor: sorted[start - 1]?.id ?? null,
+    nextAnchor: sorted[start + size]?.id ?? null,
+    items: sorted.slice(start, start + size).map((r, i) => ({
+      ...r,
+      up: sorted[start + i - 1]?.pinned === r.pinned,
+      down: sorted[start + i + 1]?.pinned === r.pinned,
+    })),
     total,
     pages,
     page,
