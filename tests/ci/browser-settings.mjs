@@ -254,6 +254,22 @@ export async function testSettings(browser, { output } = {}) {
     await page.getByText(/本机工作区已停用/).waitFor();
     assert.deepEqual(await page.evaluate(() => fixture.writes), [{ registryId: 'a', enabled: false, expectedRevision: 4 }, { registryId: 'a', enabled: false, expectedRevision: 4 }]);
 
+    for (const role of ['planner', 'executor', 'both']) {
+      await page.evaluate(role => mountSurface({ workspaceCount: 0, role }), role);
+      await page.locator('#task-local').waitFor();
+      const links = page.locator('.task-settings-nav a');
+      const areas = await page.locator('[data-settings-area]:visible').evaluateAll(rows => rows.map(row => '#' + row.id));
+      assert.equal(areas.includes('#task-decisions'), role !== 'executor');
+      assert.deepEqual(await links.evaluateAll(rows => rows.map(row => row.hash)), areas);
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 820 });
+        for (const link of await links.all()) {
+          await link.press('Enter');
+          const target = page.locator(await link.getAttribute('href'));
+          assert.ok(await target.evaluate(el => document.activeElement === el && el.getBoundingClientRect().top >= 0 && el.getBoundingClientRect().top < innerHeight));
+        }
+      }
+    }
     for (const role of ['executor', 'both']) {
       await page.evaluate(role => mountSurface({ workspaceCount: 9, role }), role);
       const grants = page.locator('[data-executor-workspace-grants]');
