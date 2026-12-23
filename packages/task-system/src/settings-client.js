@@ -3471,7 +3471,8 @@ h(
           } catch (error) {
             const failure = error?.rpcError ?? error;
             const ordering = method === "personalWrite" && input?.kind === "order";
-            const code = failure?.code === "task/project" || (ordering && failure?.code === "task/steward")
+            const domains = method === "personalWrite" && ["domains", "domain-order"].includes(input?.kind);
+            const code = failure?.code === "task/project" || ((ordering || domains) && failure?.code === "task/steward")
               ? failure.details?.reason : failure?.code;
             const messages = {
               CENTRAL_READ_DENIED: "设备 "+failure.details?.detail+" 缺少 demandRead。请在中央端的设置 → 协作连接中展开此设备，授权读取项目与任务后保存。",
@@ -3481,9 +3482,9 @@ h(
               PROJECT_UNAVAILABLE: "本机项目服务尚未就绪，请检查任务插件是否启用。",
               "gateway/internal": "项目服务内部错误，请检查调度端日志后重试。",
               "client/invalid-result": "项目服务返回的数据格式不正确，请核对插件版本。",
-              CONFLICT: ordering ? "项目顺序已变化，本次调整未保存。请按最新顺序重试。" : "记录已变化或请求 ID 重复，请刷新后核对",
+              CONFLICT: domains ? "领域已变化或名称已存在，请重新读取后核对。" : ordering ? "项目顺序已变化，本次调整未保存。请按最新顺序重试。" : "记录已变化或请求 ID 重复，请刷新后核对",
               BUSY: "统筹会话正在响应，请稍后再试",
-              INVALID: ordering ? "只能在同一分区内移动项目" : "请输入有效的名称、目标和绝对目录",
+              INVALID: domains ? "请选择有效的领域或名称" : ordering ? "只能在同一分区内移动项目" : "请输入有效的名称、目标和绝对目录",
               CONFIGURATION: "项目会话服务尚未配置完整，请打开任务系统设置检查。",
               PROJECT_ROOT_REQUIRED: "请先选择项目父目录，再创建项目。",
               PROJECT_MODEL_REQUIRED: "请先选择本项目的统筹模型。",

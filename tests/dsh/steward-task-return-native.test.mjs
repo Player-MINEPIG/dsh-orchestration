@@ -67,6 +67,17 @@ test('MBP sends to one central steward, executes in its local native session and
     assert.equal((await remote.stewardCall('personalInbox',[{}])).items[0].id,receipt.id);
     const file={kind:'file',commandId:'file-from-mbp',id:receipt.id,title:capture.text,project:'pay',branch:null,newBranch:'扫码计件',due:'2026-12-23',action:'决策'};
     await remote.stewardCall('personalWrite',[file]);
+    wb.manage('org','create_domain',{domainId:'org',title:'万金公司数字化'});
+    const options=()=>remote.stewardCall('personalRead',[{kind:'domains',project:'pay',page:0}]);
+    const org=(await options()).items[0];
+    assert.equal(org.linked,false);
+    const assign={kind:'domains',project:'pay',commandId:'domains-from-mbp',changes:[{id:org.id,revision:org.revision,linked:true}],create:'员工系统'};
+    assert.deepEqual(await remote.stewardCall('personalWrite',[assign]),await remote.stewardCall('personalWrite',[assign]));
+    const grouped=()=>remote.stewardCall('personalOverview',[{detail:true,groups:{id:'org',page:0}}]);
+    assert.equal((await options()).items.filter(r=>r.linked).length,2);
+    assert.equal((await grouped()).attention,1);
+    assert.deepEqual((await grouped()).groups.items.map(r=>r.count),[1,1,0]);
+    assert.deepEqual(s.personalOverview({project:'pay'}).summary.domains,['万金公司数字化','员工系统']);
     const read=()=>remote.stewardCall('personalOverview',[{project:'pay',detail:true}]);
     const inline=async()=>(await remote.stewardCall('personalOverview',[{detail:true}])).items.find(p=>p.id==='pay').preview;
     assert.deepEqual((await inline()).tasks,(await read()).tasks);
@@ -96,6 +107,8 @@ test('MBP sends to one central steward, executes in its local native session and
     wb.manage('associate','link_backlog_task',{backlogId:(await read()).branches[0].id,taskId:run.taskId});
     assert.equal((await read()).summary.done,2);
     assert.equal((await read()).summary.total,2);
+    assert.equal((await grouped()).groups.projectCount,2);
+    assert.equal((await grouped()).items.find(r=>r.id==='pay').done,2);
     const attempt=ledger.snapshot().attempts.find(item=>item.runId===run.runId);assert.ok(attempt.sessionId);
     assert.ok(await executor.ctx.sessionPersistence.stat(SessionId(attempt.sessionId)));assert.ok(!await central.ctx.sessionPersistence.stat(SessionId(attempt.sessionId)));
     assert.equal(executor.ledger.snapshot().tasks.length,0,'execution does not fork the central business ledger');

@@ -44,6 +44,12 @@ test('executor access never implicitly grants steward access and bridge refuses 
  let calls=0;const gateway=new RemoteGateway({role:'planner',nodeId:'central',ledger:h.ledger,store,verifier:new IdentityVerifier({audience:'central',peers:[peer]}),steward:async()=>{calls++;}});
  try{
   await assert.rejects(()=>gateway.handle(JSON.stringify(signEnvelope(base,keys.privateKey))),{code:'STEWARD_CONVERSATION_DENIED'});assert.equal(calls,0);
+  for(const [i,method] of ['personalOverview','personalRead','personalWrite'].entries()){
+   const payload={method,args:[method==='personalOverview'?{detail:true,groups:{page:0}}:{kind:'domains',project:'pay',...(method==='personalRead'?{page:0}:{changes:[],create:'私有',commandId:'unauthorized'})}]};
+   const envelope={...base,sequence:i+2,nonce:'domain-'+i,commandId:'denied-'+i,payload};
+   await assert.rejects(()=>gateway.handle(JSON.stringify(signEnvelope(envelope,keys.privateKey))),{code:'STEWARD_CONVERSATION_DENIED'});
+  }
+  assert.equal(calls,0,'executor must not read or mutate owner domain metadata');
   await assert.rejects(()=>invokeStewardRemote(h.ctx.taskSystem.steward,'snapshot',[{conversationId:'another-owner'}],'MBP'),{code:'STEWARD_CONVERSATION_DENIED'});
   await assert.rejects(()=>invokeStewardRemote(h.ctx.taskSystem.steward,'configureRouting',[{}],'MBP'),{code:'STEWARD_METHOD_DENIED'});
  }finally{await gateway.dispose();store.close();await h.dispose();}
