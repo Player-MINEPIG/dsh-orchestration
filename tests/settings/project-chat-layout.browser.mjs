@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { demandPageBridge } from "../../packages/task-system/test/demand-page-fixture.mjs";
 import { createServer } from "node:http";
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -19,7 +20,14 @@ const markdown = readFileSync(
 const html = readFileSync(
   join(root, "packages/task-system/src/project-page.html"),
   "utf8",
-).replace("/*__TASK_MARKDOWN__*/", () => markdown);
+)
+  .replace("/*__TASK_MARKDOWN__*/", () => markdown)
+  .replace("/*__TASK_OPERATE_THEME__*/", () =>
+    readFileSync(
+      join(root, "packages/task-system/src/operate-theme.css"),
+      "utf8",
+    ),
+  );
 const project = {
   id: "layout-project",
   title: "项目聊天布局验收",
@@ -63,7 +71,7 @@ const conversation = {
 const calls = [],
   errors = [],
   results = [];
-const host = `<!doctype html><html><body style="margin:0"><iframe id="app" src="/page" style="width:100%;height:100dvh;border:0;display:block"></iframe><script>const frame=document.getElementById('app');window.addEventListener('message',async event=>{if(event.source!==frame.contentWindow||event.data?.channel!=='dsh-project-runtime')return;const {id,method,input}=event.data;if(method==='detailFullscreen')return;const result=await(await fetch('/rpc',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({method,input})})).json();event.source.postMessage({channel:'dsh-project-runtime',id,...result},'*');});</script></body></html>`;
+const host = `<!doctype html><html><body style="margin:0"><iframe id="app" src="/page" style="width:100%;height:100dvh;border:0;display:block"></iframe><script>const frame=document.getElementById('app');window.addEventListener('message',async event=>{if(event.source!==frame.contentWindow||event.data?.channel!=='dsh-project-runtime')return;const {id,method,input}=event.data;if(method==='ready'){event.source.postMessage({channel:'dsh-project-runtime',method:'active',input:{active:true,generation:1}},'*');return;}if(!id)return;const result=await(await fetch('/rpc',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({method,input})})).json();event.source.postMessage({channel:'dsh-project-runtime',...result,id},'*');});</script></body></html>`;
 const server = createServer(async (req, res) => {
   res.setHeader("content-type", "text/html;charset=utf-8");
   if (req.url !== "/rpc") {
@@ -74,18 +82,16 @@ const server = createServer(async (req, res) => {
   for await (const chunk of req) body += chunk;
   const { method, input } = JSON.parse(body);
   calls.push({ method, input });
-  const values = {
-    projectSnapshot: snapshot,
-    projectConversation: conversation,
-  };
   res.setHeader("content-type", "application/json");
-  res.end(
-    JSON.stringify(
-      Object.hasOwn(values, method)
-        ? { value: values[method] }
-        : { error: "Unexpected layout fixture RPC " + method },
-    ),
+  if (method === "projectConversation") {
+    res.end(JSON.stringify({ value: conversation }));
+    return;
+  }
+  const bridge = demandPageBridge([], (result) =>
+    res.end(JSON.stringify(result)),
   );
+  bridge.send({ id: calls.length, method, input });
+  await bridge.answer({ value: snapshot });
 });
 let browser;
 try {
@@ -180,14 +186,12 @@ try {
   assert.ok(
     (await side.locator(".technical-details").getAttribute("open")) !== null,
   );
-  const polls = calls.filter(
-    (call) => call.method === "projectSnapshot",
-  ).length;
+  const polls = calls.filter((call) => call.method === "readBootstrap").length;
   await new Promise((done, reject) => {
     const deadline = Date.now() + 10000;
     const check = () => {
       if (
-        calls.filter((call) => call.method === "projectSnapshot").length > polls
+        calls.filter((call) => call.method === "readBootstrap").length > polls
       )
         done();
       else if (Date.now() > deadline)
@@ -225,7 +229,7 @@ try {
   await frame.locator('.topbar [data-action="nav-back"]').click();
   await frame.locator(".project-detail-summary").waitFor();
   await frame.locator('.topbar [data-action="nav-back"]').click();
-  await frame.locator(".project-grid").waitFor();
+  await frame.locator(".project-list, .ov-table").first().waitFor();
   await frame
     .locator('[data-action="project"][data-id="layout-project"]')
     .click();

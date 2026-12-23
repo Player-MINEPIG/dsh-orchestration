@@ -52,7 +52,7 @@ test('runtime references and peer URLs cannot inject markup or credentials into 
 
 test('Tailscale HTTP without randomUUID loads and preserves cryptographic command IDs on uncertain retry',async()=>{
  const p=page({insecureContext:true}),uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
- assert.match(p.requests[0].id,uuid);await p.answer({value:structuredClone(snapshot)});assert.match(p.content(),/掌握正在推进的工作/);
+ assert.match(p.requests[0].id,uuid);await p.answer({value:structuredClone(snapshot)});assert.match(p.content(),/任务中心/);
  await p.action('task-retry','parent');let pending=p.action('task-action-confirm');const commandId=p.requests[0].input.commandId,requestId=p.requests[0].id;
  assert.match(commandId,uuid);assert.match(requestId,uuid);assert.notEqual(commandId,requestId);
  await p.answer({error:'连接中断',errorCode:'gateway/disconnected'});await pending;

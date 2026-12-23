@@ -584,7 +584,9 @@ export class TaskPluginSettings extends TypertRemoteService {
   async projectListPage(input:unknown) { return this.demandProduct("projectListPage",input); }
   async projectDetail(input:unknown) {
     const request=parseDemandRead("projectDetail",input),detail=z.object({}).passthrough().parse(await this.demandProduct("projectDetail",request)),task=this.ctx.get("taskSystem");
-    return {...detail,linkedTopics:request.view!=="executor"&&task?.steward&&deploymentPolicy(task.config).centralMode==="host"?task.steward.projectTopics(request.projectId):[]};
+    // Workbench projects without a ready coordinator are readable, but cannot own chat topics.
+    const canChat=z.object({canChat:z.literal(true)}).safeParse(detail.project).success;
+    return {...detail,linkedTopics:canChat&&request.view!=="executor"&&task?.steward&&deploymentPolicy(task.config).centralMode==="host"?task.steward.projectTopics(request.projectId):[]};
   }
   async projectCreateOptions(input:unknown) { return this.demandProduct("projectCreateOptions",input); }
   async projectResourcesPage(input:unknown) { return this.demandProduct("projectResourcesPage",input); }

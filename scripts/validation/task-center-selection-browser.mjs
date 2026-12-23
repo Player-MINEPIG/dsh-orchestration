@@ -167,11 +167,11 @@ async function testInitialProjectNavigation(browser,html,output){
    await page.goto('http://localhost:43192/');
    await Promise.race([blockedRequest,page.waitForTimeout(10000).then(()=>{throw Error('Initial context did not reach '+blockedMethod);})]);
    await page.getByRole('button',{name:'任务',exact:true}).click();
-   await page.getByRole('heading',{name:'掌握正在推进的工作',exact:true}).waitFor();
+   await page.getByRole('heading',{name:'任务中心',exact:true}).waitFor();
    release();await page.waitForFunction(()=>!refreshing,{},{timeout:10000});
    await page.getByText('Global independent task',{exact:true}).waitFor();
    assert.equal(await page.getByRole('dialog').count(),0,'Late initial project context must not reopen its task');
-   await page.getByRole('heading',{name:'掌握正在推进的工作',exact:true}).waitFor();
+   await page.getByRole('heading',{name:'任务中心',exact:true}).waitFor();
    await page.screenshot({path:resolve(output,'global-navigation-after-'+blockedMethod+'.png')});
    results.push({initialContextNavigation:blockedMethod,lateContextDiscarded:true});
   }finally{release();await page.close();}
