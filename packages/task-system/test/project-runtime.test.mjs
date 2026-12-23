@@ -812,6 +812,89 @@ test('personal overview deduplicates active milestones and falls back to proven 
  }finally{await h.dispose();}
 });
 
+test('domain membership, grouping and manual order reuse the same central projects and tasks',async()=>{
+ const h=await createNativeHarness({config:{role:'planner',projectAgentOptions:{provider:'test-offline',model:'script'}}});
+ try{
+  const {Workbench}=await import('../dist/workbench.js');
+  const w=new Workbench(h.ledger),s=h.ctx.taskSystem.steward;
+  for(const projectId of ['pay','shared','free'])w.manage('p-'+projectId,'create_project',{projectId,title:projectId,goal:'test',state:'active'});
+  for(const [domainId,title,position] of [['org','万金公司数字化',1],['ai','AI 基础设施',2],['old','历史归档',3]]){
+   w.manage('d-'+domainId,'create_domain',{domainId,title,position,state:domainId==='old'?'archived':'active'});
+   w.manage('link-'+domainId,'link_domain_project',{domainId,projectId:domainId==='old'?'free':'shared'});
+  }
+  const original=w.getProject('shared');
+  const {id}=s.personalCapture({commandId:'capture',source:'web',text:'确认工号规则'});
+  s.personalWrite({kind:'file',commandId:'file',id,title:'确认工号规则',project:'shared',branch:null,action:'决策',due:null});
+  const read=(options={})=>s.personalOverview({detail:true,...options});
+  const first=read(),shared=first.items.find(p=>p.id==='shared');
+  assert.equal(first.total,3);assert.equal(first.attention,1);
+  assert.deepEqual(shared.domains,['万金公司数字化','AI 基础设施']);
+  assert.deepEqual(first.groups.items.map(g=>[g.id,g.count]),[['org',1],['ai',1],[null,2]]);
+  assert.deepEqual(first.groups.items.slice(0,2).map(g=>g.members),[['shared'],['shared']]);
+  assert.equal(shared.preview.tasks.length,1);
+  const options=project=>s.personalRead({kind:'domains',project,page:0});
+  assert.deepEqual(options('shared').items.map(r=>[r.id,r.linked]),[['org',true],['ai',true]]);
+  const input={kind:'domains',project:'pay',commandId:'choose',changes:[{id:'org',revision:1,linked:true}],create:'日常运营'};
+  assert.deepEqual(s.personalWrite(input),s.personalWrite(input),'retry reuses the receipt');
+  assert.equal(options('pay').total,3);
+  assert.deepEqual(read().groups.items.map(g=>g.count),[2,1,1,1]);
+  assert.deepEqual(read({search:'pay'}).groups.items.map(g=>g.count),[1,0,1,0]);
+  assert.throws(()=>s.personalWrite({...input,commandId:'stale',create:'别名'}),{code:'CONFLICT'});
+  assert.throws(()=>s.personalWrite({...input,commandId:'atomic',changes:[{id:'ai',revision:1,linked:true}]}),{code:'CONFLICT'});
+  assert.equal(options('pay').items.find(r=>r.id==='ai').linked,false,'conflict rolls back the entire edit');
+  const order={kind:'domain-order',commandId:'move',domain:'ai',anchor:'org',placement:'before',revision:read().groups.revision};
+  s.personalWrite(order);
+  assert.throws(()=>s.personalWrite({...order,commandId:'stale-order'}),{code:'CONFLICT'});
+  assert.equal(read().groups.items[0].id,'ai');
+  assert.deepEqual(read().items.map(p=>p.id),first.items.map(p=>p.id));
+  assert.equal(read().revision,first.revision);
+  assert.deepEqual(w.getProject('shared'),original);
+  assert.deepEqual(read({project:'shared'}).summary.domains,['AI 基础设施','万金公司数字化']);
+  const unlink={kind:'domains',project:'shared',commandId:'remove',changes:options('shared').items.filter(r=>r.linked).map(({id,revision})=>({id,revision,linked:false}))};
+  s.personalWrite(unlink);
+  assert.deepEqual(read().groups.items.at(-1).members.sort(),['free','shared']);
+  assert.ok(h.ledger.managementDatabase().prepare("SELECT 1 FROM wb_domain_projects WHERE domain_id='old' AND project_id='free'").get());
+  assert.equal(read().attention,1);assert.equal(s.personalRead({kind:'todos',page:0,done:false}).total,1);
+  assert.equal(h.ledger.snapshot().runs.length,0);
+ }finally{await h.dispose();}
+});
+
+test('project and domain pagination count shared projects once and bound the central response',async()=>{
+ const h=await createNativeHarness({config:{role:'planner',projectAgentOptions:{provider:'test-offline',model:'script'}}});
+ try{
+  const {Workbench}=await import('../dist/workbench.js');
+  const w=new Workbench(h.ledger),s=h.ctx.taskSystem.steward;
+  for(let i=0;i<15;i++)w.manage('d-'+i,'create_domain',{domainId:'d-'+i,title:'领域'+i+'域'.repeat(490),position:i});
+  for(let i=0;i<25;i++){
+   const projectId='p-'+i;
+   w.manage(projectId,'create_project',{projectId,title:projectId+'项'.repeat(480),goal:'标'.repeat(150),state:'active'});
+   for(const j of i===0?[0,1,13]:i<23?[0]:[])w.manage('link-'+i+'-'+j,'link_domain_project',{domainId:'d-'+j,projectId});
+   const {id}=s.personalCapture({commandId:'note-'+i,source:'web',text:'事项'});
+   s.personalWrite({kind:'file',commandId:'f-'+i,id,title:'确'.repeat(240),project:projectId,action:'决策',branch:null,due:null});
+  }
+  const read=(id,page=0)=>s.personalOverview({detail:true,groups:{page:0,id},page});
+  const first=read('d-0'),last=read('d-0',1),other=read('d-13');
+  assert.equal(first.groups.projectCount,25);assert.equal(first.attention,25);
+  assert.equal(first.groups.inline,false);assert.equal(first.groups.items.length,12);
+  assert.equal(first.total,23);assert.equal(first.pages,2);
+  assert.equal(first.items.length,20);assert.equal(last.items.length,3);
+  assert.equal(first.nextAnchor,last.items[0].id);assert.equal(last.previousAnchor,first.items[19].id);
+  assert.equal(first.groups.nextAnchor,'d-12');assert.equal(other.groups.previousAnchor,'d-11');
+  assert.equal(other.groups.page,1);assert.deepEqual(other.items.map(p=>p.id),['p-0']);
+  assert.equal(other.items[0].domainCount,3);assert.equal(other.items[0].domains.length,2);
+  assert.equal(other.attention,25);assert.equal(other.groups.projectCount,25);
+  assert.equal(read(null).total,2);assert.equal(read('d-7').total,0);
+  assert.ok(Buffer.byteLength(JSON.stringify(first))<96*1024);
+  const options=page=>s.personalRead({kind:'domains',project:'p-0',page});
+  assert.equal(options(1).items.length,3);
+  assert.equal(options(0).items.filter(r=>r.linked).length,3);
+  const link=options(1).items[0];
+  s.personalWrite({kind:'domains',commandId:'other-page',project:'p-0',changes:[{id:link.id,revision:link.revision,linked:true}]});
+  assert.equal(read('d-13').items[0].domainCount,4);
+  assert.equal(read('d-0').total,23);
+ }finally{await h.dispose();}
+});
+
 test('personal overview bounds inline bytes and detects detail changes independent of manual order',async()=>{
  const h=await createNativeHarness({config:{role:'planner',projectAgentOptions:{provider:'test-offline',model:'script'}}});
  try{

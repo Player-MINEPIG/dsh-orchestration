@@ -285,11 +285,40 @@ body{
 .ov-state{font-size:12px;line-height:1.5;color:var(--status);font-weight:600}
 .ov-state::before,.ov-legend span::before{content:"";width:9px;height:9px;border-radius:3px;background:var(--swatch)}
 .ov-state::before{width:7px;height:7px;border-radius:50%}
-.ov-table{border:1px solid var(--ov-line);border-radius:13px;overflow:clip;--start:43px;--end:105px}
+.ov-table{border:1px solid var(--ov-line);border-radius:13px;overflow:clip;--start:43px;--end:111px;--gap:clamp(14px,1.55vw,26px);--columns:minmax(0,1.24fr) minmax(0,.91fr) minmax(0,1.04fr) minmax(0,.67fr) 75px}
 .ov-project,.ov-leaf,.ov-group{border-top:1px solid var(--ov-line)}
 .ov-project[data-pinned=true]+.ov-project[data-pinned=false]{border-top:2px solid color-mix(in srgb,var(--ov-accent) 26%,var(--ov-line))}
 .ov-entry,.ov-project{position:relative}
-.ov-row{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,.96fr) minmax(0,1.25fr) 75px;align-items:center;gap:24px;width:100%;text-align:left;padding:12px var(--end) 12px var(--start);border-radius:0;position:relative;min-height:75px;font-size:14px}
+.ov-row{display:grid;grid-template-columns:var(--columns);align-items:center;gap:var(--gap);width:100%;text-align:left;padding:12px var(--end) 12px var(--start);border-radius:0;position:relative;min-height:75px;font-size:14px}
+.ov-date{grid-column:5}
+.ov-group .ov-focus{grid-column:3/5}
+.ov-entry{display:grid;grid-template-columns:calc(var(--start) - var(--gap)) var(--columns) calc(var(--end) - var(--gap));column-gap:var(--gap)}
+.ov-main{grid-area:1/1/2/-1}
+.ov-domain-field{grid-area:1/5/2/6;align-self:center;justify-self:start;min-width:0;max-width:100%;display:grid;gap:3px;position:relative;text-align:left;margin-left:-6px;padding:5px 6px;min-height:34px;border-radius:7px;align-content:center;font-size:12px;line-height:1.5}
+.ov-domain-label,.ov-domain-empty{display:flex;align-items:center;gap:7px;min-width:0}
+.ov-domain-label::before,.ov-domain-choice i{content:"";width:7px;height:7px;border-radius:50%;flex:none;background:var(--symbol)}
+.ov-domain-label>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov-domain-label small{color:var(--muted);white-space:nowrap}
+.ov-domain-empty{color:var(--muted);gap:5px}
+.ov-domain-empty .icon{width:14px;height:14px}
+.ov-page .ov-domain-field:hover,.ov-domain-choice:hover{background:var(--ov-active);color:var(--ov-accent)}
+.ov-domain-field:hover .ov-domain-empty{color:inherit}
+.ov-domain-block{position:relative;border-top:1px solid var(--ov-line)}
+.ov-domain-top{position:relative}
+.ov-domain-toggle[aria-pressed=true]{color:var(--ov-accent);background:var(--ov-active)}
+.ov-domain-title{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 42px 10px var(--start);min-height:54px;border-radius:0}
+.ov-domain-title .ov-name{min-width:0;min-height:0;padding:0;align-self:center;overflow-wrap:anywhere;gap:9px}
+.ov-domain-title .ov-name strong{font-size:14px}
+.ov-domain-title .ov-name .icon{color:var(--symbol,var(--muted));width:18px;height:18px;flex:none}
+.ov-domain-title small{color:var(--muted);font-size:12px;white-space:nowrap}
+.ov-domain-title[aria-expanded=true]{background:var(--ov-soft);color:var(--ov-accent)}
+.ov-domain-top .ov-grip{top:50%}
+.ov-domain-block>.ov-project{background:var(--panel)}
+.ov-domain-options{display:grid;gap:4px;margin-bottom:16px}
+.ov-domain-choice{display:flex;align-items:center;gap:10px;min-height:42px;padding:8px 12px;border-radius:8px;overflow-wrap:anywhere;cursor:pointer}
+.ov-domain-choice:has(:checked){background:var(--ov-soft)}
+.ov-domain-choice input[type=checkbox]{accent-color:var(--ov-accent);flex:none;width:17px;height:17px;margin:0;min-height:0}
+.ov-domain-choice i{margin-left:auto}
 .ov-row>*{min-width:0;overflow-wrap:anywhere}
 .ov-page .ov-row:focus-visible{outline-offset:-3px}
 .ov-head,.ov-group,.ov-leaf{background:var(--ov-soft)}
@@ -351,9 +380,9 @@ body{
 .ov-foot{position:relative}
 .ov-table[aria-busy=true] .ov-grip,.ov-table[aria-busy=true] .ov-actions button{cursor:progress;opacity:.5}
 .ov-page.reordering,.ov-page.reordering *{cursor:grabbing!important;user-select:none}
-.ov-project.moving{opacity:.45}
-.ov-project[data-drop]::after{content:"";position:absolute;left:6px;right:6px;height:3px;border-radius:4px;background:var(--ov-accent);z-index:2;pointer-events:none}
-.ov-project[data-drop=before]::after{top:0}.ov-project[data-drop=after]::after{bottom:0}
+:is(.ov-project,.ov-domain-block).moving{opacity:.45}
+:is(.ov-project,.ov-domain-block)[data-drop]::after{content:"";position:absolute;left:6px;right:6px;height:3px;border-radius:4px;background:var(--ov-accent);z-index:2;pointer-events:none}
+:is(.ov-project,.ov-domain-block)[data-drop=before]::after{top:0}:is(.ov-project,.ov-domain-block)[data-drop=after]::after{bottom:0}
 .ov-page .ov-ghost{position:fixed;left:0;top:0;z-index:30;pointer-events:none;width:max-content;max-width:min(290px,90vw);padding:9px 14px;gap:9px;background:var(--panel);box-shadow:0 8px 28px #15173938;border-radius:10px}
 .ov-ghost .ov-copy small{display:none}.ov-ghost .ov-symbol{width:26px;height:26px}
 .ov-ghost.invalid{opacity:.72}
@@ -366,14 +395,13 @@ body{
 }
 
 @media(min-width:1250px){
- .ov-name strong{font-size:15px}.ov-head button,.ov-state,.ov-ratio{font-size:13px}
+ .ov-name strong{font-size:15px}.ov-head button,.ov-state,.ov-ratio,.ov-domain-field{font-size:13px}
  .ov-progress{padding-right:6%}
  .ov-main .ov-subject{font-size:15px}
  .ov-group .ov-name strong,.ov-group .ov-subject{font-size:14px}
 }
 @media(max-width:960px){
- .ov-table{--start:35px;--end:92px}
- .ov-row{gap:14px;grid-template-columns:minmax(0,1.45fr) minmax(0,.85fr) minmax(0,1.3fr) 64px}
+ .ov-table{--start:35px;--end:100px;--gap:12px;--columns:minmax(0,1.4fr) minmax(0,.86fr) minmax(0,1.12fr) minmax(0,.9fr) 64px}
  .ov-grip{left:1px}.ov-fold{right:7px}.ov-actions{right:28px}
  .ov-name,.ov-progress{gap:8px}.ov-symbol{width:31px;height:31px}
  .ov-name strong{font-size:13px}.ov-subject{font-size:13px}.ov-copy small{margin-top:2px}
@@ -395,6 +423,12 @@ body{
  .ov-row.ov-head{display:flex;align-items:center;justify-content:space-between;gap:0;padding:3px 10px;min-height:40px}
  .ov-head button{font-size:12px;gap:2px;margin:0;padding:4px 3px}.ov-head .icon{width:14px}
  .ov-row:not(.ov-head){grid-template-columns:minmax(0,1fr) auto;padding:12px 14px 14px var(--start);gap:8px 12px}
+ .ov-entry{display:block}
+ .dialog:has([data-action=overview-save-domains], [data-action=overview-reload-domains]){height:auto;border-radius:15px;border:1px solid var(--line)}
+ .ov-entry .ov-row.ov-main{padding-bottom:44px}
+ .ov-entry .ov-domain-field{position:absolute;left:var(--start);bottom:5px;display:flex;align-items:center;gap:14px;max-width:calc(100% - var(--start) - 8px)}
+ .ov-group .ov-focus{grid-column:1/-1}
+ .ov-domain-top .ov-name{align-self:center;min-height:0;padding:0}
  .ov-name{grid-column:1/-1;padding-right:86px;align-self:start;min-height:36px}
  .ov-symbol{width:30px;height:30px;border-radius:9px}
  .ov-symbol .icon{width:18px;height:18px}.ov-copy small{font-size:11px}
@@ -410,6 +444,7 @@ body{
  .ov-foot{gap:4px}.ov-progress{gap:9px}.ov-bar i{height:8px}
 }
 @media(max-width:490px){
+ .ov-domain-prefix{display:none}
 
  .ov-page{padding:14px var(--task-inset)}.ov-legend{font-size:11px;gap:6px 9px}
  .ov-page .ov-shortcuts .btn{font-size:12px;gap:4px}
@@ -710,6 +745,8 @@ const overviewOpen=new Set(),groupOpen=new Set();
 const sortLabels={title:['名称升序','名称降序'],progress:['完成率从高到低','完成率从低到高'],focus:['需介入优先','其他优先'],due:['日期从近到远','日期从远到近']};
 Object.assign(paths,{
  ovPanel:'M3 4h18v16H3zM3 9h18M10 9v11',ovSettings:'M3 7h5m5 0h8M3 17h9m5 0h4M13 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M17 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0',
+ ovLayers:'m3 7 9-4 9 4-9 4-9-4Zm0 5 9 4 9-4M3 17l9 4 9-4',
+ ovTag:'M3.5 4h8.8L21 12.7 12.7 21 4 12.3 3.5 4ZM8 8h.1',
  ovBranch:'M5 4v10h14m-5-5 5 5-5 5',ovFold:'m9 5 7 7-7 7',
  ovPin:'M6 3h12v2l-2 1v5l3 3v2H5v-2l3-3V6L6 5zM12 16v6',
  ovGrip:'M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1',
@@ -801,7 +838,89 @@ function overviewGroups(p,kind){
      ${overviewCells(g)}</button>${expanded?overviewGroupBody(p,kind,g):''}`;
  }).join('');
 }
+function domainDialog(o){
+ const disabled=o.pending||o.loading?'disabled':'';
+ const choices=o.options?.items.map(row=>{
+   const checked=o.changes.get(row.id)?.linked??row.linked;
+   return `<label class="ov-domain-choice ${domainTint(row.title)}"><input type="checkbox" data-option-domain="${esc(row.id)}" ${checked?'checked':''} ${disabled}>${esc(row.title)}<i></i></label>`;
+ }).join('');
+ const body=`${o.error?'<p role="alert" class="notice">'+esc(o.error)+'</p>':''}
+  ${o.loading?'<p role="status">正在读取领域…</p>':''}
+  ${o.options?`<div class="ov-domain-options">${choices||'<small>还没有领域，可以在下方新建。</small>'}
+    ${pageControls('overview-choices',o.options)}</div>
+   <label class="form-field">新建领域（可选）<input id="domain-create" type="text" placeholder="输入名称，保存后将此项目归入新领域" maxlength="100" value="${esc(o.create)}" ${disabled}></label>`:''}`;
+ const reload=o.error&&(!o.options||o.stale);
+ const footer=btn('close','取消','outline',o.pending?'disabled':'')+(reload?btn('overview-reload-domains','重新读取','fill',disabled):
+   btn('overview-save-domains',o.pending?'保存中…':'保存','fill',o.options?disabled:'disabled'));
+ return dialog('所属领域',esc(o.title)+' · 可多选，取消全部勾选可移出领域',body,footer);
+}
+document.addEventListener('input',event=>{
+ const o=state.overlay,el=event.target;
+ if(o?.type!=='project-domains'||o.pending||o.loading)return;
+ if(el.id==='domain-create')o.create=el.value;
+ else if(el.hasAttribute('data-option-domain')){
+   const row=o.options.items.find(r=>r.id===el.dataset.optionDomain);
+   if(row.linked===el.checked)o.changes.delete(row.id);
+   else o.changes.set(row.id,{id:row.id,revision:row.revision,linked:el.checked});
+ }else return;
+ o.commandId=null;
+});
+async function domainEditorAction(action,id){
+ if(action==='domains'){
+   const row=state.projectRows.find(p=>p.id===id);
+   if(!row)return;
+   state.overlay={type:'project-domains',id,title:row.title,changes:new Map(),create:''};
+ }
+ const o=state.overlay;
+ if(o?.type!=='project-domains'||o.loading||o.pending)return;
+ if(action==='save-domains'){
+   const create=o.create.trim()||undefined,changes=[...o.changes.values()];
+   if(!create&&!changes.length)return closeOverlay();
+   if(changes.length>100)return notify('每次最多修改 100 个领域。');
+   if(create&&o.options.items.some(r=>r.title.trim().toLowerCase()===create.toLowerCase())){
+     o.error='领域已存在，请直接勾选并清空新建名称。';renderOverlay();return;
+   }
+   o.commandId??=requestId();
+   o.pending=true;o.error='';renderOverlay();
+   try{
+     await api('personalWrite',{kind:'domains',commandId:o.commandId,project:o.id,changes,create});
+   }catch(error){
+     o.error=error.message;o.stale=error.code==='CONFLICT';
+     return;
+   }finally{ o.pending=false;if(state.overlay===o&&o.error)renderOverlay(); }
+   if(state.overlay!==o)return;
+   closeOverlay();notify('已更新所属领域','done');
+   readEpoch++;refreshing=false;clearTimeout(pollTimer);
+   try{if(await refresh())render({incremental:true});}finally{schedulePoll();}
+   return;
+ }
+ const page=action==='choices'?o.options.page+JSON.parse(id).delta:0;
+ if(action==='reload-domains'){o.changes.clear();o.commandId=null;o.stale=false;o.options=null;}
+ o.loading=true;o.error='';renderOverlay();
+ try{o.options=await api('personalRead',{kind:'domains',project:o.id,page});}
+ catch(error){o.error=error.message;}
+ finally{
+   o.loading=false;
+   if(state.overlay===o){
+     renderOverlay();
+     const body=document.querySelector('#overlays .modal-body');
+     if(body)body.scrollTop=0;
+   }
+ }
+}
 function overviewManual(){return !state.overviewSort&&!state.search;}
+function domainTint(title){
+ let seed=0;
+ for(const c of title)seed=(seed*31+c.codePointAt(0))>>>0;
+ return 'ov-'+['teal','rose','blue','amber','purple','green'][seed%6];
+}
+function domainField(r){
+ const names=r.domains||[],more=r.domainCount-names.length;
+ const label=names.length?names.join('、')+(more>0?' 等 '+r.domainCount+' 个领域':''):'未归入领域';
+ const content=names.map((name,i)=>`<span class="ov-domain-label ${domainTint(name)}"><span>${esc(name)}</span>${more>0&&i===names.length-1?'<small>+'+more+'</small>':''}</span>`).join('');
+ return `<button type="button" class="ov-domain-field" data-action="overview-domains" data-id="${esc(r.id)}" aria-label="编辑${esc(r.title)}的所属领域" aria-description="${esc(label)}" title="${esc(label)} · 编辑所属领域">
+  ${content||'<span class="ov-domain-empty">'+icon('ovTag')+'未归入</span>'}</button>`;
+}
 function overviewProject(p){
  const r=p.progress,expanded=overviewOpen.has(p.id),id=esc(p.id),name=esc(p.title);
  const caption=r.caption&&r.caption!==p.title?r.caption:r.active?r.active+' 个进行中里程碑':'近 '+state.listResult.days+' 天';
@@ -815,6 +934,7 @@ function overviewProject(p){
     <span class="ov-name">${overviewSymbol(r)}<span class="ov-copy"><strong>${name}</strong><small title="${esc(caption)}">${esc(caption)}</small></span></span>
     ${overviewCells(r)}
    </button>
+   ${domainField(r)}
    <div class="ov-actions">
     <button type="button" data-action="overview-${r.pinned?'unpin':'pin'}" data-id="${id}" title="${pin}" aria-label="${pin}${name}" aria-pressed="${r.pinned}">${icon('ovPin')}</button>
     <button type="button" data-action="project" data-id="${id}" title="项目详情" aria-label="进入${name}详情">${icon('ovOpen')}</button>
@@ -826,6 +946,34 @@ function overviewProject(p){
 function projectSearch(){
  return `<label>${icon('search')}<input type="search" id="project-search" placeholder="搜索项目" aria-label="搜索项目" maxlength="500" value="${esc(state.search)}"></label>`;
 }
+function visibleProjects(){
+ const {groups,items}=state.listResult;
+ if(!state.domainView||!groups)return items;
+ const selected=groups.items.find(g=>g.id===state.domainView.id);
+ if(!selected)return [];
+ if(!groups.inline)return groups.loadedId===selected.id?items:[];
+ const ps=items.filter(p=>selected.members.includes(p.id));
+ return ps.map((p,i)=>({...p,progress:{...p.progress,
+   up:ps[i-1]?.progress.pinned===p.progress.pinned,
+   down:ps[i+1]?.progress.pinned===p.progress.pinned}}));
+}
+function overviewDomains(groups){
+ const ps=visibleProjects();
+ return groups.items.map(g=>{
+   const open=state.domainView.id===g.id,id=esc(g.id??''),name=esc(g.title);
+   const loading=!groups.inline&&g.id!==groups.loadedId;
+   const grip=g.id&&overviewManual()&&groups.total>2?`<button type="button" class="ov-grip" data-domain data-id="${id}" title="拖动调整领域顺序" aria-label="拖动领域，${name}" aria-describedby="ov-move-help">${icon('ovGrip')}</button>`:'';
+   return `<section class="ov-domain-block" data-dom-key="domain:${id}" data-domain="${id}">
+    <div class="ov-domain-top">${grip}
+     <button type="button" class="ov-domain-title" data-action="overview-domain" data-id="${id}" aria-expanded="${open}">
+      <span class="ov-name ${g.id?domainTint(g.title):''}">${icon('ovLayers')}<strong>${name}</strong></span>
+      <small>${g.count} 个项目</small><span class="ov-fold">${icon('ovFold')}</span>
+     </button>
+    </div>
+    ${!open?'':loading?'<p class="ov-empty" role="status">正在读取项目…</p>':(ps.map(overviewProject).join('')||'<p class="ov-empty">'+(state.search?'没有匹配的项目':'暂无项目')+'</p>')+pageControls('list-page',state.listResult)}
+   </section>`;
+ }).join('');
+}
 function overviewTable(ps,actions){
  const header=(column,name)=>{
    const sort=state.overviewSort?.column===column?state.overviewSort:null;
@@ -833,25 +981,31 @@ function overviewTable(ps,actions){
    const glyph=!sort?'ovSort':sort.reverse!==['title','due'].includes(column)?'ovAsc':'ovDesc';
    return `<button type="button" data-action="overview-sort" data-id="${column}" title="${next}" aria-label="${name}，切换到${next}" class="${sort?'selected':''}">${name}${icon(glyph)}</button>`;
  };
- const {days}=state.listResult;
+ const {days,groups}=state.listResult;
+ const grouped=!!(groups&&state.domainView);
+ const toggle=grouped?'平铺全部项目':'按领域分组';
+ const field=`<button type="button" class="ov-domain-toggle" data-action="overview-by-domain" title="${toggle}" aria-label="所属领域，${toggle}" aria-pressed="${grouped}"><span><span class="ov-domain-prefix">所属</span>领域</span>${icon('ovLayers')}</button>`;
  const phases=['done','mine','running','unstarted'];
  if(ps.some(p=>p.progress.counts?.waiting))phases.push('waiting');
  const legend=phases.map(k=>`<span class="ov-${k}">${overviewLabels[k]}</span>`).join('');
  const sort=state.overviewSort;
- const hint=sort?sortLabels[sort.column][Number(sort.reverse)]+' · '+btn('overview-reset','恢复手排','ov-reset'):state.search?'清空搜索后可拖动排序':'拖动项目左侧的手柄调整顺序';
+ const hint=sort?sortLabels[sort.column][Number(sort.reverse)]+' · '+btn('overview-reset','恢复手排','ov-reset'):state.search?'清空搜索后可拖动排序':grouped?'拖动手柄调整顺序，点「所属领域」恢复平铺':'拖动手柄调整顺序，点「所属领域」分组';
  return `<div class="ov-controls">
    <div class="ov-filters">${projectSearch()}
     ${btn('overview-window',icon('ovCalendar')+'近 '+days+' 天','outline',`aria-label="全局近期窗口 · ${days} 天" title="全局近期窗口，适用于没有进行中里程碑的项目"`)}</div>
    <div class="ov-legend">${legend}</div>${actions}
   </div>
-  <div class="ov-table"><div class="ov-row ov-head">${header('title','项目')}${header('progress','完成比例')}${header('focus','当前关注')}${header('due','目标日')}</div>
-   ${ps.map(overviewProject).join('')||`<p class="ov-empty">${state.search?'没有匹配的项目':state.view==='projects'?'暂无项目，点「新建项目」开始。':'暂无项目'}</p>`}
+  <div class="ov-table"><div class="ov-row ov-head">${header('title','项目')}${header('progress','完成比例')}${header('focus','当前关注')}${field}${header('due','目标日')}</div>
+   ${grouped?overviewDomains(groups):ps.map(overviewProject).join('')||`<p class="ov-empty">${state.search?'没有匹配的项目':state.view==='projects'?'暂无项目，点「新建项目」开始。':'暂无项目'}</p>`}
   </div>
+  ${grouped?pageControls('overview-group-page',groups):''}
   <div class="ov-foot"><span>每格代表一项任务，颜色表示状态。任务较多时按比例显示。</span><span>${hint}</span></div>
   <span hidden id="ov-move-help">在同一分区内拖动，或按住 Alt 键并使用方向键移动。</span>`;
 }
 async function overviewRead(page){
- const value=await api('personalOverview',{page,detail:true,search:state.search||undefined,sort:state.overviewSort||undefined});
+ const groups=state.domainView||undefined;
+ const value=await api('personalOverview',{page,detail:true,search:state.search||undefined,sort:state.overviewSort||undefined,groups});
+ if(value.groups)value.groups.loadedId=groups?.id;
  value.items=value.items.map(({preview,detailVersion,...row})=>{
    const previous=detailVersion&&state.projectRows?.find(p=>p.id===row.id&&p.detailVersion===detailVersion);
    let detail=previous?.detail?.tasks?previous.detail:preview;
@@ -874,6 +1028,7 @@ async function loadOverviewDetail(p){
  overviewReads.set(id,request);
  const current=()=>{
    if(overviewReads.get(id)!==request||readEpoch!==epoch||!readsActive()||!isProjectList()||!state.listResult?.days)return;
+   if(state.domainView&&!visibleProjects().some(row=>row.id===id))return;
    const row=state.projectRows.find(row=>row.id===id&&row.detailVersion===detailVersion);
    if(needsOverviewDetail(row))return row;
  };
@@ -906,23 +1061,24 @@ async function loadOverviewDetail(p){
 }
 function loadOpenOverviewDetails(){
  if(!isProjectList()||!state.listResult?.days)return;
- for(const row of state.projectRows)void loadOverviewDetail(row);
+ for(const row of visibleProjects())void loadOverviewDetail(row);
 }
 let overviewDrag=null;
 function overviewDrop(d){
  const el=document.elementFromPoint(d.x,d.y);
  const edge=el?.closest('[data-drop-page]');
  if(edge)return {target:edge,anchor:edge.dataset.anchor,placement:edge.dataset.dropPage,delta:edge.dataset.dropPage==='before'?-1:1};
- const target=el?.closest('.ov-project');
+ const target=el?.closest(d.domain?'.ov-domain-block':'.ov-project');
  if(!target||target===d.source||target.dataset.pinned!==d.source.dataset.pinned)return null;
- const box=target.querySelector('.ov-main').getBoundingClientRect();
+ if(d.domain&&!target.dataset.domain)return null;
+ const box=target.querySelector(d.domain?'.ov-domain-title':'.ov-main').getBoundingClientRect();
  const ratio=(d.y-box.top)/box.height;
  const after=Math.abs(ratio-.5)<.08
    ? Boolean(d.source.compareDocumentPosition(target)&Node.DOCUMENT_POSITION_FOLLOWING)
    : ratio>.5;
  const sibling=after?target.nextElementSibling:target.previousElementSibling;
  if(sibling===d.source)return null;
- return {target,anchor:target.dataset.project,placement:after?'after':'before',delta:0};
+ return {target,anchor:d.domain?target.dataset.domain:target.dataset.project,placement:after?'after':'before',delta:0};
 }
 function updateOverviewDrag(d){
  if(!d.source.isConnected)return finishOverviewDrag();
@@ -954,17 +1110,19 @@ function finishOverviewDrag(){
  if(d.drop)delete d.drop.target.dataset.drop;
  schedulePoll();
 }
-function moveOverviewProject(id,revision,drop){
+function moveOverview(grip,revision,drop){
  if(!drop||!overviewManual()||!isProjectList())return;
  const {anchor,placement,delta}=drop;
- void overviewAction('move',id,{operation:{anchor,placement},delta,revision})
+ if(!anchor)return;
+ void overviewAction('move',grip.dataset.id,{domain:grip.hasAttribute('data-domain'),operation:{anchor,placement},delta,revision})
    .catch(error=>notify(error.message||'排序未保存，请重试','error'));
 }
 document.addEventListener('pointerdown',event=>{
  const grip=event.target.closest('.ov-grip');
  if(!grip||event.button!==0||!event.isPrimary||overviewDrag||state.orderSaving||!overviewManual())return;
- const source=grip.closest('.ov-project');
- overviewDrag={source,grip,page:grip.closest('.ov-page'),pointer:event.pointerId,x:event.clientX,y:event.clientY,revision:state.listResult.revision,edges:[]};
+ const domain=grip.hasAttribute('data-domain'),source=grip.closest(domain?'.ov-domain-block':'.ov-project');
+ const {revision}=domain?state.listResult.groups:state.listResult;
+ overviewDrag={source,grip,domain,page:grip.closest('.ov-page'),pointer:event.pointerId,x:event.clientX,y:event.clientY,revision,edges:[]};
  grip.setPointerCapture(event.pointerId);
 });
 document.addEventListener('pointermove',event=>{
@@ -980,15 +1138,15 @@ document.addEventListener('pointermove',event=>{
    d.page.append(d.ghost);
    d.source.classList.add('moving');
    d.page.classList.add('reordering');
-   const {items,previousAnchor,nextAnchor}=state.listResult;
+   const {items,previousAnchor,nextAnchor}=d.domain?state.listResult.groups:state.listResult;
    function edge(row,enabled,anchor,placement,label,container){
-     if(!enabled||!anchor||String(row.progress.pinned)!==d.source.dataset.pinned)return;
+     if(!anchor||!d.domain&&(!enabled||String(row.progress.pinned)!==d.source.dataset.pinned))return;
      const el=document.createElement('div');
      el.dataset.dropPage=placement;el.dataset.anchor=anchor;el.textContent=label;
      d.page.querySelector(container).append(el);d.edges.push(el);
    }
-   edge(items[0],items[0]?.progress.up,previousAnchor,'before','移到上一页末尾','.ov-head');
-   edge(items.at(-1),items.at(-1)?.progress.down,nextAnchor,'after','移到下一页开头','.ov-foot');
+   edge(items[0],items[0]?.progress?.up,previousAnchor,'before','移到上一页末尾','.ov-head');
+   edge(items.at(-1),items.at(-1)?.progress?.down,nextAnchor,'after','移到下一页开头','.ov-foot');
  }
  d.x=event.clientX;d.y=event.clientY;
  updateOverviewDrag(d);
@@ -999,7 +1157,7 @@ document.addEventListener('pointerup',event=>{
  d.x=event.clientX;d.y=event.clientY;
  const drop=d.ghost&&overviewDrop(d);
  finishOverviewDrag();
- if(drop)moveOverviewProject(d.source.dataset.project,d.revision,drop);
+ if(drop)moveOverview(d.grip,d.revision,drop);
 });
 for(const eventName of ['pointercancel','lostpointercapture']){
  document.addEventListener(eventName,event=>{if(overviewDrag?.pointer===event.pointerId)finishOverviewDrag();});
@@ -1012,16 +1170,19 @@ document.addEventListener('keydown',event=>{
  const grip=event.target?.closest?.('.ov-grip');
  if(!grip||!event.altKey||!['ArrowUp','ArrowDown'].includes(event.key)||overviewDrag)return;
  event.preventDefault();
- const {items,revision,previousAnchor,nextAnchor}=state.listResult;
+ const domain=grip.hasAttribute('data-domain');
+ const {revision,previousAnchor,nextAnchor}=domain?state.listResult.groups:state.listResult;
+ const items=domain?state.listResult.groups.items:visibleProjects();
  const index=items.findIndex(p=>p.id===grip.dataset.id),prev=event.key==='ArrowUp';
- if(!items[index]?.progress[prev?'up':'down'])return;
+ if(index<0||!domain&&!items[index].progress[prev?'up':'down'])return;
  const neighbor=items[index+(prev?-1:1)];
- moveOverviewProject(grip.dataset.id,revision,{
+ moveOverview(grip,revision,{
    anchor:neighbor?.id||(prev?previousAnchor:nextAnchor),placement:prev?'before':'after',delta:neighbor?0:prev?-1:1
  });
 });
 async function overviewAction(action,id,move){
  if(isReadOnly()||state.orderSaving)return;
+ if(['domains','choices','save-domains','reload-domains'].includes(action))return domainEditorAction(action,id);
  if(action==='expand'||action==='group'||action==='retry'){
    if(!isProjectList()||!state.listResult?.days)return;
    const projectId=action==='group'?JSON.parse(id)[0]:id;
@@ -1039,7 +1200,20 @@ async function overviewAction(action,id,move){
  if(action==='window'){
    state.overlay={type:'window'};renderOverlay();return;
  }
- if(action==='sort'||action==='reset'){
+ if(action==='by-domain'||action==='domain'||action==='group-page'){
+   const groups=state.listResult?.groups;
+   if(!groups)return notify('请更新中央任务插件后再按领域分组。');
+   const samePage=action!=='group-page'&&(!state.domainView||groups.page===0||action==='domain');
+   if(action==='by-domain')state.domainView=state.domainView?null:{page:0};
+   if(action==='group-page')state.domainView={page:groups.page+JSON.parse(id).delta};
+   if(action==='domain'){
+     const selected=id||null;
+     state.domainView=state.domainView?.id===selected?{page:groups.page}:{page:groups.page,id:selected};
+   }
+   listPages.set(surfaceKey(),0);
+   if(groups.inline&&samePage){render({incremental:true});loadOpenOverviewDetails();return;}
+   if(state.domainView&&samePage)render({incremental:true});
+ }else if(action==='sort'||action==='reset'){
    const sort=state.overviewSort?.column===id?state.overviewSort:null;
    state.overviewSort=action==='reset'||sort?.reverse?null:{column:id,reverse:!!sort};
    listPages.set(surfaceKey(),0);
@@ -1053,18 +1227,20 @@ async function overviewAction(action,id,move){
      const [taskId,revision,done]=JSON.parse(id);data={kind:'complete',id:taskId,revision,done};
    }else{
      if(action==='move'&&(!overviewManual()||!move))return;
-     data={kind:'order',project:id,revision:move?.revision??state.listResult.revision,operation:move?.operation??action};
+     data=move?.domain?{kind:'domain-order',domain:id,revision:move.revision,...move.operation}
+       :{kind:'order',project:id,revision:move?.revision??state.listResult.revision,operation:move?.operation??action};
    }
    const key=surfaceKey(),page=state.listResult.page;
    const table=document.querySelector('.ov-table');
    state.orderSaving=true;table?.setAttribute('aria-busy','true');
    try{
-     await api('personalWrite',{...data,commandId:requestId()});
+     const saved=await api('personalWrite',{...data,commandId:requestId()});
      if(key!==surfaceKey())return;
      if(action==='apply')closeOverlay();
-     if(move?.delta)listPages.set(key,page+move.delta);
+     if(move?.domain&&move.delta)state.domainView={page:saved.page};
+     else if(move?.delta)listPages.set(key,page+move.delta);
    }catch(error){
-     if(data.kind!=='order'||error.code!=='CONFLICT')throw error;
+     if(!['order','domain-order'].includes(data.kind)||error.code!=='CONFLICT')throw error;
      if(key!==surfaceKey())return;
      // Another client won. Reload its order immediately without replaying the move.
      notify(error.message,'error');
@@ -1076,7 +1252,7 @@ async function overviewAction(action,id,move){
    if(!await refresh())return;
    render({incremental:true});
    if(move){
-     const moved=Array.from(document.querySelectorAll('.ov-grip')).find(el=>el.dataset.id===id);
+     const moved=Array.from(document.querySelectorAll('.ov-grip')).find(el=>el.dataset.id===id&&el.hasAttribute('data-domain')===move.domain);
      moved?.focus({preventScroll:true});moved?.scrollIntoView({block:'nearest'});
    }
  }finally{schedulePoll();}
@@ -1088,10 +1264,11 @@ function isProjectList(){
 function projectListBody(actions){
  const ps=state.projectRows||[];
  const list=state.listResult?.days?overviewTable(ps,actions):`<div class="ov-controls"><div class="ov-filters">${projectSearch()}</div>${actions}</div>${projectList(ps)}`;
- return list+pageControls('list-page',state.listResult);
+ return list+(state.domainView&&state.listResult?.groups?'':pageControls('list-page',state.listResult));
 }
 function renderProjects(){
- const {total,attention,days}=state.listResult||{};
+ const {attention,days,groups}=state.listResult||{};
+ const total=groups?.projectCount??state.listResult?.total;
  const summary=[total!=null?(state.search?'找到 ':'')+total+' 个项目':'',attention?attention+' 个等我处理':''].filter(Boolean).join('，');
  const actions=`<div class="ov-shortcuts">${days?btn('personal-board',icon('ovPeople')+'等我处理')+btn('personal-open',icon('ovInbox')+'个人收件箱'):''}${btn('create',icon('plus')+'新建项目','fill')}</div>`;
  return topbar('项目总览',summary)+`<section class="page ov-page"><div class="page-inner">
@@ -1446,12 +1623,12 @@ function readOnlyTaskDetail(t){return drawer(esc(t.title),'本机执行记录',d
 function detail(t){if(isReadOnly())return readOnlyTaskDetail(t);if(t.observationOnly)return observedDetail(t);const r=(state.records.runs||[]).find(r=>runKey(r)===t.runId);const resultLabel=r?runResultLabel(r):'',taskLabel=t.stateLabel||labels[t.status];const result=`<div class="spread wrap">${badge(t.status,taskLabel)}<small>更新于 ${esc(planTime(t.time))}</small></div>${resultLabel&&resultLabel!==taskLabel?'<p class="hint">'+esc(resultLabel)+'</p>':''}${t.status==='handled'?'<p class="hint">已记录不再跟进此异常，原执行结果保留。</p>':''}${reportPanel(t)}${attentionSummary(t)}`;const timelineState=(t.dispatchIssue?`<section class="detail-section"><h3>${t.dispatchIssue.kind==='needs_action'?'需要处理':'等待执行'}</h3><p>${esc(dispatchIssueText(t.dispatchIssue))}</p><p class="hint">${esc(t.dispatchIssue.code)}</p>${t.canRepair&&t.dispatchIssue.action==='repair_context'?btn('task-repair','重新检查并修复','outline','data-id="'+esc(t.id)+'"'):''}</section>`:'')+progressStatus(t)+resultReturnStatus(t)+checkinStatus(t)+workflowRunSection(t,r)+ordinaryTaskRunControl(t);const related=`<div class="stack">${linkCard('task-chat',t.id,t.project==='unassigned'?'临时任务对话':'项目对话','继续询问进度、补充要求或联系执行端')}${t.project!=='unassigned'?linkCard('task-project',t.id,'所属项目 · '+project(t.project).title,project(t.project).goal):'<p class="hint">未关联项目。</p>'}${t.parentTaskId&&task(t.parentTaskId)?linkCard('task',t.parentTaskId,'上级任务 · '+task(t.parentTaskId).title):''}${(state.records.schedules||[]).filter(s=>s.taskId===t.id).map(s=>linkCard('schedule-detail',s.scheduleId,'定时计划 · '+s.title,planStatus(s)+' · '+planCadence(s))).join('')}</div>`;const retry=t.workflowBinding?'':`<section class="detail-section"><div class="spread wrap"><h3>报告校验重试</h3>${btn('report-retry-settings','设置','outline','data-id="'+esc(t.id)+'"')}</div><p>自动重新执行最多 ${t.maxResultRetries??2} 次；继续原任务会话，保留已有成果。</p>${t.resultRetry?.count?`<p class="hint">本轮已自动重试 ${t.resultRetry.count} 次${t.resultRetry.remaining===0?'，额度已用尽，可手动重新执行。':'。'}</p>`:''}</section>`;const tech=executionHistory(t)+taskRequirements(t)+retry+taskPresentationControl(t)+technical('task-meta',t.id,`<p>Task ${esc(t.id)}</p><p>最近 Run ${esc(t.runId||'未创建')}</p><p>任务原状态 ${esc(t.nativeState||'')} · 执行请求状态 ${esc(t.dispatchState||'未记录')}</p><p>报告标识 ${esc(t.reportId||'未记录')}</p>${(t.recommendation||[]).map((r,i)=>`<p>候选 ${i+1}：${esc(nodeDisplayName(r.nodeId))} · ${esc(r.model)} · ${esc(r.reasoningEffort||'默认')}</p>`).join('')}`);return drawer(esc(t.title),esc(t.projectTitle||project(t.project).title),detailGroup('result','结果',responsibilityPanel(t)+result)+detailGroup('timeline',taskTimelineTitle(t),timelineState+taskTimeline(t))+detailGroup('related','关联',taskSessionSources(t)+related)+detailGroup('technical','溯源与技术细节',tech),`${t.status==='review'?t.confirmationPending?btn('task-approve','批准执行','fill','data-id="'+t.id+'"'):btn('task-accept','审核通过','fill','data-id="'+t.id+'"')+btn('task-reject','审核不通过','outline','data-id="'+t.id+'"'):''}${t.workflowBinding?'':btn('task-retry','重新执行',t.canRetry?'fill':'outline','data-id="'+t.id+'"'+(t.canRetry?'':' disabled aria-disabled="true" title="'+esc(taskRetryReason(t))+'"'))}${!t.workflowBinding&&t.canConfirm&&(t.canComplete||t.canRequestMaterials)?btn('task-manual','人工确认完成','outline','data-id="'+t.id+'"'):!t.workflowBinding&&t.canCancel?btn('task-cancel','取消任务','outline','data-id="'+t.id+'"'):''}${t.canRestore?btn('task-restore','恢复到需处理','outline','data-id="'+t.id+'"'):''}${t.canReconcile?btn('task-confirm-stopped','确认执行已停止','outline','data-id="'+t.id+'"'):''}`);}
 const overlayScrollPositions=new Map();
 function openTaskSubmenu(overlay){const parent=state.overlay;state.overlay={...overlay,returnTo:['task','artifact'].includes(parent?.type)?parent:null};}
-function closeOverlay(){const o=state.overlay;if(o&&['project-settings','handoff'].includes(o.type)){if(o.pending){notify('请求仍在处理中，请等待返回。');return;}if(o.uncertain)(state.pendingProjectWrites??={})[o.type+':'+o.id]=o;}if(state.overlay?.returnTo){state.overlay=state.overlay.returnTo;renderOverlay();}else if(state.overlay?.navigationEntry&&navigationHistory.length){return restoreNavigation();}else{state.overlay=null;renderOverlay();}}
-function renderOverlay({incremental=false}={}){rememberDisclosures(document.getElementById('overlays'));const o=state.overlay,p=current(),root=document.getElementById('overlays'),key=o?o.type+':'+(o.id||o.task?.id||''):'';const previous=root.dataset.overlayKey,oldBody=document.querySelector('#overlays .modal-body'),top=oldBody?.scrollTop||0;if(previous&&oldBody)overlayScrollPositions.set(previous,top);const isDetail=!!o&&['task','artifact','manual-confirm','schedule-run'].includes(o.type);if(isDetail&&!/^(task:|artifact:|manual-confirm:|schedule-run:)/.test(previous||''))state.detailAutoFull=innerWidth<=760;if(!isDetail)state.detailAutoFull=false;const full=!!state.projectFlowFull||isDetail&&(!!state.detailAutoFull||!!state.detailFullscreen);parent.postMessage({channel:'dsh-project-runtime',method:'detailFullscreen',input:full},'*');let html='';if(!o){overlayScrollPositions.clear();root.innerHTML='';chatHtmlCache.delete(root);root.dataset.overlayKey='';return;}if(o.type==='window')html=dialog('全局近期窗口','适用于所有没有进行中里程碑的项目。',`<label class="form-field">最近天数<input type="number" id="overview-days" min="1" max="3650" value="${state.listResult.days}"></label>`,btn('overview-apply','保存','fill'));if(o.type==='personal')html=personalDialog(o);if(o.type==='project-settings')html=projectSettingsForm(o);if(o.type==='executor-alert')html=dialog(o.value.acknowledged?'确认本机提醒':'撤销本机确认','仅影响这条本机提醒',`<p>${o.value.acknowledged?'确认后退出默认提醒，可在已处理历史查看或恢复。不会删除执行证据、伪造领取回执、重跑或取消调度端任务。':'撤销这条本机提醒的确认标记；已取消任务仍保留取消历史，不会重新执行或恢复远端任务。'}</p><p class="hint">${esc(o.value.recordId)}</p>`,btn('executor-alert-save',o.pending?'正在记录…':'确认','fill',o.pending?'disabled':''));if(o.type==='task'||o.type==='artifact')html=o.error||!taskDetailResults.has(o.id)||!task(o.id)?dialog('任务详情','',`<p role="${o.error?'alert':'status'}">${esc(o.error||'正在读取所选任务…')}</p>`,o.error?btn('detail-reload','重新读取','outline'):''):detail(task(o.id));if(o.type==='report-retry-settings')html=dialog('报告校验重试',esc(task(o.id)?.title||''),`<label class="form-field">自动重试次数<select id="report-retry-count">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${n===o.value?'selected':''}>${n} 次${n===0?'（关闭）':''}</option>`).join('')}</select></label><p>校验失败后使用原来的重新执行流程，在同一任务会话内继续。每次保留执行记录；只补充错误反馈，不重复注入已有成果。</p>`,btn('report-retry-save',o.pending?'正在保存…':'保存','fill',o.pending?'disabled':''));if(o.type==='schedule-run')html=o.error||!runDetailResults.has(o.id)?dialog('执行详情','',`<p role="${o.error?'alert':'status'}">${esc(o.error||'正在读取所选执行…')}</p>`,o.error?btn('detail-reload','重新读取','outline'):''):scheduleRunDetail(o.id);if(o.type==='create-schedule')html=scheduleForm(o);if(o.type==='schedule-control')html=dialog(o.enabled?'恢复计划':'暂停计划',esc(o.plan.title),`<p>${o.enabled?'从下一个计划时间开始触发，不补跑暂停期间。':'停止后续触发；已经创建的执行继续进行，历史记录保留。'}</p>`,btn('schedule-control-confirm',o.pending?'正在保存…':'确认','fill',o.pending?'disabled':''));if(o.type==='recipient')html=recipientPicker();if(o.type==='conversation-model')html=modelPicker(o);if(o.type==='tasks')html=drawer('项目任务',esc(p.title),taskList(p.id));if(o.type==='create'){saveProjectDraft();html=createProjectForm(o)};if(o.type==='create-temporary')html=dialog('新建临时任务','准备独立规划工作区并安排执行',`<form id="temporary-form"><label class="form-field">任务名称<input id="temporary-title" required maxlength="500" ${o.pending?'disabled':''}></label><label class="form-field">任务指令<textarea id="temporary-description" ${o.pending?'disabled':''} required maxlength="20000" placeholder="说明要做什么、完成标准和需要返回的结果"></textarea></label><p class="hint">执行端离线时排队；任务不归入任何项目。</p></form>`,btn('create-temporary-confirm',o.pending?'正在创建并规划…':'创建并安排执行','fill',o.pending?'disabled':''));if(o.type==='memory')html=drawer('项目上下文',esc(p.title),`<h3>${p.taskId?"任务目标":"项目目标"}</h3><p class="record-body">${esc(p.goal)}</p><h3>工作区</h3>${technical('workspace',p.id,`<p>${esc(p.workspace)}</p>`)}${technical('context-tools',p.id,'<p>先核对执行端，再提交任务。系统按授权和接单容量安排执行。</p><p>当前按消息提供项目目标及真实任务状态。memory-manager 尚未接入。</p>','工具与上下文机制')}`);if(o.type==='handoff')html=dialog('整理并继续','在同一工作区建立下一统筹会话',`${o.error?`<p class="notice" role="alert">${esc(o.error)}</p>`:''}<p>保留目标、真实未完成任务、完成报告引用和最近 16 条对话。原会话保留存档，任务 ID 与执行不会重建。</p><p class="hint">这是基于账本的确定性整理，长会话中的额外约束请先写入项目目标。</p>`,btn('handoff-confirm',o.pending?'正在整理…':o.uncertain?'重试原整理':'创建下一统筹会话','fill',o.pending?'disabled':''));if(o.type==='history')html=drawer('统筹会话历史',esc(p.title),`<div class="stack">${(state.sessions||[]).map(s=>`<section class="panel"><h3>统筹会话 ${s.generation}</h3>${technical('session',s.session,`<p>${esc(s.session)}</p>`)}<p class="record-body">${esc(s.summary||'初始统筹会话')}</p></section>`).join('')}</div>`);if(o.type==='manual-confirm'){const t=o.task;html=dialog('人工确认完成',esc(t.title),`<p>用于异常执行的人工收尾：根据你核实的实际结果确认完成，保留原执行状态与报告；待审核的报告请使用审核通过或审核不通过。</p><div class="manual-options"><label class="manual-option"><input type="radio" name="manual-choice" value="complete-materials" ${o.choice==='complete-materials'?'checked':''} ${!t.canRequestMaterials||o.pending?'disabled':''}><span>已完成，要求补齐材料<small>${t.canRequestMaterials?'请求原执行会话补交已有材料，不重跑任务。':'当前执行尚未结束、补交已开启，或没有可用的原会话。'}</small></span></label><label class="manual-option"><input type="radio" name="manual-choice" value="complete" ${o.choice==='complete'?'checked':''} ${!t.canComplete||o.pending?'disabled':''}><span>已完成，不要求补齐材料<small>直接归入已完成；有补交中的请求时，关闭材料接收状态。</small></span></label><label class="manual-option"><input type="radio" name="manual-choice" value="cancel" ${o.choice==='cancel'?'checked':''} ${!t.canCancel||o.pending?'disabled':''}><span>取消任务<small>停止后续执行；仍在执行时请求执行端停止。</small></span></label></div>${!t.canComplete?'<p class="hint">执行仍在进行或结果不确定时，请先核实停止，再确认完成。</p>':''}`,btn('manual-confirm-submit',o.pending?'正在记录…':'确认','fill',o.pending?'disabled':''));}if(o.type==='task-action'){const t=o.task;html=dialog(({retry:'重新执行',handle:'标记已处理',restore:'恢复到需处理',cancel:'取消任务',approve:'批准执行',accept:'审核通过',reject:'审核不通过','confirm-stopped':'确认执行已停止'})[o.action],esc(t.title),`<p>${({retry:'为同一任务重新安排执行，保留旧执行与报告。优先复用原执行端、模型和会话；原路线不可用时才重新规划。仍会检查授权、在线状态和容量；无人可接单时排队等待。结果不确定或仍在执行的任务须先核实。',handle:'将此异常移到已处理，不再提示。原执行结果与报告保留，不会改为成功，也不会重试。',restore:'将此事项重新放入需处理。不会重新执行任务。',cancel:'取消此任务并停止后续执行。正在执行时会请求停止，收到停止确认前显示取消中；结果不确定时保留需处理。',approve:'批准此任务按已推荐路线执行。执行端离线时仍会等待上线。',accept:'接受本次结果并结束本轮跟进，归入已验收。部分交付仍保留部分交付，不会变为完整成功；不需要再执行人工确认完成。',reject:'记录审核未通过，任务转入需处理；随后可点击重新执行，填写补充提示词后重做。不会自动执行。','confirm-stopped':'只有已核实执行端停止后，才可确认。此操作会解除结果不确定的执行占用，不会重新执行。'})[o.action]}</p>${o.action==='retry'?`<label class="form-field">补充提示词（可选）<textarea id="retry-prompt" maxlength="20000" ${o.pending?'disabled':''} placeholder="说明哪里需要修改、补充要求和验收标准">${esc(o.retryPrompt||'')}</textarea></label><p class="hint">仅用于本次重新执行，保留原任务、报告与审核记录。</p>`:''}${o.action==='confirm-stopped'?'<label class="form-field"><span><input id="stopped-verified" type="checkbox"> 我已核实执行端没有继续执行</span></label>':''}`,btn('task-action-confirm',o.pending?'正在检查执行条件…':'确认','fill',o.pending?'disabled':''));}if(o.type==='project-menu')html=drawer('项目操作',esc(p.title),`<div class="stack">${btn('memory','项目上下文','outline')}${btn('history','会话历史','outline')}${btn('handoff','整理并继续','outline')}</div>`);if(incremental&&previous===key&&['task','artifact','schedule-run'].includes(o.type)){patchHtml(root,html);chatHtmlCache.set(root,html);}else patchChatHtml(root,html);root.dataset.overlayKey=key;const body=document.querySelector('#overlays .modal-body');if(body&&overlayScrollPositions.has(key))body.scrollTop=overlayScrollPositions.get(key);observeReportReading();}
+function closeOverlay(){const o=state.overlay;if(o&&['project-settings','handoff','project-domains'].includes(o.type)){if(o.pending){notify('请求仍在处理中，请等待返回。');return;}if(o.uncertain)(state.pendingProjectWrites??={})[o.type+':'+o.id]=o;}if(state.overlay?.returnTo){state.overlay=state.overlay.returnTo;renderOverlay();}else if(state.overlay?.navigationEntry&&navigationHistory.length){return restoreNavigation();}else{state.overlay=null;renderOverlay();}}
+function renderOverlay({incremental=false}={}){rememberDisclosures(document.getElementById('overlays'));const o=state.overlay,p=current(),root=document.getElementById('overlays'),key=o?o.type+':'+(o.id||o.task?.id||''):'';const previous=root.dataset.overlayKey,oldBody=document.querySelector('#overlays .modal-body'),top=oldBody?.scrollTop||0;if(previous&&oldBody)overlayScrollPositions.set(previous,top);const isDetail=!!o&&['task','artifact','manual-confirm','schedule-run'].includes(o.type);if(isDetail&&!/^(task:|artifact:|manual-confirm:|schedule-run:)/.test(previous||''))state.detailAutoFull=innerWidth<=760;if(!isDetail)state.detailAutoFull=false;const full=!!state.projectFlowFull||isDetail&&(!!state.detailAutoFull||!!state.detailFullscreen);parent.postMessage({channel:'dsh-project-runtime',method:'detailFullscreen',input:full},'*');let html='';if(!o){overlayScrollPositions.clear();root.innerHTML='';chatHtmlCache.delete(root);root.dataset.overlayKey='';return;}if(o.type==='project-domains')html=domainDialog(o);if(o.type==='window')html=dialog('全局近期窗口','适用于所有没有进行中里程碑的项目。',`<label class="form-field">最近天数<input type="number" id="overview-days" min="1" max="3650" value="${state.listResult.days}"></label>`,btn('overview-apply','保存','fill'));if(o.type==='personal')html=personalDialog(o);if(o.type==='project-settings')html=projectSettingsForm(o);if(o.type==='executor-alert')html=dialog(o.value.acknowledged?'确认本机提醒':'撤销本机确认','仅影响这条本机提醒',`<p>${o.value.acknowledged?'确认后退出默认提醒，可在已处理历史查看或恢复。不会删除执行证据、伪造领取回执、重跑或取消调度端任务。':'撤销这条本机提醒的确认标记；已取消任务仍保留取消历史，不会重新执行或恢复远端任务。'}</p><p class="hint">${esc(o.value.recordId)}</p>`,btn('executor-alert-save',o.pending?'正在记录…':'确认','fill',o.pending?'disabled':''));if(o.type==='task'||o.type==='artifact')html=o.error||!taskDetailResults.has(o.id)||!task(o.id)?dialog('任务详情','',`<p role="${o.error?'alert':'status'}">${esc(o.error||'正在读取所选任务…')}</p>`,o.error?btn('detail-reload','重新读取','outline'):''):detail(task(o.id));if(o.type==='report-retry-settings')html=dialog('报告校验重试',esc(task(o.id)?.title||''),`<label class="form-field">自动重试次数<select id="report-retry-count">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${n===o.value?'selected':''}>${n} 次${n===0?'（关闭）':''}</option>`).join('')}</select></label><p>校验失败后使用原来的重新执行流程，在同一任务会话内继续。每次保留执行记录；只补充错误反馈，不重复注入已有成果。</p>`,btn('report-retry-save',o.pending?'正在保存…':'保存','fill',o.pending?'disabled':''));if(o.type==='schedule-run')html=o.error||!runDetailResults.has(o.id)?dialog('执行详情','',`<p role="${o.error?'alert':'status'}">${esc(o.error||'正在读取所选执行…')}</p>`,o.error?btn('detail-reload','重新读取','outline'):''):scheduleRunDetail(o.id);if(o.type==='create-schedule')html=scheduleForm(o);if(o.type==='schedule-control')html=dialog(o.enabled?'恢复计划':'暂停计划',esc(o.plan.title),`<p>${o.enabled?'从下一个计划时间开始触发，不补跑暂停期间。':'停止后续触发；已经创建的执行继续进行，历史记录保留。'}</p>`,btn('schedule-control-confirm',o.pending?'正在保存…':'确认','fill',o.pending?'disabled':''));if(o.type==='recipient')html=recipientPicker();if(o.type==='conversation-model')html=modelPicker(o);if(o.type==='tasks')html=drawer('项目任务',esc(p.title),taskList(p.id));if(o.type==='create'){saveProjectDraft();html=createProjectForm(o)};if(o.type==='create-temporary')html=dialog('新建临时任务','准备独立规划工作区并安排执行',`<form id="temporary-form"><label class="form-field">任务名称<input id="temporary-title" required maxlength="500" ${o.pending?'disabled':''}></label><label class="form-field">任务指令<textarea id="temporary-description" ${o.pending?'disabled':''} required maxlength="20000" placeholder="说明要做什么、完成标准和需要返回的结果"></textarea></label><p class="hint">执行端离线时排队；任务不归入任何项目。</p></form>`,btn('create-temporary-confirm',o.pending?'正在创建并规划…':'创建并安排执行','fill',o.pending?'disabled':''));if(o.type==='memory')html=drawer('项目上下文',esc(p.title),`<h3>${p.taskId?"任务目标":"项目目标"}</h3><p class="record-body">${esc(p.goal)}</p><h3>工作区</h3>${technical('workspace',p.id,`<p>${esc(p.workspace)}</p>`)}${technical('context-tools',p.id,'<p>先核对执行端，再提交任务。系统按授权和接单容量安排执行。</p><p>当前按消息提供项目目标及真实任务状态。memory-manager 尚未接入。</p>','工具与上下文机制')}`);if(o.type==='handoff')html=dialog('整理并继续','在同一工作区建立下一统筹会话',`${o.error?`<p class="notice" role="alert">${esc(o.error)}</p>`:''}<p>保留目标、真实未完成任务、完成报告引用和最近 16 条对话。原会话保留存档，任务 ID 与执行不会重建。</p><p class="hint">这是基于账本的确定性整理，长会话中的额外约束请先写入项目目标。</p>`,btn('handoff-confirm',o.pending?'正在整理…':o.uncertain?'重试原整理':'创建下一统筹会话','fill',o.pending?'disabled':''));if(o.type==='history')html=drawer('统筹会话历史',esc(p.title),`<div class="stack">${(state.sessions||[]).map(s=>`<section class="panel"><h3>统筹会话 ${s.generation}</h3>${technical('session',s.session,`<p>${esc(s.session)}</p>`)}<p class="record-body">${esc(s.summary||'初始统筹会话')}</p></section>`).join('')}</div>`);if(o.type==='manual-confirm'){const t=o.task;html=dialog('人工确认完成',esc(t.title),`<p>用于异常执行的人工收尾：根据你核实的实际结果确认完成，保留原执行状态与报告；待审核的报告请使用审核通过或审核不通过。</p><div class="manual-options"><label class="manual-option"><input type="radio" name="manual-choice" value="complete-materials" ${o.choice==='complete-materials'?'checked':''} ${!t.canRequestMaterials||o.pending?'disabled':''}><span>已完成，要求补齐材料<small>${t.canRequestMaterials?'请求原执行会话补交已有材料，不重跑任务。':'当前执行尚未结束、补交已开启，或没有可用的原会话。'}</small></span></label><label class="manual-option"><input type="radio" name="manual-choice" value="complete" ${o.choice==='complete'?'checked':''} ${!t.canComplete||o.pending?'disabled':''}><span>已完成，不要求补齐材料<small>直接归入已完成；有补交中的请求时，关闭材料接收状态。</small></span></label><label class="manual-option"><input type="radio" name="manual-choice" value="cancel" ${o.choice==='cancel'?'checked':''} ${!t.canCancel||o.pending?'disabled':''}><span>取消任务<small>停止后续执行；仍在执行时请求执行端停止。</small></span></label></div>${!t.canComplete?'<p class="hint">执行仍在进行或结果不确定时，请先核实停止，再确认完成。</p>':''}`,btn('manual-confirm-submit',o.pending?'正在记录…':'确认','fill',o.pending?'disabled':''));}if(o.type==='task-action'){const t=o.task;html=dialog(({retry:'重新执行',handle:'标记已处理',restore:'恢复到需处理',cancel:'取消任务',approve:'批准执行',accept:'审核通过',reject:'审核不通过','confirm-stopped':'确认执行已停止'})[o.action],esc(t.title),`<p>${({retry:'为同一任务重新安排执行，保留旧执行与报告。优先复用原执行端、模型和会话；原路线不可用时才重新规划。仍会检查授权、在线状态和容量；无人可接单时排队等待。结果不确定或仍在执行的任务须先核实。',handle:'将此异常移到已处理，不再提示。原执行结果与报告保留，不会改为成功，也不会重试。',restore:'将此事项重新放入需处理。不会重新执行任务。',cancel:'取消此任务并停止后续执行。正在执行时会请求停止，收到停止确认前显示取消中；结果不确定时保留需处理。',approve:'批准此任务按已推荐路线执行。执行端离线时仍会等待上线。',accept:'接受本次结果并结束本轮跟进，归入已验收。部分交付仍保留部分交付，不会变为完整成功；不需要再执行人工确认完成。',reject:'记录审核未通过，任务转入需处理；随后可点击重新执行，填写补充提示词后重做。不会自动执行。','confirm-stopped':'只有已核实执行端停止后，才可确认。此操作会解除结果不确定的执行占用，不会重新执行。'})[o.action]}</p>${o.action==='retry'?`<label class="form-field">补充提示词（可选）<textarea id="retry-prompt" maxlength="20000" ${o.pending?'disabled':''} placeholder="说明哪里需要修改、补充要求和验收标准">${esc(o.retryPrompt||'')}</textarea></label><p class="hint">仅用于本次重新执行，保留原任务、报告与审核记录。</p>`:''}${o.action==='confirm-stopped'?'<label class="form-field"><span><input id="stopped-verified" type="checkbox"> 我已核实执行端没有继续执行</span></label>':''}`,btn('task-action-confirm',o.pending?'正在检查执行条件…':'确认','fill',o.pending?'disabled':''));}if(o.type==='project-menu')html=drawer('项目操作',esc(p.title),`<div class="stack">${btn('memory','项目上下文','outline')}${btn('history','会话历史','outline')}${btn('handoff','整理并继续','outline')}</div>`);if(incremental&&previous===key&&['task','artifact','schedule-run'].includes(o.type)){patchHtml(root,html);chatHtmlCache.set(root,html);}else patchChatHtml(root,html);root.dataset.overlayKey=key;const body=document.querySelector('#overlays .modal-body');if(body&&overlayScrollPositions.has(key))body.scrollTop=overlayScrollPositions.get(key);observeReportReading();}
 function notify(text,status='info'){const el=document.getElementById('toast');el.className='toast';el.dataset.status=status;el.textContent=text;el.hidden=false;clearTimeout(notify.timer);notify.timer=setTimeout(()=>el.hidden=true,3500)}
 // Keep presentation history only: never restore ledger data or replay commands.
 const navigationHistory=[];
-const navigationFields=['view','project','scope','filter','responsibilityFilter','unreadOnly','panelTab','search','scheduleId','tab','graphProject','overlay','scopeOrigin','temporaryConversation','draft','turns','sessions','conversationModel','executorTargets','recipientOwner','recipientSession','detailFullscreen','detailAutoFull'];
+const navigationFields=['view','project','domainView','scope','filter','responsibilityFilter','unreadOnly','panelTab','search','scheduleId','tab','graphProject','overlay','scopeOrigin','temporaryConversation','draft','turns','sessions','conversationModel','executorTargets','recipientOwner','recipientSession','detailFullscreen','detailAutoFull'];
 const navigationActions=new Set(['global-tasks','schedules','project-schedules','schedule-detail','schedule-run','temporary-tasks','projects','project','project-overview','chat','task','task-timeline','artifact','report','task-project','task-chat','fullpanel','pick-project','create-confirm','create-schedule-confirm','create-temporary-confirm']);
 const navigationScrollSelectors=['#app .hub-layout','#app .page, #app .hub-main','#overlays .modal-body','.graph-stage','#messages'];
 function navigationSnapshot(){rememberDisclosures();return {fields:Object.fromEntries(navigationFields.map(k=>[k,structuredClone(state[k])])),scroll:navigationScrollSelectors.map(selector=>{const el=document.querySelector(selector);return el?{selector,x:el.scrollLeft||0,y:el.scrollTop||0}:null}).filter(Boolean)};}
@@ -1569,7 +1746,7 @@ function clearReadProducts(){for(const map of [taskDetailResults,taskHistoryResu
 function pruneReadProducts(){const o=state.overlay,detail=['task','artifact'].includes(o?.type)?taskDetailResults.get(o.id):null,run=o?.type==='schedule-run'?runDetailResults.get(o.id):null,taskIds=new Set([...(Object.values(state.board?.columns||{}).flatMap(page=>page.items)),...(state.taskRows||[]),...(graphResults.get(state.graphProject)?.items||[]),...(detail?[detail.task]:[])].map(task=>task.id));if(run)taskIds.add(run.run.taskId);state.tasks=state.tasks.filter(task=>taskIds.has(task.id));const runIds=new Set([...(state.runRows||[]),...(state.view==='schedule-detail'?(state.records.schedules.find(row=>row.scheduleId===state.scheduleId)?.occurrences||[]).flatMap(row=>row.run?[row.run]:[]):[]),...(detail?taskHistoryResults.get(o.id)?.items||detail.runs.items:[]),...(run?[run.run,...run.children.items]:[])].map(row=>runKey(row)));state.records.runs=state.records.runs.filter(row=>runIds.has(runKey(row)));const reportIds=new Set([...(state.reportRows||[]),...(detail?detail.reports.items:[]),...(run?run.reports.items:[])].map(row=>row.id));if(detail?.task.reportId)reportIds.add(detail.task.reportId);if(o?.reportId)reportIds.add(o.reportId);state.records.reports=state.records.reports.filter(row=>reportIds.has(row.id)).map(row=>{if(row.id===o?.reportId||row.id===detail?.task.reportId)return row;const {body,workflowOutputs,...header}=row;return header;});const projectIds=new Set([...(state.projectRows||[]).map(project=>project.id),state.project]);state.projects=state.projects.filter(project=>projectIds.has(project.id));}
 const surfaceReadActions=new Set(['global-tasks','home','temporary-tasks','projects','project','project-overview','scope-select','scope-cancel','pick-project','fullpanel','panel-tab','return','filter','responsibility-filter','unread-only','schedules','project-schedules','schedule-detail','schedules-return','project-tasks']);
 function viewInput(){return {view:state.taskView||'planner'};}
-function surfaceKey(){return JSON.stringify([state.view,state.project,state.scope,state.panelTab,state.filter,state.responsibilityFilter,state.unreadOnly,state.search,state.scheduleId,state.overlay?.type==='tasks'?'tasks':null]);}
+function surfaceKey(){return JSON.stringify([state.view,state.project,isProjectList()?state.domainView:null,state.scope,state.panelTab,state.filter,state.responsibilityFilter,state.unreadOnly,state.search,state.scheduleId,state.overlay?.type==='tasks'?'tasks':null]);}
 function projectSelector(id){return !id||id==='all'?{kind:'all'}:id==='unassigned'?{kind:'unassigned'}:{kind:'project',projectId:id};}
 function taskQuery(){return {...viewInput(),...(state.taskView==='executor'?{excludeHandled:!state.executorAlertHistory}:{}),project:projectSelector(state.view==='temporary-tasks'?'unassigned':['project-detail','conversation','workbench'].includes(state.view)?state.project:state.scope),presentation:state.taskView==='executor'||state.view==='fullpanel'?'all':'coordinator',responsibility:state.responsibilityFilter,unreadCompletedOnly:state.unreadOnly||state.filter==='unread',search:state.search||undefined,order:'updated-desc'};}
 function boardQuery(){return {...taskQuery(),columns:Object.keys(taskStatusLabels).filter(status=>(state.filter==='all'||state.filter===status)&&!(state.taskView==='executor'&&!state.executorAlertHistory&&status==='handled')).map(status=>({status,page:boardPage(status,state.board?.columns?.[status]?.total||0).page})),pageSize:5};}

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { manualOrder, sortedProjects, sortInput } from "./personal-order.js";
+import { groupInput, projectDomains } from "./personal-domains.js";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { TaskError } from "./ledger.js";
@@ -7,6 +8,7 @@ import { TaskError } from "./ledger.js";
 const key = z.string().min(1).max(180);
 export const personalOverview = z.strictObject({
   sort: sortInput.optional(),
+  groups: groupInput.optional(),
   detail: z.boolean().optional(),
   project: key.optional(),
   search: z.string().max(500).optional(),
@@ -31,6 +33,8 @@ export type Leaf = {
 type Group = { id: string; title: string };
 type Project = Group & {
   caption: string;
+  domains?: string[];
+  domainCount?: number;
   branches: Group[];
   milestones: (Group & { branches: string[] })[];
 };
@@ -143,6 +147,8 @@ export function progress(
       id: project.id,
       title: project.title,
       caption,
+      domains: project.domains ?? [],
+      domainCount: project.domainCount ?? 0,
       ...summary,
       missing: leaves.filter((t) => t.done && !t.completed).length,
       active: project.milestones.length,
@@ -357,6 +363,13 @@ export function overview(db: DatabaseSync, now: string, input: unknown) {
       milestones: direct.filter((m) => owners.get(m) === project),
     });
   }
+  const { groups, filter } = projectDomains(
+    db,
+    projects,
+    q.groups,
+    pageSize,
+    q.project,
+  );
   const rows = [...projects.values()].map((p) =>
     progress(p, tasks.get(p.id) ?? [], now, days),
   );
@@ -385,17 +398,18 @@ export function overview(db: DatabaseSync, now: string, input: unknown) {
   }
   const order = manualOrder(db);
   const sorted = sortedProjects(
-    rows.map((r) => r.summary),
+    rows.map((r) => r.summary).filter((r) => !filter || filter.has(r.id)),
     order,
     q.sort,
   );
-  const total = rows.length,
+  const total = sorted.length,
     pages = Math.ceil(total / pageSize),
     page = Math.max(0, Math.min(q.page, pages - 1)),
     start = page * pageSize;
   const list = {
     revision: order.revision,
-    attention: sorted.filter((r) => r.counts.mine > 0).length,
+    attention: rows.filter((r) => r.summary.counts.mine > 0).length,
+    ...((q.detail || q.groups) && { groups }),
     previousAnchor: sorted[start - 1]?.id ?? null,
     nextAnchor: sorted[start + pageSize]?.id ?? null,
     items: sorted.slice(start, start + pageSize).map((r, i) => ({

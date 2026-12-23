@@ -1,4 +1,12 @@
 import { orderInput, changeOrder } from "./personal-order.js";
+import {
+  domainRead,
+  domainOptions,
+  domainEdit,
+  editDomains,
+  domainOrder,
+  reorderDomains,
+} from "./personal-domains.js";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { TaskError, type TaskLedger } from "./ledger.js";
@@ -17,6 +25,7 @@ export const personalInbox = z.strictObject({
 });
 
 export const personalRead = z.discriminatedUnion("kind", [
+  domainRead,
   z.strictObject({
     kind: z.literal("options"),
     project: key.optional(),
@@ -30,6 +39,8 @@ export const personalRead = z.discriminatedUnion("kind", [
 ]);
 export const personalWrite = z.discriminatedUnion("kind", [
   orderInput,
+  domainEdit,
+  domainOrder,
   z.strictObject({
     kind: z.literal("window"),
     commandId: key,
@@ -98,6 +109,7 @@ export class PersonalLedger {
   }
   read(input: unknown) {
     const q = personalRead.parse(input);
+    if (q.kind === "domains") return domainOptions(this.db, q);
     if (q.kind === "options") {
       const rows = q.project
         ? this.db
@@ -141,6 +153,8 @@ export class PersonalLedger {
       q,
       () => {
         if (q.kind === "order") return changeOrder(this.db, q);
+        if (q.kind === "domains") return editDomains(this.db, q);
+        if (q.kind === "domain-order") return reorderDomains(this.db, q);
         if (q.kind === "window") {
           this.db
             .prepare(

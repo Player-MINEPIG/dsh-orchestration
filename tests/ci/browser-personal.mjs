@@ -36,6 +36,21 @@ export async function testPersonal(browser, { output } = {}) {
         state: "active",
       });
     const namesB = ["扫码计件", "数据处理", "数据统一"];
+    for (const [domainId, title, projects] of [
+      ["org", "万金公司数字化", [4, 5]],
+      ["infra", "AI 基础设施", [0]],
+    ]) {
+      wb.manage("create-" + domainId, "create_domain", {
+        domainId,
+        title,
+        position: domainId === "org" ? 0 : 1,
+      });
+      for (const i of projects)
+        wb.manage("link-" + domainId + i, "link_domain_project", {
+          domainId,
+          projectId: "demo-" + i,
+        });
+    }
     for (const [i, title] of namesB.entries())
       wb.manage("branch-" + i, "create_backlog", {
         backlogId: "branch-" + i,
@@ -161,6 +176,46 @@ export async function testPersonal(browser, { output } = {}) {
       namesB.join("、"),
     );
     const scan = pay.locator(".ov-group").filter({ hasText: "扫码计件" });
+    const shared = frame.locator('[data-project="demo-1"]');
+    const field = shared.locator(".ov-domain-field");
+    const toggle = frame.locator('[data-action="overview-by-domain"]');
+    const area = (id) =>
+      frame.locator('.ov-domain-block[data-domain="' + id + '"]');
+    const title = (id) => area(id).locator(".ov-domain-title");
+    const edit = frame.getByRole("dialog", { name: "所属领域", exact: true });
+    const choice = (name) => edit.getByRole("checkbox", { name, exact: true });
+    assert.deepEqual(await frame.locator(".ov-head button").allTextContents(), [
+      "项目",
+      "完成比例",
+      "当前关注",
+      "所属领域",
+      "目标日",
+    ]);
+    await field.click();
+    await choice("万金公司数字化").check();
+    await choice("AI 基础设施").check();
+    assert.equal(
+      steward.personalOverview({ project: "demo-1" }).summary.domainCount,
+      0,
+    );
+    await edit.getByRole("button", { name: "保存", exact: true }).click();
+    await field.locator(".ov-domain-label").nth(1).waitFor();
+    assert.equal(
+      await shared.locator(".ov-main").getAttribute("aria-expanded"),
+      "false",
+    );
+    const membership = () =>
+      steward.personalOverview({ project: "demo-1" }).summary.domains;
+    assert.deepEqual(membership(), ["万金公司数字化", "AI 基础设施"]);
+    await field.click();
+    await choice("AI 基础设施").uncheck();
+    await edit.locator("#domain-create").fill("取消时不创建");
+    await edit.getByRole("button", { name: "取消", exact: true }).click();
+    assert.deepEqual(membership(), ["万金公司数字化", "AI 基础设施"]);
+    assert.equal(
+      steward.personalRead({ kind: "domains", project: "demo-1" }).total,
+      2,
+    );
     // Hold normal background reads too. The row and its tasks must remain
     // interactive even when the central service has not replied.
     const reads =
@@ -172,6 +227,26 @@ export async function testPersonal(browser, { output } = {}) {
     };
     await page.route(reads, delay);
     try {
+      await toggle.click();
+      await title("infra").click();
+      await shared.waitFor();
+      assert.equal(await frame.locator(".ov-project").count(), 2);
+      await title("").click();
+      assert.deepEqual(
+        (
+          await frame
+            .locator(".ov-project")
+            .evaluateAll((els) => els.map((el) => el.dataset.project))
+        ).sort(),
+        [h.created.projectId, "demo-2", "demo-3"].sort(),
+      );
+      await title("org").click();
+      assert.equal(await frame.locator(".ov-project").count(), 3);
+      assert.equal(
+        await frame.locator(".ov-domain-title[aria-expanded=true]").count(),
+        1,
+      );
+      await shared.waitFor();
       const main = pay.locator(".ov-main .ov-subject");
       await main.click();
       await pay.locator('.ov-main[aria-expanded="true"]').waitFor();
@@ -186,7 +261,7 @@ export async function testPersonal(browser, { output } = {}) {
       await leaf.waitFor();
     } finally {
       gate.resolve();
-      await page.unroute(reads, delay);
+      await page.unrouteAll({ behavior: "wait" });
     }
     assert.match(await pay.innerText(), /0 \/ 3/);
     // This project has no coordinator session. Its detail and return path still
@@ -199,6 +274,29 @@ export async function testPersonal(browser, { output } = {}) {
     assert.equal(await frame.locator('[data-action="chat"]').count(), 0);
     const back = frame.locator('.topbar [data-action="nav-back"]');
     await back.click();
+    await pay.locator(".ov-leaf").getByText("确认重复扫码判定规则").waitFor();
+    assert.equal(await title("org").getAttribute("aria-expanded"), "true");
+    if (output)
+      await page.screenshot({ path: join(output, "personal-by-domain.png") });
+    await title("org").click();
+    assert.equal(await frame.locator(".ov-project").count(), 0);
+    const beforeOrder = steward.personalOverview({}).revision;
+    const source = await area("infra").locator(".ov-grip").boundingBox();
+    const destination = await title("org").boundingBox();
+    await page.mouse.move(
+      source.x + source.width / 2,
+      source.y + source.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(destination.x + 65, destination.y + 10, { steps: 7 });
+    await frame.locator(".ov-ghost").waitFor();
+    await page.mouse.up();
+    await frame
+      .locator('.ov-domain-block:first-of-type[data-domain="infra"]')
+      .waitFor();
+    assert.deepEqual(membership(), ["AI 基础设施", "万金公司数字化"]);
+    assert.equal(steward.personalOverview({}).revision, beforeOrder);
+    await toggle.click();
     await pay.locator(".ov-leaf").getByText("确认重复扫码判定规则").waitFor();
     await frame.locator('[data-action="schedules"]').click();
     await frame.locator('[data-action="create-schedule"]').waitFor();
@@ -379,6 +477,28 @@ export async function testPersonal(browser, { output } = {}) {
     await pay.waitFor();
     assert.deepEqual(await order(), manual);
     await page.setViewportSize({ width: 390, height: 844 });
+    await field.click();
+    await edit.locator("#domain-create").fill("技术合作");
+    await edit.getByRole("button", { name: "保存", exact: true }).click();
+    await field.getByText("+1", { exact: true }).waitFor();
+    assert.equal(
+      steward.personalOverview({ project: "demo-1" }).summary.domainCount,
+      3,
+    );
+    await toggle.click();
+    await title("org").click();
+    assert.deepEqual(
+      await order(),
+      manual.filter((id) => ["demo-1", "demo-4", "demo-5"].includes(id)),
+    );
+    assert.equal(
+      (await order())[0],
+      "demo-5",
+      "pin persists within the domain",
+    );
+    await title("infra").click();
+    assert.equal(await frame.locator(".ov-project").count(), 2);
+    await toggle.click();
     await pay.waitFor();
     if (output)
       await page.screenshot({ path: join(output, "personal-mobile.png") });
@@ -463,6 +583,33 @@ export async function testPersonal(browser, { output } = {}) {
     assert.ok(
       await long.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
     );
+    // Beyond the inline page, changing the selected group must never show
+    // unrelated projects while the server is computing the new page.
+    await toggle.click();
+    await title("org").click();
+    await area("org").locator('[data-project="demo-5"]').waitFor();
+    assert.deepEqual(
+      await order(),
+      manual.filter((id) => ["demo-1", "demo-4", "demo-5"].includes(id)),
+    );
+    const gatePage = Promise.withResolvers();
+    const stall = async (route) => {
+      await gatePage.promise;
+      await route.continue();
+    };
+    await page.route(reads, stall);
+    try {
+      await title("infra").click();
+      await area("infra").getByRole("status").waitFor();
+      assert.equal(await rows.count(), 0);
+    } finally {
+      gatePage.resolve();
+      await page.unrouteAll({ behavior: "wait" });
+    }
+    await area("infra").locator('[data-project="demo-1"]').waitFor();
+    assert.equal(await rows.count(), 2);
+    await toggle.click();
+    await rows.nth(19).waitFor();
     assert.equal(await long.locator(".ov-entry .ov-actions").count(), 1);
     const firstPage = await order(),
       cross = firstPage.at(-1);
@@ -492,6 +639,31 @@ export async function testPersonal(browser, { output } = {}) {
       ".ov-project:nth-of-type(20)[data-project='" + cross + "']",
     );
     assert.deepEqual(await order(), firstPage);
+    for (let i = 0; i < 12; i++)
+      wb.manage("new-domain-" + i, "create_domain", {
+        domainId: "extra-domain-" + i,
+        title: "跨页领域 " + i,
+        position: 10 + i,
+      });
+    await long.locator(".ov-domain-field").click();
+    await choice("万金公司数字化").check();
+    await edit.getByRole("button", { name: "下一页", exact: true }).click();
+    await choice("跨页领域 11").check();
+    await edit.getByRole("button", { name: "上一页", exact: true }).click();
+    await choice("万金公司数字化").waitFor();
+    assert.ok(await choice("万金公司数字化").isChecked());
+    await edit.getByRole("button", { name: "保存", exact: true }).click();
+    await long.locator(".ov-domain-label").nth(1).waitFor();
+    await toggle.click();
+    await frame
+      .locator('[data-action="overview-group-page"]')
+      .filter({ hasText: "下一页" })
+      .click();
+    await title("extra-domain-11").click();
+    await area("extra-domain-11").locator('[data-project="extra-0"]').waitFor();
+    assert.deepEqual(await order(), ["extra-0"]);
+    await toggle.click();
+    await rows.nth(19).waitFor();
     await page.setViewportSize({ width: 320, height: 760 });
     await long.locator(".ov-main").click();
     await long.locator(".ov-empty").waitFor();
@@ -505,7 +677,13 @@ export async function testPersonal(browser, { output } = {}) {
     assert.deepEqual(overflow, []);
     assert.equal(ledger.snapshot().runs.length, 1);
     assert.deepEqual(errors, []);
-    return { projects: names.length, crossPageDrag: true, errors };
+    return {
+      projects: names.length,
+      crossPageDrag: true,
+      multipleDomains: true,
+      domainPages: true,
+      errors,
+    };
   } catch (e) {
     console.log(e.message, errors);
     if (output)

@@ -155,6 +155,8 @@ export async function testActiveSurfaces(browser,{output}={}) {
     await frame.getByRole('heading',{name:'任务中心',exact:true}).waitFor();
     await frame.getByText('Independent task outside this project',{exact:true}).waitFor();
     console.log('active surfaces: workflow save, completed program run and themes passed');
+    // Recent Hosts collapse the sidebar into a drawer at the mobile breakpoint.
+    await page.setViewportSize({width:1440,height:1000});
     await page.getByRole('button',{name:'插件',exact:true}).click();
     await page.getByRole('button',{name:'账号菜单',exact:true}).click();
     await page.getByRole('menuitem',{name:'设置',exact:true}).click();
