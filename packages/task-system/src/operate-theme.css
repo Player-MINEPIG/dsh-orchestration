@@ -1,3 +1,70 @@
 :root,.task-operate{--task-bg:#f7f8fa;--task-panel:#fff;--task-soft:#f0f2f5;--task-hover:#e9edf3;--task-line:#dce1e8;--task-text:#202a38;--task-muted:#596779;--task-selected:#e9f0fc;--task-accent:#265bad;--task-review:#855b15;--task-success:#27734d;--task-error:#b13544;--task-strong-line:#8998ac;--task-fill:#265bad;--task-fill-text:#fff;}
 :root[data-theme=dark],.task-operate[data-theme=dark]{--task-bg:#151b24;--task-panel:#1d2531;--task-soft:#263140;--task-hover:#303e50;--task-line:#374457;--task-text:#e8edf5;--task-muted:#a9b6c8;--task-selected:#263d5d;--task-accent:#9abfff;--task-review:#e1bd7b;--task-success:#8ac9aa;--task-error:#f2a0ad;--task-strong-line:#7b8da6;--task-fill:#9abfff;--task-fill-text:#15243b;}
 @media(prefers-color-scheme:dark){:root:not([data-theme]){--task-bg:#151b24;--task-panel:#1d2531;--task-soft:#263140;--task-hover:#303e50;--task-line:#374457;--task-text:#e8edf5;--task-muted:#a9b6c8;--task-selected:#263d5d;--task-accent:#9abfff;--task-review:#e1bd7b;--task-success:#8ac9aa;--task-error:#f2a0ad;--task-strong-line:#7b8da6;--task-fill:#9abfff;--task-fill-text:#15243b;}}
+
+/* The project iframe and the Host settings pane share the same workspace header.
+   Scope it to these two roots so workflow and unrelated Host screens are unaffected. */
+:root[data-task-workspace],.task-operate[data-task-plugin-settings]{
+  --task-bg:var(--task-panel);
+  --task-accent:light-dark(#5643c4,#b5a9ff);
+  --task-selected:light-dark(#f0edff,#34334e);
+  --task-soft:light-dark(#f8f9fd,#232d3d);
+  --task-line:light-dark(#e3e6f0,#394657);
+  --task-hover:light-dark(#f6f6ff,#2c344b);
+  --task-text:light-dark(#202438,#e8edf5);
+  --task-fill:var(--task-accent);
+  --task-fill-text:light-dark(#fff,#17162b);
+  --task-inset:max(clamp(12px,3.5%,56px),calc((100% - 1500px)/2));
+  container:task-space / inline-size;
+  font-variant-numeric:tabular-nums;
+}
+.task-operate[data-task-plugin-settings][data-theme=light]{color-scheme:light}
+.task-operate[data-task-plugin-settings][data-theme=dark]{color-scheme:dark}
+:is([data-task-workspace],[data-task-plugin-settings]) .task-header{
+  flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  align-items:center;column-gap:16px;min-height:76px;padding:0 var(--task-inset);
+  color:var(--task-text);background:var(--task-panel);border-bottom:1px solid var(--task-line);
+}
+.task-header .task-heading{min-width:0;padding-block:10px}
+.task-header .task-heading h1{
+  font:inherit;font-weight:670;font-size:22px;line-height:1.35;letter-spacing:-.02em;margin:0;
+  overflow-wrap:anywhere;text-wrap:balance;
+}
+.task-header .task-heading small{
+  display:block;color:var(--task-muted);font-size:12px;line-height:1.5;margin:3px 0 0;
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+}
+.task-header .task-main-nav{grid-column:2;grid-row:1;display:flex;align-self:stretch;gap:clamp(18px,2vw,30px);justify-content:center}
+.task-header .task-main-nav button[type=button]{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  position:relative;min-height:44px;padding:0 5px;border:0;border-radius:0;
+  font:inherit;font-size:15px;font-weight:550;line-height:1.5;white-space:nowrap;
+  color:var(--task-muted);background:transparent;cursor:pointer;box-shadow:none;
+}
+.task-header .task-main-nav button:hover{background:var(--task-hover)}
+.task-header .task-main-nav button:focus-visible{outline:2px solid var(--task-accent);outline-offset:-3px}
+.task-header .task-main-nav button[aria-current=page]{color:var(--task-accent)}
+.task-header .task-main-nav [aria-current=page]::after{content:"";position:absolute;inset:auto 0 -1px;height:3px;background:currentColor}
+.task-header .task-main-nav svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@container task-space (max-width:1170px){
+  .task-header .task-main-nav{gap:12px}
+  .task-header .task-main-nav button[type=button]{font-size:14px;gap:5px}
+  .task-header .task-heading h1{font-size:20px}
+}
+@container task-space (max-width:900px){
+  :is([data-task-workspace],[data-task-plugin-settings]) .task-header{grid-template-columns:minmax(0,1fr) auto;column-gap:8px}
+  .task-header .task-main-nav{grid-area:2/1/3/-1;gap:18px}
+  .task-header .task-main-nav button[type=button]{min-height:46px}
+  .task-header .task-heading:only-child,.task-settings-header .task-heading{grid-column:1/-1}
+}
+@container task-space (max-width:540px){
+  .task-header .task-main-nav{gap:2px}
+  .task-header .task-main-nav button[type=button]{flex:1;padding:0 3px;font-size:13px;gap:4px}
+  .task-header .task-heading h1{font-size:18px}
+  .task-header .task-heading small{font-size:11px}
+  .task-header .task-main-nav svg{width:15px;height:15px}
+}
+@container task-space (max-width:370px){
+  .task-header .task-main-nav svg{display:none}
+  .task-header .task-heading h1{font-size:16px}
+}

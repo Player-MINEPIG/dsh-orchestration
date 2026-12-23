@@ -48,6 +48,20 @@ export async function testActiveSurfaces(browser,{output}={}) {
   const capture=async(name,target=page)=>{if(output)await target.screenshot({path:join(output,`${name}.png`),fullPage:true});};
   const theme=async value=>page.evaluate(value=>document.documentElement.style.colorScheme=value,value);
   const noOverflow=async root=>assert.ok(await root.evaluate(element=>element.scrollWidth<=element.clientWidth+1),'Content wraps inside its surface');
+  const checkHeader=async (root,label)=>{
+    const header=root.locator('.task-header');
+    await header.locator('nav [aria-current=page]').filter({hasText:label}).waitFor();
+    const layout=await header.evaluate(el=>{
+      const box=el.getBoundingClientRect(),title=el.querySelector('h1').getBoundingClientRect(),nav=el.querySelector('nav').getBoundingClientRect();
+      return {offset:nav.left+nav.width/2-(box.left+box.width/2),left:title.left<box.left+box.width/4,
+        upper:title.top<box.top+box.height/2,selected:el.querySelector('nav [aria-current=page]').textContent.trim(),
+        icons:el.querySelectorAll('nav button svg').length,overflow:el.scrollWidth>el.clientWidth+1};
+    });
+    assert.ok(Math.abs(layout.offset)<1,JSON.stringify(layout));
+    assert.ok(layout.left&&layout.upper&&!layout.overflow,JSON.stringify(layout));
+    assert.equal(layout.selected,label);
+    assert.equal(layout.icons,4);
+  };
   const readable=async button=>{
     const colors=await button.evaluate(async element=>{await Promise.all(element.getAnimations().map(animation=>animation.finished));const style=getComputedStyle(element);return{background:style.backgroundColor,foreground:style.color};});
     assert.ok(contrast(colors)>=4.5,`Primary action readability: ${JSON.stringify(colors)}`);
@@ -66,9 +80,12 @@ export async function testActiveSurfaces(browser,{output}={}) {
         await frame.locator(`html[data-theme=${mode}]`).waitFor();
         await frame.getByRole('button',{name:'项目',exact:true}).click();
         await frame.getByText('Native browser project',{exact:true}).first().waitFor();
+        await checkHeader(frame,'项目');
         await noOverflow(frame.locator('body'));await capture(`official-projects-${width}-${mode}`);
         await frame.getByRole('button',{name:'进入Native browser project详情',exact:true}).click();
         await frame.getByRole('button',{name:'项目对话',exact:true}).waitFor();
+        await checkHeader(frame,'项目');
+        await noOverflow(frame.locator('.page'));
         if(width===1440&&mode==='light'){
           await frame.locator(`[data-action="task-timeline"][data-id="${singleSessionTask.taskId}"]`).click();
           const fallback=frame.getByRole('dialog');await fallback.getByText(/当前宿主未提供已启用的官方 Timeline/).waitFor();
@@ -76,7 +93,8 @@ export async function testActiveSurfaces(browser,{output}={}) {
         }
         await capture(`official-project-${width}-${mode}`);
         await frame.getByRole('button',{name:'任务',exact:true}).click();
-        await frame.getByRole('heading',{name:'掌握正在推进的工作',exact:true}).waitFor();
+        await frame.getByRole('heading',{name:'任务中心',exact:true}).waitFor();
+        await checkHeader(frame,'任务');
         await frame.getByText('Independent task outside this project',{exact:true}).waitFor();
         await frame.getByText('Review the retained execution evidence',{exact:true}).first().click();
         const detail=frame.getByRole('dialog');await detail.waitFor();
@@ -92,6 +110,16 @@ export async function testActiveSurfaces(browser,{output}={}) {
         await frame.getByRole('button',{name:'查看全部项目任务',exact:true}).click();
         await frame.getByText('Independent task outside this project',{exact:true}).waitFor();
         await frame.getByRole('button',{name:'完整面板',exact:true}).click();
+        await frame.locator('.panel-tabs').waitFor();
+        await checkHeader(frame,'完整面板');
+        await frame.locator('.ov-table').waitFor();
+        const firstRow=frame.locator('.ov-main').first();
+        if(await firstRow.getAttribute('aria-expanded')!=='true')await firstRow.click();
+        await frame.locator('.ov-main[aria-expanded=true]').waitFor();
+        await frame.getByRole('button',{name:'选择筛选项目',exact:true}).click();
+        await frame.locator('[data-action="scope-cancel"]').click();
+        await frame.locator('.ov-main[aria-expanded=true]').waitFor();
+        assert.equal(await frame.locator('.project-grid,.project-card').count(),0);
         await frame.locator('[data-action="panel-tab"][data-id="tasks"]').click();
         await frame.getByText('Review the retained execution evidence',{exact:true}).first().waitFor();
         await noOverflow(frame.locator('body'));await capture(`official-fullpanel-${width}-${mode}`);
@@ -119,11 +147,12 @@ export async function testActiveSurfaces(browser,{output}={}) {
     await workflow.locator('#back-project').click();
     await frame.getByRole('button',{name:'项目对话',exact:true}).waitFor();
     await frame.getByRole('button',{name:'任务',exact:true}).click();
-    await frame.getByRole('heading',{name:'掌握正在推进的工作',exact:true}).waitFor();
+    await frame.getByRole('heading',{name:'任务中心',exact:true}).waitFor();
     await frame.getByText('Independent task outside this project',{exact:true}).waitFor();
     await frame.getByRole('button',{name:'设置',exact:true}).click();
+    await checkHeader(page.locator('[data-task-plugin-settings]'),'设置');
     await page.locator('[data-task-plugin-settings] .task-primary-nav').getByRole('button',{name:'任务',exact:true}).click();
-    await frame.getByRole('heading',{name:'掌握正在推进的工作',exact:true}).waitFor();
+    await frame.getByRole('heading',{name:'任务中心',exact:true}).waitFor();
     await frame.getByText('Independent task outside this project',{exact:true}).waitFor();
     console.log('active surfaces: workflow save, completed program run and themes passed');
     await page.getByRole('button',{name:'插件',exact:true}).click();

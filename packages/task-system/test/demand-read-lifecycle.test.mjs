@@ -66,6 +66,41 @@ const businessGroup={id:'scan',title:'扫码计件',total:1,done:0};
 const payroll={id:'pay',title:'工资核算',total:1,done:0,active:0};
 const preview={branches:[businessGroup],milestones:[],tasks:[{title:'确认扫码',id:'one',personal:true,branches:['scan'],milestones:[]}]};
 
+test('return restores the correct project list after schedules, the full panel and the scope picker',async()=>{
+  const p=await overviewFixture([{...payroll,preview}]);
+  const html=()=>p.elements.get('app').innerHTML;
+  const navigate=async(action,id)=>{
+    const pending=p.action(action,id);
+    await p.drain(request=>{
+      switch(request.method){
+        case 'readBootstrap':return {...snapshot,personalAvailable:true};
+        case 'personalOverview':return {items:[{...payroll,preview}],total:1,page:0,pages:1,days:7};
+        case 'projectListPage':return {items:[{id:'pay',title:'工资核算',goal:'项目范围'}],total:1,page:0,pages:1};
+        case 'scheduleListPage':return {items:[],total:0,page:0,pages:0};
+        default:throw Error(request.method);
+      }
+    });
+    await pending;
+    assert.doesNotMatch(html(),/project-grid|class="project-card/);
+  };
+  await p.action('overview-expand','pay');
+  await navigate('schedules');
+  await navigate('nav-back','projects');
+  assert.match(html(),/class="ov-table"/);
+  assert.match(html(),/扫码计件/);
+  await navigate('fullpanel');
+  await navigate('panel-tab','projects');
+  assert.match(html(),/class="ov-table"/);
+  await navigate('pick-project');
+  assert.match(html(),/data-action="scope-select"/);
+  await navigate('scope-cancel');
+  assert.match(html(),/class="ov-table"/);
+  await navigate('nav-back','return');
+  assert.match(html(),/data-action="projects" aria-current="page"/);
+  assert.match(html(),/扫码计件/);
+  p.dispose();
+});
+
 test('overview opens small and empty projects, groups and repeated clicks without waiting for any RPC',async()=>{
   const p=await overviewFixture([{...payroll,preview},{...payroll,id:'empty',title:'空项目',total:0}]);
   const html=()=>p.elements.get('app').innerHTML;

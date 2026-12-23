@@ -189,6 +189,22 @@ export async function testPersonal(browser, { output } = {}) {
       await page.unroute(reads, delay);
     }
     assert.match(await pay.innerText(), /0 \/ 3/);
+    // This project has no coordinator session. Its detail and return path still
+    // work without requesting access to chat-only linked topics.
+    await pay.locator('[data-action="project"]').click();
+    await frame
+      .locator(".project-detail-summary")
+      .getByText("隔离联合验收")
+      .waitFor();
+    assert.equal(await frame.locator('[data-action="chat"]').count(), 0);
+    const back = frame.locator('.topbar [data-action="nav-back"]');
+    await back.click();
+    await pay.locator(".ov-leaf").getByText("确认重复扫码判定规则").waitFor();
+    await frame.locator('[data-action="schedules"]').click();
+    await frame.locator('[data-action="create-schedule"]').waitFor();
+    await back.click();
+    await pay.locator(".ov-leaf").getByText("确认重复扫码判定规则").waitFor();
+    assert.equal(await frame.locator(".project-grid,.project-card").count(), 0);
     if (output)
       await page.screenshot({ path: join(output, "personal-before.png") });
     await click("等我处理");
@@ -480,7 +496,7 @@ export async function testPersonal(browser, { output } = {}) {
     await long.locator(".ov-main").click();
     await long.locator(".ov-empty").waitFor();
     const overflow = await frame
-      .locator(".ov-page,.ov-table,.ov-row,.ov-controls,.ov-title")
+      .locator(".ov-page,.ov-table,.ov-row,.ov-controls,.task-header")
       .evaluateAll((els) =>
         els
           .filter((el) => el.scrollWidth > el.clientWidth + 1)
